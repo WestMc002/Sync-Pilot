@@ -385,7 +385,9 @@ Administratorrechte
   starten (z. B. powershell -NoProfile -File x.ps1), eine weitere
   Eingabeaufforderung mit /d vor /c (cmd /d /c ...). Sonst würden sie
   Profilskripte bzw. den AutoRun-Eintrag laden, die jedes Programm ändern
-  kann. Was sich nicht eindeutig prüfen lässt (Shell-Aufruf über eine
+  kann. FORFILES braucht deshalb /C mit diesem Schutz, z. B.
+  FORFILES /P "D:\Daten" /D -30 /C "cmd /d /c del /q @path".
+  Was sich nicht eindeutig prüfen lässt (Shell-Aufruf über eine
   Variable, Invoke-Expression, "for /f ... in ('...')", fehlerhaftes Skript),
   läuft nicht mit Administratorrechten; der Hinweis nennt Skript und Zeile.
   Grenze: Was Programme (.exe) oder vom Skript nachgeladene Dateien intern

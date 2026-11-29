@@ -647,8 +647,12 @@ namespace SyncPilot
 
         public static List<SyncJob> ReadExport(string file)
         {
-            if (new FileInfo(file).Length > 16L * 1024 * 1024) throw new InvalidDataException("Die Datei ist zu groß.");
-            List<SyncJob> list = Read<JobFile>(file).Jobs ?? new List<SyncJob>();
+            // einmal öffnen, Grenze beim Lesen (SafeIo); geprüft und übernommen wird genau dieser Inhalt
+            byte[] data = SafeIo.ReadBytes(file, 16 * 1024 * 1024);
+            if (data == null) throw new InvalidDataException("Die Datei ist zu groß.");
+            JobFile jf;
+            using (MemoryStream ms = new MemoryStream(data)) jf = (JobFile)new XmlSerializer(typeof(JobFile)).Deserialize(ms);
+            List<SyncJob> list = (jf != null ? jf.Jobs : null) ?? new List<SyncJob>();
             if (list.Count > 5000) throw new InvalidDataException("Die Datei enthält zu viele Aufgaben.");
             list.RemoveAll(j => j == null);
             // doppelte Kennungen schon vor der Vorschau ablehnen; die Kennung wird Teil von Dateinamen (Abgleichstand,

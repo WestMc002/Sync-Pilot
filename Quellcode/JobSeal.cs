@@ -197,6 +197,9 @@ namespace SyncPilot
             bool nestedCmd = false, cmdHasD = false;
             int ifCond = 0;        // if-Bedingung: 1 = Anfang, 2 = linker Wert gelesen, 3 = noch ein Wert, dann Befehl
             bool forLoop = false;  // for … do: nach „do“ folgt ein Befehl
+            // forfiles /c "befehl": forfiles startet den Befehl selbst; ohne /c startet es „cmd /c echo @file“ (ohne /d)
+            bool forFiles = false, forFilesC = false, forFilesNext = false;
+            const string ForFilesReason = "FORFILES ohne /C startet eine Eingabeaufforderung ohne /d (sonst führt sie den AutoRun-Eintrag aus, den jedes Programm ändern kann) – bitte /C \"cmd /d /c …\" angeben";
             const string CmdReason = "Eine weitere Eingabeaufforderung (cmd) läuft mit Adminrechten nur mit /d vor /c (sonst führt sie den AutoRun-Eintrag aus, den jedes Programm ändern kann)";
             Func<bool> fail = () => inShell && !noProfile;
             foreach (string raw in words)
@@ -205,6 +208,8 @@ namespace SyncPilot
                 {
                     if (fail()) return Reason;
                     if (nestedCmd && !cmdHasD) return CmdReason;
+                    if (forFiles && !forFilesC) return ForFilesReason;
+                    forFiles = false; forFilesC = false; forFilesNext = false;
                     commandNext = true; inShell = false; noProfile = false; scriptStarted = false; skipValue = false; afterStart = false; nestedCmd = false; cmdHasD = false;
                     ifCond = 0; forLoop = false;
                     continue;
@@ -260,6 +265,29 @@ namespace SyncPilot
                     if (inShell) shells++;
                     // cmd /c bzw. /k: danach folgt wieder ein Befehl
                     if (name == "cmd" || name == "cmd.exe") { nestedCmd = true; cmdHasD = false; cmds++; }
+                    if (name == "forfiles" || name == "forfiles.exe") { forFiles = true; forFilesC = false; forFilesNext = false; }
+                    continue;
+                }
+                if (forFiles)
+                {
+                    if (forFilesNext)
+                    {
+                        // Der Befehl nach /c wird wie eine eigene Zeile geprüft (cmd darin nur mit /d vor /c)
+                        forFilesNext = false;
+                        forFilesC = true;
+                        string inner = raw.Length >= 2 && raw.StartsWith("\"") && raw.EndsWith("\"") ? raw.Substring(1, raw.Length - 2) : raw.Trim('"');
+                        string innerLower = inner.ToLowerInvariant().Replace("^", "");
+                        // forfiles ersetzt 0xHH durch das Zeichen – so geschriebene Befehle lassen sich nicht prüfen
+                        if (Regex.IsMatch(innerLower, @"0x[0-9a-f]{2}", RegexOptions.None, RxTimeout))
+                            return "FORFILES-Befehl mit 0xHH-Zeichen ist nicht eindeutig prüfbar und läuft deshalb nicht mit Adminrechten";
+                        string r = ProfileShellCore(inner);
+                        if (r != null) return r;
+                        // alle Shell-Nennungen im Befehl sind damit geprüft
+                        cmds += CommandPositions(innerLower, @"cmd");
+                        shells += CommandPositions(innerLower, @"(?:powershell|pwsh)");
+                        continue;
+                    }
+                    if (w.Equals("/c", StringComparison.OrdinalIgnoreCase)) { forFilesNext = true; continue; }
                     continue;
                 }
                 if (nestedCmd)
@@ -289,6 +317,7 @@ namespace SyncPilot
             }
             if (fail()) return Reason;
             if (nestedCmd && !cmdHasD) return CmdReason;
+            if (forFiles && !forFilesC) return ForFilesReason;
             // Sicherheitsnetz: Steht eine Shell öfter an einer Befehlsstelle, als Aufrufe erkannt und geprüft wurden (z. B.
             // verschachtelt in Anführungszeichen, nach for/if oder mit Escape-Zeichen), lieber nicht mit Adminrechten
             // ausführen. Gezählt werden nur Nennungen an Befehlsstellen (Anfang, nach & | ( ; ' { sowie nach call, start,
@@ -355,16 +384,18 @@ namespace SyncPilot
                 try
                 {
                     if (!File.Exists(f)) continue;
-                    if (new FileInfo(f).Length > 1024 * 1024) return "Skript " + name + " ist zu groß für die Prüfung (höchstens 1 MB)";
+                    // einmal öffnen, Grenze beim Lesen (SafeIo): geprüft wird genau der gelesene Inhalt
+                    string text = SafeIo.ReadText(f, 1024 * 1024);
+                    if (text == null) return "Skript " + name + " ist zu groß für die Prüfung (höchstens 1 MB)";
                     if (ext == ".ps1")
                     {
-                        string r = Ps1Script(File.ReadAllText(f));
+                        string r = Ps1Script(text);
                         if (r != null) return "Skript " + name + ", " + r;
                         continue;
                     }
                     int n = 0, first = 0;
                     var logical = new StringBuilder();
-                    foreach (string line in File.ReadAllLines(f))
+                    foreach (string line in SplitLines(text))
                     {
                         n++;
                         if (logical.Length == 0) first = n;
@@ -386,6 +417,18 @@ namespace SyncPilot
                 catch (Exception ex) { return "Skript " + name + " nicht prüfbar (" + ex.Message + ")"; }
             }
             return null;
+        }
+
+        /// <summary>Zeilen wie File.ReadAllLines (\r\n, \n oder \r trennen).</summary>
+        private static List<string> SplitLines(string text)
+        {
+            var lines = new List<string>();
+            using (var r = new StringReader(text))
+            {
+                string l;
+                while ((l = r.ReadLine()) != null) lines.Add(l);
+            }
+            return lines;
         }
 
         /// <summary>Letzter Pfadteil (nach \ bzw. /) als reiner Text, ohne Prüfung auf ungültige Pfadzeichen.</summary>

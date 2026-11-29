@@ -191,7 +191,7 @@ namespace SyncPilot
             string marker = Path.Combine(Store.Dir, "programmpfad.txt");
             string exe = Application.ExecutablePath;
             string old = null;
-            try { if (File.Exists(marker)) old = File.ReadAllText(marker).Trim(); } catch { }
+            try { if (File.Exists(marker)) { string t = SafeIo.ReadText(marker, 4096); if (t != null) old = t.Trim(); } } catch { }
             if (string.Equals(old, exe, StringComparison.OrdinalIgnoreCase)) return false;
             bool changed = false;
             foreach (SyncJob j in jobs)

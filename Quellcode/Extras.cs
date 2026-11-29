@@ -91,7 +91,8 @@ namespace SyncPilot
                 string who = null, since = fi.LastWriteTime.ToString("dd.MM.yyyy HH:mm");
                 try
                 {
-                    foreach (string line in File.ReadAllLines(p))
+                    // fremde Datei (auch im Netzwerk): einmal öffnen, höchstens 4 KB
+                    foreach (string line in SafeIo.ReadLines(p, 4096) ?? new string[0])
                         if (line.StartsWith("Rechner=", StringComparison.OrdinalIgnoreCase)) who = line.Substring(8).Trim();
                 }
                 catch { }

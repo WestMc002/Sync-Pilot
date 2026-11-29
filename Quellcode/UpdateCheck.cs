@@ -760,7 +760,8 @@ namespace SyncPilot
             StringBuilder r = new StringBuilder();
             r.Append("$ProcessId = ").Append(pid).Append("\n");
             r.Append("$ProcessStart = ").Append(ProcessStartTicks).Append("\n");
-            Var(r, "Attempt", pipe ? "" : attempt);
+            // Versuchsordner löscht nur der Helfer ohne Adminrechte, und nur auf einem lokalen Pfad ohne Umleitung
+            Var(r, "Attempt", pipe || Elevation.IsAdmin || !SafeIo.IsLocalUnredirected(attempt) ? "" : attempt);
             Var(r, "Exe", exe);
             Var(r, "Log", log);
             Var(r, "Work", work);
@@ -843,15 +844,19 @@ namespace SyncPilot
 
         /// <summary>
         /// Unter der Sperre: Arbeitsordner, bei denen laut Journal nichts zurückzusetzen ist, still entfernen – im
-        /// Temp-Ordner immer, unter ProgramData nur mit Administratorrechten und nur in einem nachweislich geschützten,
-        /// eigenen Arbeitsordner. Dazu abgebrochene Versuche (älter als ein Tag) im Temp-Ordner.
+        /// Temp-Ordner nur ohne Administratorrechte und nur auf einem lokalen Pfad ohne Umleitung (kein Netzwerk, keine
+        /// Verknüpfung oder Junction in irgendeinem Pfadteil), unter ProgramData nur mit Administratorrechten und nur in
+        /// einem nachweislich geschützten, eigenen Arbeitsordner. Dazu abgebrochene Versuche (älter als ein Tag) im
+        /// Temp-Ordner, unter denselben Bedingungen.
         /// </summary>
         static void CleanupLocked()
         {
+            // Temp-Ordner gehört dem Benutzer: mit Adminrechten dort nie löschen (Vorbild RDP Pilot 1.62, SafeToTouch)
+            bool tempOk = !Elevation.IsAdmin && SafeIo.IsLocalUnredirected(Folder);
             foreach (string dir in PendingDirs())
             {
                 bool temp = dir.StartsWith(Folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-                if (temp && (new DirectoryInfo(dir).Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                if (temp && !(tempOk && SafeIo.IsLocalUnredirected(dir))) continue;
                 if (!temp && !(Elevation.IsAdmin && IsProtectedWork(dir))) continue;
                 if (!NothingToRestore(dir)) continue;
                 try
@@ -861,7 +866,7 @@ namespace SyncPilot
                 }
                 catch { }
             }
-            if (Directory.Exists(Folder)) CleanOldAttempts();
+            if (tempOk && Directory.Exists(Folder)) CleanOldAttempts();
         }
 
         /// <summary>
@@ -905,9 +910,11 @@ namespace SyncPilot
             try
             {
                 string marker = Path.Combine(dir, PendingMarker);
-                if (new FileInfo(marker).Length > 4096) return MarkerKind.Unknown;
+                // einmal öffnen, Grenze beim Lesen (SafeIo)
+                string[] raw = SafeIo.ReadLines(marker, 4096);
+                if (raw == null) return MarkerKind.Unknown;
                 List<string> lines = new List<string>();
-                foreach (string l in File.ReadAllLines(marker, Encoding.UTF8))
+                foreach (string l in raw)
                 {
                     string t = l.Trim().TrimStart('﻿');
                     if (t.Length > 0) lines.Add(t);
@@ -933,9 +940,10 @@ namespace SyncPilot
             MarkerKind kind = ReadMarker(dir);
             if (kind == MarkerKind.Unknown) return false;
             string journal = Path.Combine(dir, "Wiederherstellung.txt");
-            if (!File.Exists(journal) || new FileInfo(journal).Length > 64 * 1024) return false;
-            string[] lines = File.ReadAllLines(journal, Encoding.UTF8);
-            if (lines.Length < 2 || !(lines[0].StartsWith("Sync Pilot ", StringComparison.Ordinal) || lines[0].StartsWith("Sync-Pilot-Update ", StringComparison.Ordinal)) ||
+            if (!File.Exists(journal)) return false;
+            string[] lines;
+            try { lines = SafeIo.ReadLines(journal, 64 * 1024); } catch { return false; }
+            if (lines == null || lines.Length < 2 || !(lines[0].StartsWith("Sync Pilot ", StringComparison.Ordinal) || lines[0].StartsWith("Sync-Pilot-Update ", StringComparison.Ordinal)) ||
                 !lines[0].EndsWith(" - Wiederherstellungsjournal", StringComparison.Ordinal)) return false;
             bool format2 = kind == MarkerKind.Format2;
             bool formatReady = !format2 && Array.IndexOf(lines, "Bereit") >= 0;
@@ -1103,8 +1111,9 @@ namespace SyncPilot
                 if (!string.Equals(Path.GetDirectoryName(dir), data, StringComparison.OrdinalIgnoreCase)) return false;
                 if (ReadMarker(dir) != MarkerKind.Legacy) return false;
                 string journal = Path.Combine(dir, "Wiederherstellung.txt");
-                if (!File.Exists(journal) || new FileInfo(journal).Length > 64 * 1024) return false;
-                return Array.IndexOf(File.ReadAllLines(journal, Encoding.UTF8), "Bereit") < 0;
+                if (!File.Exists(journal)) return false;
+                string[] lines = SafeIo.ReadLines(journal, 64 * 1024);
+                return lines != null && Array.IndexOf(lines, "Bereit") < 0;
             }
             catch { return false; }
         }
@@ -1170,10 +1179,11 @@ namespace SyncPilot
         /// <summary>
         /// Arbeitsordner abgebrochener Versuche (älter als ein Tag) im Temp-Ordner entfernen; Ordner mit offener
         /// Wiederherstellung nie. Dazu Reparatur-Skripte, Start- und Freigabedateien und nicht abgeholte Ergebnisse
-        /// dieses Ziels nach einem Tag.
+        /// dieses Ziels nach einem Tag. Nie mit Administratorrechten, nur auf einem lokalen Pfad ohne Umleitung.
         /// </summary>
         static void CleanOldAttempts()
         {
+            if (Elevation.IsAdmin || !SafeIo.IsLocalUnredirected(Folder)) return;
             try
             {
                 foreach (string dir in Directory.GetDirectories(Folder))
@@ -2020,6 +2030,29 @@ try {
     }
   }
   Assert-Protected $Work
+  # Datei mit Groessengrenze: einmal oeffnen, hoechstens $max + 1 Bytes aus demselben Stream lesen, Grenze dabei
+  # durchsetzen (wie SafeIo.ReadLines im Programm); Zeilen wie ReadAllLines (UTF-8, BOM erkannt). Zu gross = $null
+  function Read-LimitedLines([string]$p, [int]$max) {
+    $fs = [System.IO.File]::Open($p, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+    try {
+      $b = New-Object byte[] ($max + 1)
+      $n = 0
+      while ($n -le $max) { $k = $fs.Read($b, $n, $max + 1 - $n); if ($k -le 0) { break }; $n += $k }
+    } finally { $fs.Dispose() }
+    if ($n -gt $max) { return $null }
+    $r = New-Object System.IO.StreamReader((New-Object System.IO.MemoryStream($b, 0, $n)), [System.Text.Encoding]::UTF8, $true)
+    try { $t = $r.ReadToEnd() } finally { $r.Dispose() }
+    $parts = $t.Split([char]10)
+    $cnt = $parts.Length
+    if ($cnt -gt 0 -and $parts[$cnt - 1].Length -eq 0) { $cnt-- }
+    $out = New-Object string[] $cnt
+    for ($i = 0; $i -lt $cnt; $i++) {
+      $s = $parts[$i]
+      if ($s.EndsWith([string][char]13)) { $s = $s.Substring(0, $s.Length - 1) }
+      $out[$i] = $s
+    }
+    return ,$out
+  }
   function Restore-File([string]$src, [string]$dst) {
     $tmp = Join-Path (Split-Path $dst -Parent) ('.' + (Split-Path $dst -Leaf) + '.zurueck-' + [Guid]::NewGuid().ToString('N'))
     try {
@@ -2046,9 +2079,10 @@ try {
   $noRestart = $true
   $markerFile = Join-Path $Work 'Wiederherstellung-offen'
   Assert-Protected $markerFile
-  if ((Get-Item -LiteralPath $markerFile).Length -gt 4096) { throw 'Der Status ist zu gross.' }
+  $mraw = Read-LimitedLines $markerFile 4096
+  if ($null -eq $mraw) { throw 'Der Status ist zu gross.' }
   $altDir = Join-Path $Work 'Alt'
-  $mlines = @([System.IO.File]::ReadAllLines($markerFile) | ForEach-Object { $_.Trim().TrimStart([char]0xFEFF) } | Where-Object { $_.Length -gt 0 })
+  $mlines = @($mraw | ForEach-Object { $_.Trim().TrimStart([char]0xFEFF) } | Where-Object { $_.Length -gt 0 })
   if ($mlines.Count -eq 2 -and $mlines[0] -ceq 'Journalformat 2' -and $mlines[1] -eq $altDir) { $format2 = $true }
   elseif ($mlines.Count -eq 1 -and $mlines[0] -eq $altDir) { $format2 = $false }
   else { throw 'Der Status ist nicht lesbar.' }
@@ -2056,11 +2090,12 @@ try {
   $keywords = '^(Bereit$|Journalformat 2$|Geplant |Vorher |Ersetzt )'
   if (-not (Test-Path -LiteralPath $journal -PathType Leaf)) { throw 'Das Wiederherstellungsjournal fehlt.' }
   Assert-Protected $journal
-  if ((Get-Item -LiteralPath $journal).Length -gt 65536) { throw 'Das Wiederherstellungsjournal ist zu gross.' }
+  # einmal lesen; geprueft und verarbeitet wird genau dieser Inhalt
+  $lines = Read-LimitedLines $journal 65536
+  if ($null -eq $lines) { throw 'Das Wiederherstellungsjournal ist zu gross.' }
   if (Test-Path -LiteralPath $altDir) { Assert-Protected $altDir }
   $workTrusted = $true
   if ($Elevated) { Start-Pulse }
-  $lines = [System.IO.File]::ReadAllLines($journal)
   if ($lines.Count -lt 2 -or -not ($lines[0].StartsWith('Sync Pilot ') -or $lines[0].StartsWith('Sync-Pilot-Update ')) -or -not $lines[0].EndsWith(' - Wiederherstellungsjournal')) { throw 'Das Journal ist nicht lesbar.' }
   $format155 = (-not $format2) -and ($lines -ccontains 'Bereit')
   $withHash = $format2 -or $format155
