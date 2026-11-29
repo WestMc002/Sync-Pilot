@@ -1540,7 +1540,52 @@ namespace SyncPilot
             get { return AppInfo.Version; }
         }
 
+        // --- Sperre für das Update: ab dem Beginn eines Updates starten keine neuen Abgleiche mehr (Oberfläche, Handy,
+        // Überwachung). Laufende werden gezählt, damit sich Sync Pilot erst beendet, wenn keiner mehr läuft – sonst
+        // bliebe z. B. die Sperrdatei liegen.
+        static readonly object gateLock = new object();
+        static bool gateClosed;
+        static int gateActive;
+        [ThreadStatic] static int gateDepth;
+        public const string UpdateText = "Sync Pilot wird gerade aktualisiert – der Abgleich wurde nicht gestartet.";
+
+        /// <summary>Update beginnt: keine neuen Abgleiche mehr starten.</summary>
+        public static void CloseGate() { lock (gateLock) gateClosed = true; }
+
+        /// <summary>Update abgebrochen oder fehlgeschlagen: Abgleiche wieder zulassen.</summary>
+        public static void OpenGate() { lock (gateLock) gateClosed = false; }
+
+        public static bool GateClosed { get { lock (gateLock) return gateClosed; } }
+
+        /// <summary>Wie viele Abgleiche laufen gerade in diesem Programm?</summary>
+        public static int ActiveRuns { get { lock (gateLock) return gateActive; } }
+
+        static bool Enter()
+        {
+            if (gateDepth > 0) { gateDepth++; return true; } // verschachtelt im selben Lauf
+            lock (gateLock)
+            {
+                if (gateClosed) return false;
+                gateActive++;
+            }
+            gateDepth = 1;
+            return true;
+        }
+
+        static void Leave()
+        {
+            if (--gateDepth > 0) return;
+            lock (gateLock) gateActive--;
+        }
+
         public static HistoryEntry ExecuteAnalysis(Analysis an, bool scheduled, Func<bool> cancel, Action<int, int, string> progress)
+        {
+            if (!Enter()) return Fail(an.Job, scheduled, UpdateText);
+            try { return ExecuteAnalysisCore(an, scheduled, cancel, progress); }
+            finally { Leave(); }
+        }
+
+        static HistoryEntry ExecuteAnalysisCore(Analysis an, bool scheduled, Func<bool> cancel, Action<int, int, string> progress)
         {
             SyncJob job = an.Job;
             HistoryEntry h = NewEntry(job, scheduled);
@@ -1681,6 +1726,13 @@ namespace SyncPilot
 
         /// <summary>quietIfNothing: ist nichts zu tun, null zurückgeben – ohne Verlauf, Protokoll und Skripte (Ereignisse).</summary>
         public static HistoryEntry Run(SyncJob job, bool scheduled, Func<bool> cancel, Action<string> status, bool quietIfNothing)
+        {
+            if (!Enter()) return quietIfNothing ? null : Fail(job, scheduled, UpdateText);
+            try { return RunCore(job, scheduled, cancel, status, quietIfNothing); }
+            finally { Leave(); }
+        }
+
+        static HistoryEntry RunCore(SyncJob job, bool scheduled, Func<bool> cancel, Action<string> status, bool quietIfNothing)
         {
             // Sperrdatei schon vor der Analyse holen (sonst könnte sich zwischen Analyse und Kopieren etwas ändern);
             // automatische Läufe warten bis zu 30 Minuten, manuelle brechen sofort ab

@@ -57,7 +57,9 @@ namespace SyncPilot
     /// <summary>
     /// Sperrdatei gegen gleichzeitigen Abgleich derselben Ordner von mehreren PCs (wie bei Easy2Sync: solange die Datei
     /// existiert, gilt die Aufgabe als belegt). Eine Sperre, die älter als StaleHours ist, gilt als verwaist
-    /// (z. B. PC abgestürzt) und wird übernommen.
+    /// (z. B. PC abgestürzt) und wird übernommen. Eine Sperre von diesem PC gilt sofort als verwaist, wenn der
+    /// Sync-Pilot-Prozess, der sie angelegt hat, nicht mehr läuft (Prozess-ID plus Startzeit in der Datei; ältere
+    /// Sperrdateien ohne diese Angaben: gleiches Konto und kein anderer Sync-Pilot-Prozess auf diesem PC).
     /// </summary>
     public sealed class LockFiles : IDisposable
     {
@@ -88,17 +90,69 @@ namespace SyncPilot
                 FileInfo fi = new FileInfo(p);
                 if (!fi.Exists) return null;
                 if (DateTime.UtcNow - fi.LastWriteTimeUtc > TimeSpan.FromHours(StaleHours)) return null;
-                string who = null, since = fi.LastWriteTime.ToString("dd.MM.yyyy HH:mm");
+                string who = null, user = null, pid = null, start = null, since = fi.LastWriteTime.ToString("dd.MM.yyyy HH:mm");
                 try
                 {
                     // fremde Datei (auch im Netzwerk): einmal öffnen, höchstens 4 KB
                     foreach (string line in SafeIo.ReadLines(p, 4096) ?? new string[0])
+                    {
                         if (line.StartsWith("Rechner=", StringComparison.OrdinalIgnoreCase)) who = line.Substring(8).Trim();
+                        else if (line.StartsWith("Benutzer=", StringComparison.OrdinalIgnoreCase)) user = line.Substring(9).Trim();
+                        else if (line.StartsWith("Prozess=", StringComparison.OrdinalIgnoreCase)) pid = line.Substring(8).Trim();
+                        else if (line.StartsWith("Prozessstart=", StringComparison.OrdinalIgnoreCase)) start = line.Substring(13).Trim();
+                    }
                 }
                 catch { }
+                if (OrphanedHere(who, user, pid, start)) return null;
                 return (string.IsNullOrEmpty(who) ? "ein anderes Programm oder ein anderer PC" : who) + " (seit " + since + ")";
             }
             catch { return null; }
+        }
+
+        /// <summary>
+        /// Sperre von diesem PC, deren Sync-Pilot-Prozess nicht mehr läuft (z. B. beim Update oder Absturz mitten im
+        /// Abgleich beendet)? Im Zweifel nein – dann gilt weiter die Frist von StaleHours.
+        /// </summary>
+        static bool OrphanedHere(string machine, string user, string pid, string start)
+        {
+            if (string.IsNullOrEmpty(machine) || !machine.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase)) return false;
+            try
+            {
+                using (Process self = Process.GetCurrentProcess())
+                    return OrphanedHere(self, user, pid, start);
+            }
+            catch { return false; } // z. B. Startzeit eines fremden Prozesses nicht lesbar: als belegt werten
+        }
+
+        static bool OrphanedHere(Process self, string user, string pid, string start)
+        {
+            int id;
+            long ticks;
+            if (int.TryParse(pid, NumberStyles.None, CultureInfo.InvariantCulture, out id) &&
+                long.TryParse(start, NumberStyles.None, CultureInfo.InvariantCulture, out ticks))
+            {
+                // dieses Programm, aber nicht (mehr) gehalten (HeldHere wurde vorher geprüft): verwaist
+                if (id == self.Id && self.StartTime.ToUniversalTime().Ticks == ticks) return true;
+                Process other;
+                try { other = Process.GetProcessById(id); }
+                catch (ArgumentException) { return true; } // Prozess läuft nicht mehr
+                using (other)
+                {
+                    if (other.HasExited) return true;
+                    // wiederverwendete Prozess-ID: andere Startzeit = nicht der Prozess, der die Sperre angelegt hat
+                    return other.StartTime.ToUniversalTime().Ticks != ticks;
+                }
+            }
+            // ältere Sperrdatei ohne Prozessangaben: nur bei gleichem Konto und ohne anderen Sync-Pilot-Prozess
+            if (string.IsNullOrEmpty(user) || !user.Equals(Environment.UserName, StringComparison.OrdinalIgnoreCase)) return false;
+            // ein weiterer Sync-Pilot-Prozess (z. B. Abgleich nach Zeitplan): nicht anfassen
+            bool others = false;
+            foreach (Process q in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(self.MainModule.FileName)))
+            {
+                if (q.Id != self.Id) others = true;
+                q.Dispose();
+            }
+            return !others;
         }
 
         /// <summary>Vor der Analyse: wirft SyncException, wenn gerade ein anderer PC diese Aufgabe abgleicht.</summary>
@@ -145,6 +199,12 @@ namespace SyncPilot
                             w.WriteLine("Benutzer=" + Environment.UserName);
                             w.WriteLine("Aufgabe=" + job.Name);
                             w.WriteLine("Start=" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+                            // damit eine liegen gebliebene Sperre von diesem PC sofort als verwaist erkannt wird
+                            using (Process self = Process.GetCurrentProcess())
+                            {
+                                w.WriteLine("Prozess=" + self.Id.ToString(CultureInfo.InvariantCulture));
+                                w.WriteLine("Prozessstart=" + self.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture));
+                            }
                         }
                         lock (held) held[p] = 1;
                         if (log != null) log.Line("Sperrdatei angelegt: " + p);

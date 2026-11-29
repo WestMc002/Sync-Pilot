@@ -205,7 +205,9 @@ Für Profis (je Aufgabe)
   Sperrdatei: Solange die Datei existiert, gilt die Aufgabe als belegt
     (z. B. \\NAS\Temp\Sync Bilder.ini, gleiche Datei auf allen PCs eintragen).
     Automatische Läufe warten bis zu 30 Minuten, manuelle brechen ab. Eine
-    Sperre, die älter als 6 Stunden ist, gilt als verwaist. Wie bei Easy2Sync
+    Sperre, die älter als 6 Stunden ist, gilt als verwaist. Eine Sperre von
+    diesem PC gilt sofort als verwaist, wenn der Sync-Pilot-Prozess, der sie
+    angelegt hat, nicht mehr läuft (z. B. nach einem Absturz). Wie bei Easy2Sync
     zählt nur, ob die Datei existiert – beide Programme sperren sich also
     gegenseitig, wenn sie dieselbe Datei verwenden.
   Befehl vor und nach dem Kopieren: läuft mit cmd.exe (z. B. net stop mysql
@@ -501,8 +503,9 @@ Updates
     Administratorrechten in einem geschützten Ordner; Sync Pilot startet danach
     mit normalen Rechten neu (mit "Immer als Administrator starten" wieder als
     Administrator). Aufgaben, Einstellungen, Stand und
-    Verlauf (%LOCALAPPDATA%\Sync Pilot) bleiben erhalten. Läuft gerade ein
-    Abgleich nach Zeitplan, wartet das Update, bis er fertig ist. Die neuen
+    Verlauf (%LOCALAPPDATA%\Sync Pilot) bleiben erhalten. Ab dem Beginn des
+    Updates startet Sync Pilot keine neuen Abgleiche mehr; läuft gerade einer
+    (auch nach Zeitplan), wartet das Update, bis er fertig ist. Die neuen
     Dateien werden erst vollständig geschrieben und dann in einem Schritt
     ausgetauscht. Schlägt das fehl, setzt das Update die bisherigen Dateien
     zurück; Sync Pilot meldet "Update nicht installiert" und schreibt die

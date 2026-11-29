@@ -364,9 +364,9 @@ namespace SyncPilot
         {
             SyncJob job = Job;
             if (job.Disabled || stop) return;
-            if (Runner.IsRunning(job.Id))
+            if (Runner.GateClosed || Runner.IsRunning(job.Id))
             {
-                // läuft gerade (Oberfläche, Handy, Zeitplan): danach erneut versuchen
+                // läuft gerade (Oberfläche, Handy, Zeitplan) oder Update beginnt: danach erneut versuchen
                 lock (changeLock)
                 {
                     if (!pending) pendingWhere = reason.StartsWith("Änderung in ") ? reason.Substring(12) : "Ordner A";

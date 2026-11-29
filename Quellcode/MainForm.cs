@@ -1067,10 +1067,19 @@ namespace SyncPilot
                     "Update", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
                 return;
             updating = true;
+            // ab jetzt keine neuen Abgleiche (Oberfläche, Handy, Überwachung); ein gerade gestarteter läuft zu Ende,
+            // bevor das Update-Skript startet – sonst bliebe beim Beenden z. B. die Sperrdatei liegen
+            Runner.CloseGate();
             foreach (FlatButton b in new FlatButton[] { updateBar.Install, updateBar.Page, updateBar.Later }) b.Enabled = false;
             string text = updateBar.Text;
+            bool exiting = false;
             try
             {
+                while (RunsBusy())
+                {
+                    updateBar.Text = "Update wartet, bis der laufende Abgleich fertig ist …";
+                    await Task.Delay(1000);
+                }
                 ReleaseInfo rel = available;
                 bool hidden = !Visible; // im Infobereich: nach dem Update wieder dort starten
                 await Updater.Install(rel, delegate (int percent)
@@ -1078,7 +1087,9 @@ namespace SyncPilot
                     try { BeginInvoke(new Action(delegate { updateBar.Text = "Lade Version " + rel.Version + " … " + percent + " %"; })); } catch { }
                 }, hidden);
                 updateBar.Text = "Update wird installiert – Sync Pilot startet gleich neu.";
+                exiting = true;
                 ExitForUpdate(automatic);
+                if (!IsDisposed && !exitRequested) exiting = false; // Beenden abgebrochen: Abgleiche wieder zulassen
             }
             catch (Exception ex)
             {
@@ -1096,7 +1107,17 @@ namespace SyncPilot
                 foreach (FlatButton b in new FlatButton[] { updateBar.Page, updateBar.Later }) b.Enabled = true;
                 updateBar.Install.Enabled = true;
             }
-            finally { updating = false; }
+            finally
+            {
+                updating = false;
+                if (!exiting) Runner.OpenGate();
+            }
+        }
+
+        /// <summary>Läuft in diesem Programm gerade ein Abgleich (Oberfläche, Handy, Überwachung)?</summary>
+        bool RunsBusy()
+        {
+            return Runner.ActiveRuns > 0 || (current != null && current.Busy) || RemoteRun.SomeBusy || Triggers.SomeBusy;
         }
 
         /// <summary>Ganz beenden (nicht nur in den Infobereich), damit das Hilfsskript die EXE ersetzen kann.</summary>

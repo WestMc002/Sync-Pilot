@@ -671,7 +671,8 @@ namespace SyncPilot
 
             Label hLock = Ui.Label("Sperrdatei", Theme.Bold, Theme.Text, Theme.Surface);
             Label lLockHint = Ui.WrapLabel("Gegen gleichzeitigen Abgleich derselben Ordner von mehreren PCs: Solange die Datei existiert, wartet ein " +
-                "automatischer Lauf (bis 30 Minuten), ein manueller bricht ab. Älter als " + LockFiles.StaleHours + " Stunden gilt sie als verwaist.",
+                "automatischer Lauf (bis 30 Minuten), ein manueller bricht ab. Älter als " + LockFiles.StaleHours + " Stunden gilt sie als verwaist, " +
+                "eine Sperre von diesem PC sofort, wenn Sync Pilot sie nicht mehr hält.",
                 Theme.Small, Theme.TextDim, Theme.Surface);
             lockFile = new InputBox(true, false);
             lockFile.Text = j.LockFile ?? "";
