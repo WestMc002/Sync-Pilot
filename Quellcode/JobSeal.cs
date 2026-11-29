@@ -250,7 +250,9 @@ namespace SyncPilot
                     if (afterStart && raw.StartsWith("\"")) { afterStart = false; continue; }
                     if (w.Length == 0 || w.Equals("call", StringComparison.OrdinalIgnoreCase) || w.StartsWith("/")) continue;
                     commandNext = false;
-                    string name = Path.GetFileName(w.TrimEnd(')').Replace('/', '\\')).ToLowerInvariant();
+                    // Dateiname ohne Path.GetFileName: das wirft bei Zeichen wie < > | " (Umleitungen, Platzhalter
+                    // in Skriptzeilen), die hier nur Text sind
+                    string name = LastPart(w.TrimEnd(')')).ToLowerInvariant();
                     // start x.bat öffnet eine neue Eingabeaufforderung ohne /d
                     if (afterStart && (name.EndsWith(".bat") || name.EndsWith(".cmd"))) return CmdReason;
                     afterStart = false;
@@ -386,6 +388,14 @@ namespace SyncPilot
             return null;
         }
 
+        /// <summary>Letzter Pfadteil (nach \ bzw. /) als reiner Text, ohne Prüfung auf ungültige Pfadzeichen.</summary>
+        private static string LastPart(string w)
+        {
+            w = w ?? "";
+            int i = w.LastIndexOfAny(new[] { '\\', '/' });
+            return i < 0 ? w : w.Substring(i + 1);
+        }
+
         private static readonly Regex ShellName = new Regex(@"(?<![a-z0-9_$.\-:])(powershell|pwsh|cmd)(\.exe)?(?![a-z0-9_.\-\\/])", RegexOptions.None, RxTimeout);
 
         /// <summary>Zeile einer .bat/.cmd: Aufrufe strukturiert wie im Aktionstext prüfen.</summary>
@@ -450,7 +460,7 @@ namespace SyncPilot
         {
             if (string.IsNullOrEmpty(command)) return null;
             string n;
-            try { n = Path.GetFileName(command.Trim().Trim('"', '\'').Replace('/', '\\')).ToLowerInvariant(); }
+            try { n = LastPart(command.Trim().Trim('"', '\'')).ToLowerInvariant(); }
             catch { return null; }
             if (n.EndsWith(".exe")) n = n.Substring(0, n.Length - 4);
             return n == "powershell" || n == "pwsh" || n == "cmd" ? n : null;
