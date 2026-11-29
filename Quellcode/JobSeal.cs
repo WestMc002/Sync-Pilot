@@ -191,6 +191,10 @@ namespace SyncPilot
         {
             if (string.IsNullOrEmpty(cmd)) return null;
             const string Reason = "PowerShell läuft mit Adminrechten nur mit -NoProfile bei jedem Aufruf (sonst lädt es Profilskripte, die jedes Programm ändern kann)";
+            // for /f … in ('befehl') (mit usebackq: in (`befehl`)) startet den Befehl in einer Eingabeaufforderung ohne /d,
+            // die den AutoRun-Eintrag ausführt (Regel „Skriptprüfung“) – immer ablehnen
+            string forF = ForFCommand(Environment.ExpandEnvironmentVariables(cmd).ToLowerInvariant().Replace("^", ""));
+            if (forF != null) return forF;
             var words = Words(Environment.ExpandEnvironmentVariables(cmd));
             bool commandNext = true, inShell = false, noProfile = false, scriptStarted = false, skipValue = false, afterStart = false;
             int shells = 0, cmds = 0; // geprüfte PowerShell- bzw. cmd-Aufrufe
@@ -348,6 +352,19 @@ namespace SyncPilot
                 }
             }
             return "Aufruf von " + which + " an einer Stelle, die die Prüfung nicht eindeutig zuordnen kann (z. B. verschachtelt in Anführungszeichen) – nicht eindeutig prüfbar und deshalb nicht mit Adminrechten (auch mit " + (which == "cmd" ? "/d" : "-NoProfile") + ")";
+        }
+
+        /// <summary>Meldung, wenn die Zeile „for /f“ mit einem Befehl im in-Teil enthält ('…' bzw. mit usebackq `…`), sonst null.
+        /// Zeichenketten ("…" bzw. mit usebackq '…') und Dateien bleiben erlaubt.</summary>
+        private static string ForFCommand(string lower)
+        {
+            foreach (Match m in Regex.Matches(lower, @"(?<![a-z0-9_])for\s+/f(?![a-z0-9_])(.*?)(?<![a-z0-9_])in\s*\(\s*(['`])", RegexOptions.Singleline, RxTimeout))
+            {
+                bool backq = m.Groups[1].Value.Contains("usebackq");
+                if ((m.Groups[2].Value == "'") != backq)
+                    return "„for /f … in ('befehl')“ startet den Befehl in einer Eingabeaufforderung ohne /d (sie führt den AutoRun-Eintrag aus, den jedes Programm ändern kann) – nicht mit Adminrechten. Bitte den Befehl in einer eigenen Zeile in eine Datei schreiben lassen und die Datei mit „for /f … in (datei)“ lesen";
+            }
+            return null;
         }
 
         /// <summary>Wie oft steht die Shell (Name, auch mit Pfad und .exe) an einer Stelle, an der ein Befehl beginnt?</summary>

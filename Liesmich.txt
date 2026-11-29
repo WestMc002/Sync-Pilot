@@ -387,8 +387,12 @@ Administratorrechte
   Profilskripte bzw. den AutoRun-Eintrag laden, die jedes Programm ändern
   kann. FORFILES braucht deshalb /C mit diesem Schutz, z. B.
   FORFILES /P "D:\Daten" /D -30 /C "cmd /d /c del /q @path".
+  "for /f ... in ('befehl')" startet den Befehl in einer Eingabeaufforderung
+  ohne /d und läuft deshalb nicht mit Administratorrechten. Stattdessen die
+  Ausgabe in einer eigenen Zeile in eine Datei schreiben und diese lesen,
+  z. B. dir /b > liste.txt und for /f "usebackq delims=" %%a in ("liste.txt").
   Was sich nicht eindeutig prüfen lässt (Shell-Aufruf über eine
-  Variable, Invoke-Expression, "for /f ... in ('...')", fehlerhaftes Skript),
+  Variable, Invoke-Expression, fehlerhaftes Skript),
   läuft nicht mit Administratorrechten; der Hinweis nennt Skript und Zeile.
   Grenze: Was Programme (.exe) oder vom Skript nachgeladene Dateien intern
   starten, kann Sync Pilot so nicht prüfen.
