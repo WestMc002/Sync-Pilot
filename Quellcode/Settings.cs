@@ -22,6 +22,9 @@ namespace SyncPilot
         public bool Autostart;
         /// <summary>Eintrag „Sync Pilot“ im Rechtsklickmenü des Explorers.</summary>
         public bool ExplorerEntry;
+        /// <summary>Sprache der Oberfläche: "Auto" (nach Windows bzw. Browser), "DE" oder "EN".</summary>
+        [XmlElement("Sprache")]
+        public string Language = "Auto";
         /// <summary>Navigation links angepinnt (immer ausgeklappt); sonst nur Symbole, Ausklappen über ☰.</summary>
         public bool NavPinned = true;
         /// <summary>Protokolle älter als so viele Tage automatisch löschen (0 = nie).</summary>

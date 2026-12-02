@@ -229,9 +229,18 @@ Für Profis (je Aufgabe)
   trotzdem.
 
 Nach "Alle synchronisieren"
-  Einstellungen > "Protokolle und Abschluss": Nichts tun, Herunterfahren,
+  Einstellungen > "Allgemein": Nichts tun, Herunterfahren,
   Ruhezustand oder Energiesparmodus. Vorher erscheint 60 Sekunden lang ein
   Countdown mit "Abbrechen". Nach einem Abbruch passiert nichts.
+
+Abgleich im Hintergrund
+  "Alle synchronisieren", "Gruppe synchronisieren", "Ausgewählte
+  synchronisieren" und der Play-Knopf laufen im Hintergrund: Während des
+  Laufs lassen sich Seiten wechseln und Aufgaben öffnen. Auf den anderen
+  Seiten zeigt oben eine Leiste Stand und Fortschritt ("Aufgabe 2 von 5")
+  mit "Anzeigen" und "Abbrechen". Weitere Aufgaben werden hinten angehängt
+  (Aufgaben mit Administratorrechten erst nach dem Lauf). Läufe durch
+  Zeitplan, Ereignis oder Handy zeigt die Leiste ebenfalls an.
 
 Quelle und Ziel tauschen
   Rechtsklick auf eine Aufgabe > "Quelle und Ziel tauschen …" oder in
@@ -269,6 +278,11 @@ Aufgabenliste: Kacheln, Liste, Gruppen, Filter
   Oben rechts zwischen Kacheln und kompakter Liste umschalten (wird
   gemerkt). Die Liste zeigt Name, Ordner (bzw. Bezeichnungen wie
   "PC ⇄ NAS"), Status und letzten Lauf; Klick auf einen Spaltenkopf sortiert.
+  Vor den Ordnern steht in Kacheln, Liste und auf dem Handy die Verbindung:
+  "Lokal" (auch USB), "SMB" (Netzwerkfreigabe bzw. Netzlaufwerk), "FTP",
+  "FTPS" oder "SFTP". Verschlüsselte Verbindungen haben ein Schloss,
+  unverschlüsseltes FTP ein offenes Schloss in Orange. Liegen beide Seiten
+  im Netz, steht dort die auffälligere; der Tooltip nennt beide.
   Gruppe: in "Aufgabe bearbeiten" neben dem Namen (z. B. "NAS"). Gruppen
   lassen sich zuklappen (wird gemerkt) und mit "Gruppe synchronisieren" am
   Stück abgleichen; "Gruppiert" schaltet die Ordnung ab. Gleiche Namen sind
@@ -494,12 +508,15 @@ Updates
     im Projektordner). Das Ergebnis einer Prüfung von Hand steht nur dort.
   - Gibt es eine neuere Version, erscheint oben im Fenster ein Hinweis:
     "Jetzt aktualisieren" lädt das ZIP, beendet Sync Pilot, ersetzt EXE und
-    Liesmich und startet das Programm neu. Installiert werden nur signierte
+    Anleitung und startet das Programm neu. Installiert werden nur signierte
     Updates: Neben dem ZIP liegt ein Manifest mit der Prüfsumme (SHA-256),
     signiert mit dem Schlüssel des Herausgebers. Fehlt die Signatur oder passt
     sie nicht, zeigt das Info-Fenster "Nicht signiert." bzw. "Signatur
-    ungültig." und bietet nur die Release-Seite an. Aus dem ZIP werden nur EXE
-    und Liesmich übernommen. Unter "Programme" läuft das Update mit
+    ungültig." und bietet nur die Release-Seite an. Aus dem ZIP werden nur EXE,
+    Liesmich.txt und Readme.txt (englische Anleitung) übernommen. Beim
+    Update von 1.114 oder älter kommt die Readme.txt noch nicht mit (das
+    Update-Skript stammt aus der bisherigen Version), sondern erst mit dem
+    nächsten Update. Unter "Programme" läuft das Update mit
     Administratorrechten in einem geschützten Ordner; Sync Pilot startet danach
     mit normalen Rechten neu (mit "Immer als Administrator starten" wieder als
     Administrator). Aufgaben, Einstellungen, Stand und
@@ -540,6 +557,15 @@ Explorer-Kontextmenü (Seite "Einstellungen" > Explorer)
   Unter Windows 11 steht der Eintrag unter "Weitere Optionen anzeigen"
   (bzw. Umschalt+F10). Vor dem Löschen des Programms den Schalter ausschalten,
   sonst bleibt der Eintrag im Menü stehen.
+
+Sprache
+  Einstellungen > "Allgemein" > Sprache: Automatisch, Deutsch oder English.
+  Automatisch: Das Fenster richtet sich nach der Anzeigesprache von Windows
+  (Deutsch bei Deutsch, sonst Englisch), die Handy-Seite nach der Sprache
+  des Browsers. Eine feste Wahl gilt für beides; das Fenster wechselt gleich
+  nach dem Speichern. "Anleitung" im Info-Fenster öffnet Liesmich.txt bzw.
+  Readme.txt (englisch). Verlauf, Protokolle, Fehlerprotokoll und technische
+  Details bleiben deutsch, ebenso gespeicherte Namen (z. B. "(Kopie)").
 
 Navigation
   Links oben ☰ klappt die Navigation ein (nur Symbole) bzw. aus. Mit der
@@ -632,13 +658,13 @@ Kommandozeile
 Daten
   %LOCALAPPDATA%\Sync Pilot
     aufgaben.xml   Aufgaben
-    einstellungen.xml  Hintergrund, Autostart, Explorer, Handy-Zugriff (Kennwort
+    einstellungen.xml  Sprache, Hintergrund, Autostart, Explorer, Handy-Zugriff (Kennwort
                    verschlüsselt, angemeldete Geräte nur als Prüfsumme)
     verlauf.xml    Verlauf
     Status\        Stand des letzten Laufs je Aufgabe (<ID>.state) und der
                    vorletzte als Sicherung (<ID>.state.bak)
     Protokolle\    ein Protokoll je Lauf; ältere als 30 Tage werden gelöscht
-                   (Einstellungen > Protokolle und Abschluss), automatische Läufe ohne
+                   (Einstellungen > Allgemein), automatische Läufe ohne
                    Änderungen schreiben keins (der Verlauf genügt)
   HKCU\Software\Sync Pilot\Explorer          gemerkter Ordner A
   HKCU\Software\Classes\...\shell\SyncPilot  Kontextmenü (Ordner, Laufwerke,

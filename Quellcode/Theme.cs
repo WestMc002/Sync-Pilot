@@ -27,10 +27,10 @@ namespace SyncPilot
         public static Font Body, Small, Bold, H1, H2, Big, Mono, MonoSmall;
         public static string IconFamily;
 
-        public const string GSync = "", GAdd = "", GBack = "", GSearch = "",
-            GSettings = "", GHistory = "", GFolder = "", GMore = "", GRefresh = "",
-            GCheck = "", GWarn = "", GError = "", GForward = "", GSwitch = "",
-            GInfo = "", GCancel = "", GDoc = "", GPlay = "", GTasks = "";
+        public const string GSync = "\uE895", GAdd = "\uE710", GBack = "\uE72B", GSearch = "\uE721",
+            GSettings = "\uE713", GHistory = "\uE81C", GFolder = "\uE8B7", GMore = "\uE712", GRefresh = "\uE72C",
+            GCheck = "\uE73E", GWarn = "\uE7BA", GError = "\uE783", GForward = "\uE72A", GSwitch = "\uE8AB",
+            GInfo = "\uE946", GCancel = "\uE711", GDoc = "\uE8A5", GPlay = "\uE768", GTasks = "\uE8FD";
 
         public static void Init()
         {
@@ -183,7 +183,17 @@ namespace SyncPilot
             Rectangle r = new Rectangle(x, centerY - P(11), s.Width + P(16), P(22));
             g.SmoothingMode = SmoothingMode.AntiAlias;
             FillRound(g, r, P(11), bg);
-            DrawText(g, text, f, r, fg, TextFormatFlags.HorizontalCenter);
+            DrawCentered(g, text, f, r, fg);
+        }
+
+        /// <summary>
+        /// Text genau mittig (z. B. Zahl in einem Zähler, Status-Chip). Ohne NoPadding rechnet Windows rechts mehr
+        /// Innenabstand ein als links – kurzer Text wie „6“ sitzt dann sichtbar links von der Mitte.
+        /// </summary>
+        public static void DrawCentered(Graphics g, string text, Font f, Rectangle r, Color c)
+        {
+            TextRenderer.DrawText(g, text, f, r, c, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine |
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
 
         public static int ChipWidth(Graphics g, string text, Font f)

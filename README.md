@@ -1,5 +1,7 @@
 # Sync Pilot
 
+**Deutsch** · [English version](README.en.md)
+
 Ordner abgleichen, sichern und spiegeln – lokal, im Netzwerk, per FTP und SFTP.
 Im Design von Windows 11 (hell und dunkel, mit der Windows-Akzentfarbe), mit Vorschau vor jedem Abgleich, Konfliktabfrage, Zeitplänen, Ereignis-Auslösern und Steuerung per Handy.
 
@@ -37,12 +39,15 @@ Die Screenshots zeigen erfundene Beispieldaten. Sie entstehen automatisch beim E
 - **Bei Ereignissen starten** – Änderungen in Ordner A oder B, Trigger-Datei, Ordner, Computer oder Laufwerk wird verfügbar; auf Wunsch höchstens alle x Stunden und nur, wenn sich etwas geändert hat
 - **Steuerung per Handy** – Aufgaben und Verlauf als Webseite für Handy und Tablet (keine App nötig), Anmeldung per QR-Code oder Kennwort, optional verschlüsselt mit eigenem Zertifikat
 - **Verlauf und Protokolle** – jeder Lauf mit Ergebnis; Protokolle übersichtlich mit Kacheln, Filtern, Suche und rot markierten Fehlern (auch auf dem Handy), Datei öffnen oder Inhalt vergleichen per Rechtsklick; Protokolle werden nach 30 Tagen gelöscht (einstellbar)
+- **Abgleich im Hintergrund** – mehrere Aufgaben laufen nacheinander in einer Warteschlange; eine Leiste oben im Fenster zeigt den Fortschritt, man kann währenddessen weiterarbeiten
+- **Verbindung auf einen Blick** – in der Übersicht steht vor den Ordnern, wie verbunden wird (Lokal, SMB, FTP, FTPS, SFTP), verschlüsselte Verbindungen mit Schloss
+- **Deutsch und Englisch** – Sprache in den Einstellungen wählbar (Deutsch, Englisch oder automatisch nach Windows), auch auf der Handy-Webseite
 - **Weiteres** – Verknüpfungen für einzelne Aufgaben, Explorer-Kontextmenü, Hintergrundbetrieb im Infobereich, Start mit Windows, Update-Prüfung über GitHub mit „Jetzt aktualisieren“
 
 ## Installation
 
 1. Unter [Releases](../../releases) die neueste `Sync-Pilot-<Version>.zip` herunterladen.
-2. `Sync Pilot.exe` (und `Liesmich.txt`) in einen eigenen Ordner mit Schreibrechten entpacken, z. B. `C:\Tools\Sync Pilot`.
+2. `Sync Pilot.exe` (mit `Liesmich.txt` und `Readme.txt`) in einen eigenen Ordner mit Schreibrechten entpacken, z. B. `C:\Tools\Sync Pilot`.
 3. Starten, „Neue Aufgabe“ anlegen, Ordner A und B wählen und zuerst „Analysieren“ – erst danach synchronisieren.
 
 Voraussetzungen: Windows 10 oder 11 mit .NET Framework 4.7.2 oder neuer – ist dort vorhanden.
@@ -62,7 +67,8 @@ Die Version (Haupt.Neben.Jahr.MonatTag) wird dabei automatisch hochgezählt, die
 | `Screenshots\` | Bilder für diese Seite, hell und dunkel (erzeugt die `Erstellen.bat`) |
 | `Release\` | Release-Paket der aktuellen Version: ZIP und signiertes Manifest (erzeugt und signiert die `Erstellen.bat` beim Herausgeber) |
 | `Erstellen.bat` | Build-Skript |
-| `Liesmich.txt` | Ausführliche Beschreibung und Versionsgeschichte |
+| `Liesmich.txt` | Ausführliche Beschreibung (Deutsch) |
+| `Readme.txt` | Ausführliche Beschreibung (Englisch) |
 
 ## Lizenz
 

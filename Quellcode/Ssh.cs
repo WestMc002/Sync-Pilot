@@ -36,9 +36,8 @@ namespace SyncPilot
 
         public SshHostKeyException(string fingerprint, string keyType, bool changed)
             : base(changed
-                ? "ACHTUNG: Der Schlüssel des SFTP-Servers hat sich geändert (" + fingerprint + "). Das kann eine Neuinstallation " +
-                  "des Servers sein – oder ein Angriff. Nur wenn die Änderung bekannt ist, unter „Anmeldung › Verbindung prüfen“ neu bestätigen."
-                : "Der Schlüssel des SFTP-Servers ist noch nicht bestätigt. Bitte einmal unter „Anmeldung › Verbindung prüfen“ bestätigen.")
+                ? Ui.Get(TextId.SshKeyChanged, fingerprint)
+                : Ui.Get(TextId.SshKeyUnconfirmed))
         {
             Fingerprint = fingerprint;
             KeyType = keyType;
@@ -81,7 +80,7 @@ namespace SyncPilot
 
         public bool AtEnd { get { return p >= end; } }
 
-        void Need(int n) { if (n < 0 || n > end - p) throw new SshException("Ungültige Daten vom Server (zu kurz)."); }
+        void Need(int n) { if (n < 0 || n > end - p) throw new SshException(Ui.Get(TextId.SshShort)); }
         public byte Byte() { Need(1); return d[p++]; }
         public bool Bool() { return Byte() != 0; }
         public uint U32()
@@ -95,7 +94,7 @@ namespace SyncPilot
         public byte[] Str()
         {
             uint n = U32();
-            if (n > (uint)(end - p)) throw new SshException("Ungültige Daten vom Server (zu kurz).");
+            if (n > (uint)(end - p)) throw new SshException(Ui.Get(TextId.SshShort));
             byte[] b = new byte[n];
             Buffer.BlockCopy(d, p, b, 0, (int)n);
             p += (int)n;
@@ -153,7 +152,7 @@ namespace SyncPilot
             int n = le.Length;
             while (n > 1 && le[n - 1] == 0) n--;
             if (length <= 0) length = n;
-            if (n > length) throw new SshException("Zahl zu groß.");
+            if (n > length) throw new SshException(Ui.Get(TextId.SshNumberTooBig));
             byte[] be = new byte[length];
             for (int i = 0; i < n; i++) be[length - 1 - i] = le[i];
             return be;
@@ -194,7 +193,7 @@ namespace SyncPilot
 
         public void Process(byte[] buf, int off, int len)
         {
-            if (len % 16 != 0) throw new SshException("Interner Fehler: Blockgröße.");
+            if (len % 16 != 0) throw new SshException(Ui.Get(TextId.SshBlockSize));
             if (blocks.Length < len) { blocks = new byte[len]; stream = new byte[len]; }
             for (int b = 0; b < len; b += 16)
             {
@@ -438,7 +437,7 @@ namespace SyncPilot
                 while (true)
                 {
                     int b = net.ReadByte();
-                    if (b < 0) throw new IOException("Verbindung vom Server getrennt.");
+                    if (b < 0) throw new IOException(Ui.Get(TextId.SshDisconnected));
                     if (b == '\n') break;
                     if (line.Length < 1024) line.WriteByte((byte)b);
                 }
@@ -448,12 +447,12 @@ namespace SyncPilot
                 string s = Encoding.ASCII.GetString(l, 0, n);
                 if (!s.StartsWith("SSH-")) continue; // Begrüßungstext vor der Kennung
                 if (!s.StartsWith("SSH-2.0-") && !s.StartsWith("SSH-1.99-"))
-                    throw new SshException("Der Server spricht kein SSH 2 (" + s + ").");
+                    throw new SshException(Ui.Get(TextId.SshNoV2, s));
                 serverVersion = new byte[n];
                 Buffer.BlockCopy(l, 0, serverVersion, 0, n);
                 return;
             }
-            throw new SshException("Der Server hat sich nicht als SSH-Server gemeldet. Stimmt der Port?");
+            throw new SshException(Ui.Get(TextId.SshNotSsh));
         }
 
         // ================= Pakete =================
@@ -463,7 +462,7 @@ namespace SyncPilot
             while (n > 0)
             {
                 int r = net.Read(b, off, n);
-                if (r <= 0) throw new IOException("Verbindung vom Server getrennt.");
+                if (r <= 0) throw new IOException(Ui.Get(TextId.SshDisconnected));
                 off += r;
                 n -= r;
             }
@@ -523,7 +522,7 @@ namespace SyncPilot
                 byte[] lb = new byte[4];
                 ReadExact(lb, 0, 4);
                 uint len = new SshReader(lb, 0).U32();
-                if (len < 5 || len > 256 * 1024) throw new SshException("Ungültige Paketlänge vom Server.");
+                if (len < 5 || len > 256 * 1024) throw new SshException(Ui.Get(TextId.SshBadPacketLen));
                 body = new byte[len];
                 ReadExact(body, 0, (int)len);
                 bodyOff = 0;
@@ -534,14 +533,14 @@ namespace SyncPilot
                 byte[] lb = new byte[4];
                 ReadExact(lb, 0, 4);
                 uint len = new SshReader(lb, 0).U32();
-                if (len < 16 || len > 256 * 1024 || len % 16 != 0) throw new SshException("Ungültige Paketlänge vom Server.");
+                if (len < 16 || len > 256 * 1024 || len % 16 != 0) throw new SshException(Ui.Get(TextId.SshBadPacketLen));
                 body = new byte[4 + len];
                 Buffer.BlockCopy(lb, 0, body, 0, 4);
                 ReadExact(body, 4, (int)len);
                 byte[] mac = new byte[macLenIn];
                 ReadExact(mac, 0, macLenIn);
                 if (!Ssh.SameBytes(mac, Mac(macIn, seqIn, body, 0, body.Length)))
-                    throw new SshException("Prüfsumme eines Pakets falsch – Verbindung gestört.");
+                    throw new SshException(Ui.Get(TextId.SshBadMac));
                 encIn.Process(body, 4, (int)len);
                 bodyOff = 4;
                 bodyLen = (int)len;
@@ -552,7 +551,7 @@ namespace SyncPilot
                 ReadExact(first, 0, 16);
                 encIn.Process(first, 0, 16);
                 uint len = new SshReader(first, 0).U32();
-                if (len < 12 || len > 256 * 1024 || (len + 4) % 16 != 0) throw new SshException("Ungültige Paketlänge vom Server.");
+                if (len < 12 || len > 256 * 1024 || (len + 4) % 16 != 0) throw new SshException(Ui.Get(TextId.SshBadPacketLen));
                 body = new byte[4 + len];
                 Buffer.BlockCopy(first, 0, body, 0, 16);
                 ReadExact(body, 16, (int)len + 4 - 16);
@@ -560,14 +559,14 @@ namespace SyncPilot
                 byte[] mac = new byte[macLenIn];
                 ReadExact(mac, 0, macLenIn);
                 if (!Ssh.SameBytes(mac, Mac(macIn, seqIn, body, 0, body.Length)))
-                    throw new SshException("Prüfsumme eines Pakets falsch – Verbindung gestört.");
+                    throw new SshException(Ui.Get(TextId.SshBadMac));
                 bodyOff = 4;
                 bodyLen = (int)len;
             }
             seqIn++;
             int pad = body[bodyOff];
             int payloadLen = bodyLen - 1 - pad;
-            if (payloadLen < 1) throw new SshException("Ungültiges Paket vom Server.");
+            if (payloadLen < 1) throw new SshException(Ui.Get(TextId.SshBadPacket));
             byte[] payload = new byte[payloadLen];
             Buffer.BlockCopy(body, bodyOff + 1, payload, 0, payloadLen);
             return payload;
@@ -584,7 +583,7 @@ namespace SyncPilot
                 byte[] p = ReadPacket();
                 int t = p[0];
                 if (inKex && strict && t != 20 && t != 21 && t != 30 && t != 31 && t != 1)
-                    throw new SshException("Unerwartete Nachricht " + t + " während des Schlüsseltauschs.");
+                    throw new SshException(Ui.Get(TextId.SshUnexpectedKex, t));
                 switch (t)
                 {
                     case 1: // DISCONNECT
@@ -592,7 +591,7 @@ namespace SyncPilot
                         SshReader r = new SshReader(p, 1);
                         r.U32();
                         string msg = r.Text();
-                        throw new SshException("Der SFTP-Server hat die Verbindung beendet" + (msg.Length > 0 ? ": " + msg : "."));
+                        throw new SshException(Ui.Get(TextId.SshClosed) + (msg.Length > 0 ? ": " + msg : "."));
                     }
                     case 2: case 3: case 4: case 7: // IGNORE, UNIMPLEMENTED, DEBUG, EXT_INFO
                         continue;
@@ -619,7 +618,7 @@ namespace SyncPilot
                         SshReader r = new SshReader(p, 1);
                         r.U32();
                         uint n = r.U32();
-                        if (n > p.Length - 9) throw new SshException("Ungültige Kanaldaten vom Server.");
+                        if (n > p.Length - 9) throw new SshException(Ui.Get(TextId.SshBadChannel));
                         Append(p, 9, (int)n);
                         Consumed((int)n);
                         return null;
@@ -661,7 +660,7 @@ namespace SyncPilot
             byte[] p = null;
             while (p == null) p = Receive(inKex);
             if (Array.IndexOf(types, (int)p[0]) < 0)
-                throw new SshException("Unerwartete Antwort des Servers (Nachricht " + p[0] + ").");
+                throw new SshException(Ui.Get(TextId.SshUnexpectedReply, p[0]));
             return p;
         }
 
@@ -701,7 +700,7 @@ namespace SyncPilot
         {
             foreach (string a in ours)
                 if (Array.IndexOf(theirs, a) >= 0) return a;
-            throw new SshException("Kein gemeinsames Verfahren mit dem Server (" + what + "). Der Server bietet: " + string.Join(", ", theirs));
+            throw new SshException(Ui.Get(TextId.SshNoCommonAlg, what, string.Join(", ", theirs)));
         }
 
         byte[] KexInit()
@@ -729,14 +728,14 @@ namespace SyncPilot
             if (first && Array.IndexOf(lists[0], "kex-strict-s-v00@openssh.com") >= 0)
             {
                 strict = true;
-                if (seqIn != 1) throw new SshException("Schlüsseltausch gestört (KEXINIT war nicht das erste Paket).");
+                if (seqIn != 1) throw new SshException(Ui.Get(TextId.SshKexOrder));
             }
-            string kexAlg = Pick(KexAlgs, lists[0], "Schlüsseltausch");
-            string hkAlg = Pick(HostKeyAlgs, lists[1], "Server-Schlüssel");
-            string cCs = Pick(Ciphers, lists[2], "Verschlüsselung"), cSc = Pick(Ciphers, lists[3], "Verschlüsselung");
-            string mCs = Pick(Macs, lists[4], "Prüfsumme"), mSc = Pick(Macs, lists[5], "Prüfsumme");
+            string kexAlg = Pick(KexAlgs, lists[0], Ui.Get(TextId.SshKex));
+            string hkAlg = Pick(HostKeyAlgs, lists[1], Ui.Get(TextId.SshHostKey));
+            string cCs = Pick(Ciphers, lists[2], Ui.Get(TextId.SshCipher)), cSc = Pick(Ciphers, lists[3], Ui.Get(TextId.SshCipher));
+            string mCs = Pick(Macs, lists[4], Ui.Get(TextId.SshMac)), mSc = Pick(Macs, lists[5], Ui.Get(TextId.SshMac));
             if (Array.IndexOf(lists[6], "none") < 0 || Array.IndexOf(lists[7], "none") < 0)
-                throw new SshException("Der Server verlangt Kompression – wird nicht unterstützt.");
+                throw new SshException(Ui.Get(TextId.SshCompression));
             if (follows && (lists[0].Length == 0 || lists[0][0] != kexAlg || lists[1].Length == 0 || lists[1][0] != hkAlg))
                 ReadPacket(); // falsch geratenes erstes Schlüsseltausch-Paket des Servers verwerfen
 
@@ -753,11 +752,11 @@ namespace SyncPilot
                     kS = rr.Str();
                     byte[] qS = rr.Str();
                     sig = rr.Str();
-                    if (qS.Length != 32) throw new SshException("Ungültiger Schlüssel vom Server.");
+                    if (qS.Length != 32) throw new SshException(Ui.Get(TextId.SshBadKey));
                     byte[] shared = Curve25519.X25519(priv, qS);
                     bool zero = true;
                     foreach (byte x in shared) if (x != 0) zero = false;
-                    if (zero) throw new SshException("Ungültiger Schlüssel vom Server.");
+                    if (zero) throw new SshException(Ui.Get(TextId.SshBadKey));
                     K = Ssh.MpInt(Ssh.Unsigned(shared));
                     exchange = new SshBuf().Str(qC).Str(qS).ToArray();
                 }
@@ -771,7 +770,7 @@ namespace SyncPilot
                     kS = rr.Str();
                     BigInteger f = rr.MpInt();
                     sig = rr.Str();
-                    if (f <= 1 || f >= prime - 1) throw new SshException("Ungültiger Wert vom Server beim Schlüsseltausch.");
+                    if (f <= 1 || f >= prime - 1) throw new SshException(Ui.Get(TextId.SshBadKexValue));
                     K = Ssh.MpInt(BigInteger.ModPow(f, x, prime));
                     exchange = new SshBuf().MpInt(e).MpInt(f).ToArray();
                 }
@@ -792,7 +791,7 @@ namespace SyncPilot
                     firstFp = fp;
                 }
                 else if (fp != firstFp)
-                    throw new SshException("Der Server-Schlüssel hat sich während der Verbindung geändert.");
+                    throw new SshException(Ui.Get(TextId.SshKeyChangedDuring));
 
                 Send(new byte[] { 21 });
                 if (strict) seqOut = 0;
@@ -845,12 +844,12 @@ namespace SyncPilot
             bool ok;
             if (alg == "ssh-ed25519")
             {
-                if (keyType != alg || sigType != alg) throw new SshException("Server-Schlüssel und Signatur passen nicht zusammen.");
+                if (keyType != alg || sigType != alg) throw new SshException(Ui.Get(TextId.SshKeySigMismatch));
                 ok = Curve25519.Ed25519Verify(k.Str(), H, sig);
             }
             else if (alg.StartsWith("ecdsa-sha2-"))
             {
-                if (keyType != alg || sigType != alg) throw new SshException("Server-Schlüssel und Signatur passen nicht zusammen.");
+                if (keyType != alg || sigType != alg) throw new SshException(Ui.Get(TextId.SshKeySigMismatch));
                 string curve = k.Text();
                 byte[] q = k.Str();
                 int size;
@@ -860,14 +859,14 @@ namespace SyncPilot
                 else if (curve == "nistp384") { size = 48; magic = 0x33534345; h = SHA384.Create(); }
                 else if (curve == "nistp521") { size = 66; magic = 0x35534345; h = SHA512.Create(); }
                 else throw new SshException("Unbekannte Kurve: " + curve);
-                if (q.Length != 1 + 2 * size || q[0] != 4) throw new SshException("Ungültiger Server-Schlüssel.");
+                if (q.Length != 1 + 2 * size || q[0] != 4) throw new SshException(Ui.Get(TextId.SshBadServerKey));
                 byte[] blob = new byte[8 + 2 * size];
                 Buffer.BlockCopy(BitConverter.GetBytes(magic), 0, blob, 0, 4);
                 Buffer.BlockCopy(BitConverter.GetBytes(size), 0, blob, 4, 4);
                 Buffer.BlockCopy(q, 1, blob, 8, 2 * size);
                 SshReader rs = new SshReader(sig, 0);
                 BigInteger rr = rs.MpInt(), ss = rs.MpInt();
-                if (rr.Sign <= 0 || ss.Sign <= 0) throw new SshException("Ungültige Signatur des Servers.");
+                if (rr.Sign <= 0 || ss.Sign <= 0) throw new SshException(Ui.Get(TextId.SshBadSig));
                 byte[] raw = new byte[2 * size];
                 Buffer.BlockCopy(Ssh.ToUnsigned(rr, size), 0, raw, 0, size);
                 Buffer.BlockCopy(Ssh.ToUnsigned(ss, size), 0, raw, size, size);
@@ -879,13 +878,13 @@ namespace SyncPilot
             }
             else
             {
-                if (keyType != "ssh-rsa" || sigType != alg) throw new SshException("Server-Schlüssel und Signatur passen nicht zusammen.");
+                if (keyType != "ssh-rsa" || sigType != alg) throw new SshException(Ui.Get(TextId.SshKeySigMismatch));
                 BigInteger e = k.MpInt(), n = k.MpInt();
-                if (e.Sign <= 0 || n.Sign <= 0) throw new SshException("Ungültiger Server-Schlüssel.");
+                if (e.Sign <= 0 || n.Sign <= 0) throw new SshException(Ui.Get(TextId.SshBadServerKey));
                 RSAParameters rp = new RSAParameters();
                 rp.Exponent = Ssh.ToUnsigned(e, 0);
                 rp.Modulus = Ssh.ToUnsigned(n, 0);
-                if (sig.Length > rp.Modulus.Length) throw new SshException("Ungültige Signatur des Servers.");
+                if (sig.Length > rp.Modulus.Length) throw new SshException(Ui.Get(TextId.SshBadSig));
                 byte[] padded = new byte[rp.Modulus.Length];
                 Buffer.BlockCopy(sig, 0, padded, padded.Length - sig.Length, sig.Length);
                 HashAlgorithmName hn;
@@ -901,20 +900,20 @@ namespace SyncPilot
                     ok = rsa.VerifyHash(digest, padded, hn, RSASignaturePadding.Pkcs1);
                 }
             }
-            if (!ok) throw new SshException("Die Signatur des Servers ist ungültig – Verbindung abgebrochen.");
+            if (!ok) throw new SshException(Ui.Get(TextId.SshSigInvalid));
         }
 
         // ================= Anmeldung =================
 
         void Authenticate(string user, string password)
         {
-            if (user.Length == 0) throw new SshException("Für SFTP bitte unter „Anmeldung“ einen Benutzernamen eintragen.");
+            if (user.Length == 0) throw new SshException(Ui.Get(TextId.SshNeedUser));
             Send(new SshBuf().Byte(5).Str("ssh-userauth").ToArray());
             Expect(false, 6);
             Send(Request(user, "none").ToArray());
             byte[] p = AuthAnswer();
             if (p[0] == 52) return;
-            if (p[0] != 51) throw new SshException("Unerwartete Antwort bei der Anmeldung.");
+            if (p[0] != 51) throw new SshException(Ui.Get(TextId.SshUnexpectedAuth));
             string[] methods = new SshReader(p, 1).NameList();
             bool tried = false;
             if (Array.IndexOf(methods, "password") >= 0)
@@ -923,8 +922,8 @@ namespace SyncPilot
                 Send(Request(user, "password").Bool(false).Str(password).ToArray());
                 p = AuthAnswer();
                 if (p[0] == 52) return;
-                if (p[0] == 60) throw new SshException("Das Kennwort ist abgelaufen und muss auf dem Server geändert werden.");
-                if (p[0] != 51) throw new SshException("Unerwartete Antwort bei der Anmeldung.");
+                if (p[0] == 60) throw new SshException(Ui.Get(TextId.SshPwExpired));
+                if (p[0] != 51) throw new SshException(Ui.Get(TextId.SshUnexpectedAuth));
                 methods = new SshReader(p, 1).NameList();
             }
             if (Array.IndexOf(methods, "keyboard-interactive") >= 0)
@@ -936,11 +935,11 @@ namespace SyncPilot
                     p = AuthAnswer();
                     if (p[0] == 52) return;
                     if (p[0] == 51) break;
-                    if (p[0] != 60) throw new SshException("Unerwartete Antwort bei der Anmeldung.");
+                    if (p[0] != 60) throw new SshException(Ui.Get(TextId.SshUnexpectedAuth));
                     SshReader r = new SshReader(p, 1);
                     r.Str(); r.Str(); r.Str();
                     uint n = r.U32();
-                    if (n > 20) throw new SshException("Unerwartete Anfrage bei der Anmeldung.");
+                    if (n > 20) throw new SshException(Ui.Get(TextId.SshUnexpectedRequest));
                     SshBuf ans = new SshBuf().Byte(61).U32(n);
                     for (int i = 0; i < n; i++)
                     {
@@ -952,9 +951,8 @@ namespace SyncPilot
                 }
             }
             if (!tried)
-                throw new SshException("Der Server erlaubt keine Anmeldung mit Kennwort (angeboten: " + string.Join(", ", methods) +
-                    "). Anmeldung mit Schlüsseldatei wird noch nicht unterstützt.");
-            throw new SshException("Anmeldung am SFTP-Server fehlgeschlagen: Benutzername oder Kennwort falsch.");
+                throw new SshException(Ui.Get(TextId.SshNoPassword, string.Join(", ", methods)));
+            throw new SshException(Ui.Get(TextId.SshAuthFailed));
         }
 
         static SshBuf Request(string user, string method)
@@ -979,7 +977,7 @@ namespace SyncPilot
             localWindow = Window;
             Send(new SshBuf().Byte(90).Str("session").U32(0).U32(Window).U32(MaxIncomingPacket).ToArray());
             byte[] p = Expect(false, 91, 92);
-            if (p[0] == 92) throw new SshException("Der Server hat die Sitzung abgelehnt.");
+            if (p[0] == 92) throw new SshException(Ui.Get(TextId.SshSessionRejected));
             SshReader r = new SshReader(p, 1);
             r.U32();
             chanRemote = r.U32();
@@ -988,7 +986,7 @@ namespace SyncPilot
             if (remoteMax < 1024) remoteMax = 1024;
             Send(new SshBuf().Byte(98).U32(chanRemote).Str("subsystem").Bool(true).Str("sftp").ToArray());
             p = Expect(false, 99, 100);
-            if (p[0] == 100) throw new SshException("Der Server bietet kein SFTP an.");
+            if (p[0] == 100) throw new SshException(Ui.Get(TextId.SshNoSftp));
         }
 
         /// <summary>Daten in den Kanal schreiben (wartet bei Bedarf auf Freigabe durch den Server).</summary>
@@ -998,8 +996,8 @@ namespace SyncPilot
             {
                 while (remoteWindow <= 0)
                 {
-                    if (chanEof) throw new IOException("Der SFTP-Kanal wurde geschlossen.");
-                    if (Receive(false) != null) throw new SshException("Unerwartete Nachricht vom Server.");
+                    if (chanEof) throw new IOException(Ui.Get(TextId.SshChannelClosed));
+                    if (Receive(false) != null) throw new SshException(Ui.Get(TextId.SshUnexpectedMsg));
                 }
                 int n = (int)Math.Min(Math.Min(count, remoteWindow), remoteMax - 64);
                 Send(new SshBuf().Byte(94).U32(chanRemote).Str(data, off, n).ToArray());
@@ -1014,8 +1012,8 @@ namespace SyncPilot
         {
             while (inEnd - inStart < count)
             {
-                if (chanEof) throw new IOException("Der SFTP-Kanal wurde geschlossen.");
-                if (Receive(false) != null) throw new SshException("Unerwartete Nachricht vom Server.");
+                if (chanEof) throw new IOException(Ui.Get(TextId.SshChannelClosed));
+                if (Receive(false) != null) throw new SshException(Ui.Get(TextId.SshUnexpectedMsg));
             }
             Buffer.BlockCopy(inBuf, inStart, dst, off, count);
             inStart += count;

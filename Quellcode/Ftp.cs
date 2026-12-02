@@ -10,6 +10,7 @@ using System.IO;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
+using System.Runtime.CompilerServices;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -45,7 +46,7 @@ namespace SyncPilot
         {
             string t = (s ?? "").Trim();
             int i = t.IndexOf("://", StringComparison.Ordinal);
-            if (i < 0) throw new SyncException("Ungültige FTP-Adresse: " + s);
+            if (i < 0) throw new SyncException(Ui.Get(TextId.FtpBadAddress) + " " + s);
             string scheme = t.Substring(0, i).ToLowerInvariant();
             string rest = t.Substring(i + 3);
             FtpUrl u = new FtpUrl();
@@ -53,7 +54,7 @@ namespace SyncPilot
             else if (scheme == "ftps") { u.Security = FtpSecurity.Explicit; u.Port = 21; }
             else if (scheme == "ftpsim") { u.Security = FtpSecurity.Implicit; u.Port = 990; }
             else if (scheme == "sftp") { u.Security = FtpSecurity.Sftp; u.Port = 22; }
-            else throw new SyncException("Unbekanntes Protokoll: " + scheme + "://");
+            else throw new SyncException(Ui.Get(TextId.FtpUnknownProtocol) + " " + scheme + "://");
 
             int slash = rest.IndexOf('/');
             string hostPart = slash < 0 ? rest : rest.Substring(0, slash);
@@ -69,12 +70,12 @@ namespace SyncPilot
             {
                 int port;
                 if (!int.TryParse(hostPart.Substring(colon + 1), out port) || port <= 0 || port > 65535)
-                    throw new SyncException("Ungültiger Port in " + s);
+                    throw new SyncException(Ui.Get(TextId.FtpBadPort, s));
                 u.Port = port;
                 hostPart = hostPart.Substring(0, colon);
             }
             u.Host = hostPart.Trim('[', ']');
-            if (u.Host.Length == 0) throw new SyncException("In der FTP-Adresse fehlt der Server: " + s);
+            if (u.Host.Length == 0) throw new SyncException(Ui.Get(TextId.FtpNoServer) + " " + s);
             u.Path = Uri.UnescapeDataString(path).TrimEnd('/');
             return u;
         }
@@ -96,8 +97,7 @@ namespace SyncPilot
         public readonly string ValidUntil;
 
         public FtpCertificateException(X509Certificate cert, SslPolicyErrors errors)
-            : base("Das Zertifikat des FTP-Servers ist nicht vertrauenswürdig (" + errors + "). " +
-                   "Unter „Anmeldung › Verbindung prüfen“ kann es einmal bestätigt werden.")
+            : base(Ui.Get(TextId.FtpCertUntrusted, errors))
         {
             Thumbprint = cert == null ? "" : cert.GetCertHashString();
             Subject = cert == null ? "" : cert.Subject;
@@ -130,7 +130,7 @@ namespace SyncPilot
         readonly FtpClient client;
         readonly TcpClient tcp;
         readonly Stream s;
-        bool done;
+        bool done, eof;
 
         internal FtpData(FtpClient client, TcpClient tcp, Stream s)
         {
@@ -139,10 +139,18 @@ namespace SyncPilot
             this.s = s;
         }
 
-        public void Finish()
+        /// <summary>Übertragung regulär beenden: TLS sauber schließen, Datenverbindung zu, Abschlussantwort (226) lesen.</summary>
+        public void Finish() { Finish(true); }
+
+        void Finish(bool clean)
         {
             if (done) return;
             done = true;
+            // FTPS: erst close_notify senden, dann schließen. Ohne das werten manche Server (z. B. vsftpd mit
+            // strict_ssl_read_eof, ProFTPD, FileZilla Server) ein Hochladen als abgebrochen (426) bzw. melden
+            // „TLS-Verbindung nicht sauber beendet“. Beim Abbruch bewusst nicht: der Server soll den Abbruch erkennen.
+            SslStream ssl = s as SslStream;
+            if (clean && ssl != null) TlsShutdown(ssl);
             try { s.Close(); } catch { }
             try { tcp.Close(); } catch { }
             FtpReply r;
@@ -159,10 +167,26 @@ namespace SyncPilot
         {
             if (disposing && !done)
             {
-                try { Finish(); }
+                // Bis zum Ende gelesen (Server hat alles geschickt, z. B. Download nach Inhaltsvergleich mit Unterschied):
+                // regulär beenden. Sonst ist es ein Abbruch: ohne close_notify, damit der Server ihn erkennt.
+                try { Finish(eof); }
                 catch { client.Close(); }
             }
             base.Dispose(disposing);
+        }
+
+        static void TlsShutdown(SslStream ssl)
+        {
+            try { TlsShutdownCore(ssl); }
+            catch (Exception) { } // Server hat schon geschlossen bzw. .NET älter als 4.7 (ohne ShutdownAsync): wie bisher
+        }
+
+        // eigene Methode: fehlt ShutdownAsync (.NET vor 4.7), fällt erst beim Aufruf eine MissingMethodException, die oben abgefangen wird
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void TlsShutdownCore(SslStream ssl)
+        {
+            ssl.Flush();
+            ssl.ShutdownAsync().Wait(5000); // sendet close_notify an den Server
         }
 
         public override bool CanRead { get { return s.CanRead; } }
@@ -171,7 +195,12 @@ namespace SyncPilot
         public override long Length { get { throw new NotSupportedException(); } }
         public override long Position { get { throw new NotSupportedException(); } set { throw new NotSupportedException(); } }
         public override void Flush() { s.Flush(); }
-        public override int Read(byte[] buffer, int offset, int count) { return s.Read(buffer, offset, count); }
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int n = s.Read(buffer, offset, count);
+            if (n == 0 && count > 0) eof = true;
+            return n;
+        }
         public override void Write(byte[] buffer, int offset, int count) { s.Write(buffer, offset, count); }
         public override long Seek(long offset, SeekOrigin origin) { throw new NotSupportedException(); }
         public override void SetLength(long value) { throw new NotSupportedException(); }
@@ -215,7 +244,7 @@ namespace SyncPilot
             }
             catch (SocketException ex)
             {
-                throw new SyncException("FTP-Server " + url.Host + ":" + url.Port + " nicht erreichbar (" + ex.Message + ")");
+                throw new SyncException(Ui.Get(TextId.FtpUnreachable, url.Host + ":" + url.Port, ex.Message));
             }
             try
             {
@@ -234,22 +263,22 @@ namespace SyncPilot
             tls = url.Security != FtpSecurity.None;
             if (url.Security == FtpSecurity.Implicit) cs = Secure(cs);
             FtpReply r = ReadReply();
-            if (r.Code != 220) throw Fail("Server meldet", r);
+            if (r.Code != 220) throw Fail(Ui.Get(TextId.FtpServerSays), r);
             if (url.Security == FtpSecurity.Explicit)
             {
                 r = Cmd("AUTH TLS");
-                if (r.Code != 234) throw new SyncException("Der Server unterstützt kein FTPS (AUTH TLS): " + r.Code + " " + r.Text);
+                if (r.Code != 234) throw new SyncException(Ui.Get(TextId.FtpNoFtps) + " " + r.Code + " " + r.Text);
                 cs = Secure(cs);
             }
             r = Cmd("USER " + (string.IsNullOrEmpty(user) ? "anonymous" : user));
             if (r.Code == 331) r = Cmd("PASS " + pass);
             if (r.Code != 230 && r.Code != 202)
-                throw new SyncException("FTP-Anmeldung fehlgeschlagen: " + r.Code + " " + r.Text);
+                throw new SyncException(Ui.Get(TextId.FtpLoginFailed) + " " + r.Code + " " + r.Text);
             if (tls)
             {
                 Cmd("PBSZ 0");
                 r = Cmd("PROT P");
-                if (r.Code != 200) throw Fail("Verschlüsselte Datenverbindung abgelehnt (PROT P)", r);
+                if (r.Code != 200) throw Fail(Ui.Get(TextId.FtpProtPRejected), r);
             }
             r = Cmd("FEAT");
             if (r.Code == 211)
@@ -264,7 +293,7 @@ namespace SyncPilot
                 }
             }
             r = Cmd("TYPE I");
-            if (r.Code != 200) throw Fail("Binärmodus (TYPE I) abgelehnt", r);
+            if (r.Code != 200) throw Fail(Ui.Get(TextId.FtpTypeIRejected), r);
             r = Cmd("PWD");
             if (r.Code == 257)
             {
@@ -314,7 +343,7 @@ namespace SyncPilot
             catch (AuthenticationException ex)
             {
                 if (certError != null) throw certError;
-                throw new SyncException("TLS-Verbindung fehlgeschlagen: " + ex.Message);
+                throw new SyncException(Ui.Get(TextId.TlsFailed) + " " + ex.Message);
             }
             return ssl;
         }
@@ -349,7 +378,7 @@ namespace SyncPilot
             while (true)
             {
                 int b = cs.ReadByte();
-                if (b < 0) throw new IOException("Die FTP-Verbindung wurde vom Server getrennt.");
+                if (b < 0) throw new IOException(Ui.Get(TextId.FtpDisconnected));
                 if (b == '\n') break;
                 buf.Add((byte)b);
             }
@@ -361,7 +390,7 @@ namespace SyncPilot
             FtpReply r = new FtpReply();
             string first = ReadLine();
             if (first.Length < 3 || !int.TryParse(first.Substring(0, 3), out r.Code))
-                throw new IOException("Unerwartete Antwort des FTP-Servers: " + first);
+                throw new IOException(Ui.Get(TextId.FtpUnexpected) + " " + first);
             r.Text = first.Length > 4 ? first.Substring(4) : "";
             if (first.Length > 3 && first[3] == '-')
             {
@@ -396,7 +425,7 @@ namespace SyncPilot
             if (port < 0)
             {
                 r = Cmd("PASV");
-                if (r.Code != 227) throw Fail("Passiver Modus abgelehnt", r);
+                if (r.Code != 227) throw Fail(Ui.Get(TextId.FtpPasvRejected), r);
                 Match m = Regex.Match(r.Text, @"(\d+),(\d+),(\d+),(\d+),(\d+),(\d+)");
                 if (!m.Success) throw Fail("Unerwartete PASV-Antwort", r);
                 // Die IP aus der Antwort wird bewusst ignoriert (hinter NAT oft falsch), es zählt der Server der Steuerverbindung.
@@ -442,7 +471,7 @@ namespace SyncPilot
             else
             {
                 FtpReply cwd = Cmd("CWD " + path);
-                if (cwd.Code != 250) throw Fail("Ordner nicht gefunden", cwd);
+                if (cwd.Code != 250) throw Fail(Ui.Get(TextId.FtpFolderMissing), cwd);
                 lines = null;
                 try { lines = ReadListing("LIST -a"); }
                 catch (FtpException) { }
@@ -605,28 +634,28 @@ namespace SyncPilot
             FtpReply r = Cmd("MKD " + path);
             if (r.Code == 257) return;
             if (DirExists(path)) return;
-            throw Fail("Ordner konnte nicht angelegt werden", r);
+            throw Fail(Ui.Get(TextId.FtpMkdFailed), r);
         }
 
         public void DeleteFile(string path)
         {
             FtpReply r = Cmd("DELE " + path);
-            if (r.Code != 250 && r.Code != 200) throw Fail("Löschen fehlgeschlagen", r);
+            if (r.Code != 250 && r.Code != 200) throw Fail(Ui.Get(TextId.FtpDeleFailed), r);
         }
 
         public void RemoveDir(string path)
         {
             Cmd("CWD /"); // manche Server löschen den aktuellen Ordner nicht
             FtpReply r = Cmd("RMD " + path);
-            if (r.Code != 250 && r.Code != 200) throw Fail("Ordner löschen fehlgeschlagen", r);
+            if (r.Code != 250 && r.Code != 200) throw Fail(Ui.Get(TextId.FtpRmdFailed), r);
         }
 
         public void Rename(string from, string to)
         {
             FtpReply r = Cmd("RNFR " + from);
-            if (r.Code != 350) throw Fail("Umbenennen fehlgeschlagen", r);
+            if (r.Code != 350) throw Fail(Ui.Get(TextId.FtpRenameFailed), r);
             r = Cmd("RNTO " + to);
-            if (r.Code != 250 && r.Code != 200) throw Fail("Umbenennen fehlgeschlagen", r);
+            if (r.Code != 250 && r.Code != 200) throw Fail(Ui.Get(TextId.FtpRenameFailed), r);
         }
 
         /// <summary>Setzt die Änderungszeit (MFMT). false, wenn der Server das nicht kann.</summary>

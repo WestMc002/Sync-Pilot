@@ -18,25 +18,25 @@ namespace SyncPilot
             same = false;
             text = false;
             FileInfo fa = new FileInfo(pa), fb = new FileInfo(pb);
-            if (!fa.Exists) return "Die Datei gibt es in " + na + " nicht mehr.";
-            if (!fb.Exists) return "Die Datei gibt es in " + nb + " nicht mehr.";
+            if (!fa.Exists) return Ui.Get(TextId.FileGoneInX, na);
+            if (!fb.Exists) return Ui.Get(TextId.FileGoneInX, nb);
 
             StringBuilder sb = new StringBuilder();
             long diffAt = FirstDifference(pa, pb);
             same = diffAt < 0;
-            string times = na + ": " + Fmt.Size(fa.Length) + ", geändert " + fa.LastWriteTime.ToString("dd.MM.yyyy HH:mm:ss") + "\n" +
-                           nb + ": " + Fmt.Size(fb.Length) + ", geändert " + fb.LastWriteTime.ToString("dd.MM.yyyy HH:mm:ss");
+            string times = na + ": " + Fmt.Size(fa.Length) + ", " + Ui.Get(TextId.ChangedX, Ui.Date(fa.LastWriteTime) + " " + fa.LastWriteTime.ToString("HH:mm:ss")) + "\n" +
+                           nb + ": " + Fmt.Size(fb.Length) + ", " + Ui.Get(TextId.ChangedX, Ui.Date(fb.LastWriteTime) + " " + fb.LastWriteTime.ToString("HH:mm:ss"));
             if (same)
             {
-                sb.Append("Der Inhalt ist identisch (Byte für Byte).");
-                if (fa.LastWriteTimeUtc != fb.LastWriteTimeUtc) sb.Append(" Nur das Änderungsdatum unterscheidet sich.");
+                sb.Append(Ui.Get(TextId.ContentIdentical));
+                if (fa.LastWriteTimeUtc != fb.LastWriteTimeUtc) sb.Append(" ").Append(Ui.Get(TextId.OnlyDateDiffers));
                 sb.Append("\n\n").Append(times);
                 return sb.ToString();
             }
 
-            sb.Append("Der Inhalt ist unterschiedlich.\n\n").Append(times);
-            if (fa.Length != fb.Length) sb.Append("\n\nUnterschied in der Größe: ").Append((fb.Length - fa.Length).ToString("+#,0;-#,0")).Append(" Bytes");
-            sb.Append("\nErster Unterschied bei Byte ").Append(diffAt.ToString("N0"));
+            sb.Append(Ui.Get(TextId.ContentDiffers)).Append("\n\n").Append(times);
+            if (fa.Length != fb.Length) sb.Append("\n\n").Append(Ui.Get(TextId.SizeDiffBytes, (fb.Length - fa.Length).ToString("+#,0;-#,0", Ui.Culture)));
+            sb.Append("\n").Append(Ui.Get(TextId.FirstDiffAt, diffAt.ToString("N0")));
 
             if (fa.Length <= TextLimit && fb.Length <= TextLimit && LooksLikeText(pa) && LooksLikeText(pb))
             {
@@ -47,12 +47,12 @@ namespace SyncPilot
                 int suf = 0;
                 while (suf < la.Length - pre && suf < lb.Length - pre && la[la.Length - 1 - suf] == lb[lb.Length - 1 - suf]) suf++;
                 int endA = la.Length - suf, endB = lb.Length - suf;
-                sb.Append("\n\nTextvergleich (").Append(la.Length.ToString("N0")).Append(" bzw. ").Append(lb.Length.ToString("N0")).Append(" Zeilen):\n");
+                sb.Append("\n\n").Append(Ui.Get(TextId.TextCompareLines, la.Length.ToString("N0"), lb.Length.ToString("N0"))).Append("\n");
                 if (endA - pre == 0 && endB - pre == 0)
-                    sb.Append("Nur Zeilenenden oder Kodierung unterscheiden sich.");
+                    sb.Append(Ui.Get(TextId.OnlyLineEndings));
                 else
                 {
-                    sb.Append("Abweichung ab Zeile ").Append(pre + 1).Append(" (").Append(Math.Max(endA, endB) - pre).Append(" Zeilen betroffen)\n");
+                    sb.Append(Ui.Get(TextId.DiffFromLine, pre + 1, Math.Max(endA, endB) - pre)).Append("\n");
                     AppendLines(sb, na, la, pre, endA);
                     AppendLines(sb, nb, lb, pre, endB);
                 }
@@ -63,15 +63,15 @@ namespace SyncPilot
         static void AppendLines(StringBuilder sb, string name, string[] lines, int from, int to)
         {
             sb.Append("\n").Append(name).Append(":");
-            if (to <= from) { sb.Append(" (keine Zeilen)"); return; }
+            if (to <= from) { sb.Append(" (").Append(Ui.Get(TextId.NoLines)).Append(")"); return; }
             int shown = 0;
             for (int i = from; i < to && shown < 3; i++, shown++)
             {
                 string l = lines[i].Replace("\t", "  ");
                 if (l.Length > 110) l = l.Substring(0, 110) + " …";
-                sb.Append("\n  ").Append(i + 1).Append(": ").Append(l.Length == 0 ? "(leer)" : l);
+                sb.Append("\n  ").Append(i + 1).Append(": ").Append(l.Length == 0 ? "(" + Ui.Get(TextId.EmptyWord) + ")" : l);
             }
-            if (to - from > shown) sb.Append("\n  … und ").Append(to - from - shown).Append(" weitere");
+            if (to - from > shown) sb.Append("\n  … ").Append(Ui.Get(TextId.AndXMore, to - from - shown));
         }
 
         /// <summary>Position des ersten abweichenden Bytes, -1 wenn identisch.</summary>
@@ -144,7 +144,7 @@ namespace SyncPilot
                 string result;
                 bool same = false, text = false;
                 try { result = Describe(pa, pb, na, nb, out same, out text); }
-                catch (Exception ex) { result = "Vergleich nicht möglich: " + ex.Message; }
+                catch (Exception ex) { result = Ui.Get(TextId.CompareImpossible) + " " + ex.Message; }
                 try
                 {
                     owner.BeginInvoke((MethodInvoker)delegate
@@ -154,18 +154,18 @@ namespace SyncPilot
                         string head = fileName + "\n\n";
                         if (!same && merge != null)
                         {
-                            if (MessageBox.Show(head + result + "\n\nIn WinMerge vergleichen?", "Inhalt vergleichen",
+                            if (MessageBox.Show(head + result + "\n\n" + Ui.Get(TextId.CompareInWinMerge), Ui.Get(TextId.CompareContent),
                                     MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
                             {
                                 try
                                 {
                                     System.Diagnostics.Process.Start(merge, "/e /u /dl \"" + na + "\" /dr \"" + nb + "\" \"" + pa + "\" \"" + pb + "\"");
                                 }
-                                catch (Exception ex) { MessageBox.Show("WinMerge ließ sich nicht starten: " + ex.Message, "Inhalt vergleichen", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                                catch (Exception ex) { MessageBox.Show(Ui.Get(TextId.WinMergeFailed) + " " + ex.Message, Ui.Get(TextId.CompareContent), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
                             }
                         }
                         else
-                            MessageBox.Show(head + result, "Inhalt vergleichen", MessageBoxButtons.OK,
+                            MessageBox.Show(head + result, Ui.Get(TextId.CompareContent), MessageBoxButtons.OK,
                                 same ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
                     });
                 }

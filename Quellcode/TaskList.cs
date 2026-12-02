@@ -37,7 +37,7 @@ namespace SyncPilot
     public class TaskListHeader : Control
     {
         readonly TasksView owner;
-        static readonly string[] Titles = { "Name", "Ordner", "Status", "Zuletzt" };
+        static string[] Titles { get { return new string[] { Ui.Get(TextId.ColName), Ui.Get(TextId.SecFolders), Ui.Get(TextId.ColStatus), Ui.Get(TextId.ColLast) }; } }
 
         public TaskListHeader(TasksView owner)
         {
@@ -96,7 +96,7 @@ namespace SyncPilot
             string[] ids = owner.DragIds(job);
             DataObject d = new DataObject();
             d.SetData(Format, string.Join("|", ids));
-            d.SetData(DataFormats.UnicodeText, ids.Length == 1 ? job.Name : ids.Length + " Aufgaben");
+            d.SetData(DataFormats.UnicodeText, ids.Length == 1 ? job.Name : Ui.Get(TextId.JobCountMany, ids.Length));
             try { src.DoDragDrop(d, DragDropEffects.Move); }
             finally { owner.SetDropGroup(null); }
         }
@@ -142,13 +142,13 @@ namespace SyncPilot
         public GroupDialog(string title, string hint, string[] existing) : base(title)
         {
             int W = Theme.P(420), pad = Theme.P(24), y = Theme.P(20), g = Theme.P(8);
-            Label l = Ui.Label("Name der Gruppe", Theme.Bold, Theme.Text, Theme.Bg);
+            Label l = Ui.Label(Ui.Get(TextId.GroupName), Theme.Bold, Theme.Text, Theme.Bg);
             l.Location = new Point(pad, y);
             y += Theme.P(26);
             box = new InputBox(false, false);
             box.BackColor = Theme.Bg;
-            box.Box.AccessibleName = "Name der Gruppe";
-            box.Cue = "z. B. NAS";
+            box.Box.AccessibleName = Ui.Get(TextId.GroupName);
+            box.Cue = Ui.Get(TextId.CueNas);
             AutoCompleteStringCollection ac = new AutoCompleteStringCollection();
             ac.AddRange(existing);
             box.Box.AutoCompleteCustomSource = ac;
@@ -160,9 +160,9 @@ namespace SyncPilot
             int hh = TextRenderer.MeasureText(hint, Theme.Small, new Size(W - 2 * pad, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + Theme.P(4);
             h.SetBounds(pad, y, W - 2 * pad, hh);
             y += hh + Theme.P(20);
-            FlatButton ok = new FlatButton("Verschieben", Theme.GCheck, BtnKind.Primary);
-            FlatButton cancel = new FlatButton("Abbrechen", null, BtnKind.Secondary);
-            // "Abbrechen" links, Primärknopf ganz rechts (Globale Richtlinien), 10 Abstand
+            FlatButton ok = new FlatButton(Ui.Get(TextId.MoveVerb), Theme.GCheck, BtnKind.Primary);
+            FlatButton cancel = new FlatButton(Ui.Get(TextId.Cancel), null, BtnKind.Secondary);
+            // Ui.Get(TextId.Cancel) links, Primärknopf ganz rechts (Globale Richtlinien), 10 Abstand
             ok.Location = new Point(W - pad - ok.Width, y);
             cancel.Location = new Point(ok.Left - Theme.P(10) - cancel.Width, y);
             cancel.DialogResult = DialogResult.Cancel;
@@ -243,7 +243,7 @@ namespace SyncPilot
             Theme.DrawText(g, Group, Theme.Bold, new Rectangle(x, 0, Math.Min(nw + 4, Width / 2), Height), Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             x += Math.Min(nw + 4, Width / 2) + Theme.P(10);
 
-            string run = "Gruppe synchronisieren";
+            string run = Ui.Get(TextId.SyncGroup);
             int rw = TextRenderer.MeasureText(g, run, Theme.Small, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.P(24);
             link = new Rectangle(Width - Theme.P(14) - rw, (Height - Theme.P(26)) / 2, rw, Theme.P(26));
             if (CanRun)
@@ -262,7 +262,7 @@ namespace SyncPilot
             {
                 Theme.DrawRound(g, new Rectangle(1, 1, Width - 3, Height - 3), Theme.P(4), Theme.Accent, 2f);
                 if (CanRun) Theme.FillRound(g, link, Theme.P(4), BackColor);
-                Theme.DrawText(g, "Hierher verschieben", Theme.Small, link, Theme.AccentSoftText,
+                Theme.DrawText(g, Ui.Get(TextId.MoveHere), Theme.Small, link, Theme.AccentSoftText,
                     TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             }
         }
@@ -293,7 +293,7 @@ namespace SyncPilot
             AccessibleRole = AccessibleRole.ListItem;
             AccessibleName = job.Name;
             tipText = job.FolderA + "\n" + (job.Mode == SyncMode.Abgleichen ? "⇄ " : "→ ") + job.FolderB +
-                "\n\nDoppelklick: bearbeiten · Rechtsklick: weitere Aktionen · Ziehen auf eine Gruppe: verschieben";
+                "\n" + Connections.Tip(job) + "\n\n" + Ui.Get(TextId.TipTile);
             Tip.SetToolTip(this, tipText);
             TaskDrag.Target(this, owner, delegate { return TasksView.GroupOf(Job); });
         }
@@ -325,8 +325,8 @@ namespace SyncPilot
             {
                 hotAction = h;
                 Cursor = h >= 0 ? Cursors.Hand : Cursors.Default;
-                Tip.SetToolTip(this, h == 0 ? "Analysieren – Vorschau mit allen Änderungen"
-                    : h == 1 ? "Jetzt synchronisieren – ohne Vorschau, Konflikte werden übersprungen" : tipText);
+                Tip.SetToolTip(this, h == 0 ? Ui.Get(TextId.TipAnalyze)
+                    : h == 1 ? Ui.Get(TextId.TipSyncNow) : tipText);
                 Invalidate();
             }
         }
@@ -405,10 +405,14 @@ namespace SyncPilot
             // die vollen Pfade stehen im Tooltip
             string arrow = Job.Mode == SyncMode.Abgleichen ? "  ⇄  " : "  →  ";
             TextFormatFlags pf = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
-            TextRenderer.DrawText(g, Job.ShortSide(true) + arrow + Job.ShortSide(false), Theme.Small, fo, dim, pf | TextFormatFlags.EndEllipsis);
+            // vorne die Verbindung (Lokal, SMB, FTP …) in fester Breite, damit die Ordner bündig beginnen
+            int slot = Connections.SlotWidth(g);
+            Connections.Draw(g, Connections.Of(Job), new Rectangle(fo.X, 0, slot, Height), Job.Disabled);
+            Rectangle foText = new Rectangle(fo.X + slot, fo.Y, Math.Max(0, fo.Width - slot), fo.Height);
+            TextRenderer.DrawText(g, Job.ShortSide(true) + arrow + Job.ShortSide(false), Theme.Small, foText, dim, pf | TextFormatFlags.EndEllipsis);
             // Status
-            if (Job.Disabled) { stText = "Deaktiviert"; stFg = Theme.Neutral; stBg = Theme.NeutralBg; }
-            if (owner.IsRunningNow(Job)) { stText = "Läuft …"; stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
+            if (Job.Disabled) { stText = Ui.Get(TextId.Disabled); stFg = Theme.Neutral; stBg = Theme.NeutralBg; }
+            if (owner.IsRunningNow(Job)) { stText = Ui.Get(TextId.RunningNow); stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
             int maxChip = st.Width;
             string chip = stText;
             while (chip.Length > 3 && Theme.ChipWidth(g, chip, Theme.Small) > maxChip) chip = chip.Substring(0, chip.Length - 2) + "…";
@@ -420,7 +424,7 @@ namespace SyncPilot
                 Theme.DrawGlyph(g, "\uE823", 9f, new Rectangle(lx, 0, Theme.P(18), Height), Job.Disabled ? Theme.DisabledText : Theme.AccentSoftText, TextFormatFlags.Left);
                 lx += Theme.P(20);
             }
-            Theme.DrawText(g, last == null ? "Noch nie" : Fmt.When(last.Start), Theme.Small, new Rectangle(lx, 0, la.Right - lx, Height), dim,
+            Theme.DrawText(g, last == null ? Ui.Get(TextId.Never) : Fmt.When(last.Start), Theme.Small, new Rectangle(lx, 0, la.Right - lx, Height), dim,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             // Aktionen nur bei Maus darüber bzw. ausgewählt
             int bs = Theme.P(30);

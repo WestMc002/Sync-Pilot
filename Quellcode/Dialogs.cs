@@ -98,7 +98,7 @@ namespace SyncPilot
                     e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                     using (SolidBrush b = new SolidBrush(c)) e.Graphics.FillEllipse(b, 0, 0, ic.Width - 1, ic.Height - 1);
                     TextRenderer.DrawText(e.Graphics, sym, Theme.Bold, new Rectangle(0, 0, ic.Width, ic.Height), Color.White,
-                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
                 };
                 Controls.Add(ic);
             }
@@ -126,11 +126,11 @@ namespace SyncPilot
             string[] labels; DialogResult[] results;
             switch (buttons)
             {
-                case MessageBoxButtons.OKCancel: labels = new[] { "OK", "Abbrechen" }; results = new[] { DialogResult.OK, DialogResult.Cancel }; break;
-                case MessageBoxButtons.YesNo: labels = new[] { "Ja", "Nein" }; results = new[] { DialogResult.Yes, DialogResult.No }; break;
-                case MessageBoxButtons.YesNoCancel: labels = new[] { "Ja", "Nein", "Abbrechen" }; results = new[] { DialogResult.Yes, DialogResult.No, DialogResult.Cancel }; break;
-                case MessageBoxButtons.RetryCancel: labels = new[] { "Wiederholen", "Abbrechen" }; results = new[] { DialogResult.Retry, DialogResult.Cancel }; break;
-                default: labels = new[] { "OK" }; results = new[] { DialogResult.OK }; break;
+                case MessageBoxButtons.OKCancel: labels = new[] { Ui.Get(TextId.Ok), Ui.Get(TextId.Cancel) }; results = new[] { DialogResult.OK, DialogResult.Cancel }; break;
+                case MessageBoxButtons.YesNo: labels = new[] { Ui.Get(TextId.Yes), Ui.Get(TextId.No) }; results = new[] { DialogResult.Yes, DialogResult.No }; break;
+                case MessageBoxButtons.YesNoCancel: labels = new[] { Ui.Get(TextId.Yes), Ui.Get(TextId.No), Ui.Get(TextId.Cancel) }; results = new[] { DialogResult.Yes, DialogResult.No, DialogResult.Cancel }; break;
+                case MessageBoxButtons.RetryCancel: labels = new[] { Ui.Get(TextId.Retry), Ui.Get(TextId.Cancel) }; results = new[] { DialogResult.Retry, DialogResult.Cancel }; break;
+                default: labels = new[] { Ui.Get(TextId.Ok) }; results = new[] { DialogResult.OK }; break;
             }
             int defIndex = def == MessageBoxDefaultButton.Button3 ? 2 : def == MessageBoxDefaultButton.Button2 ? 1 : 0;
             if (defIndex >= labels.Length) defIndex = 0;
@@ -159,7 +159,7 @@ namespace SyncPilot
             Shown += delegate { Activate(); btns[defIndex].Focus(); };
         }
 
-        /// <summary>Schließen mit X bzw. Esc: bei Ja/Nein als "Nein" werten (wie bei Windows).</summary>
+        /// <summary>Schließen mit X bzw. Esc: bei Ja/Nein als Ui.Get(TextId.No) werten (wie bei Windows).</summary>
         public DialogResult Map(DialogResult r)
         {
             if (r == DialogResult.Cancel || r == DialogResult.None)

@@ -20,7 +20,7 @@ namespace SyncPilot
         {
             int W = Theme.P(480), pad = Theme.P(24), y = Theme.P(20), g = Theme.P(8);
 
-            Label lDays = Ui.Label("An diesen Tagen", Theme.Bold, Theme.Text, Theme.Bg);
+            Label lDays = Ui.Label(Ui.Get(TextId.OnTheseDays), Theme.Bold, Theme.Text, Theme.Bg);
             lDays.Location = new Point(pad, y);
             y += Theme.P(30);
             int x = pad;
@@ -29,7 +29,7 @@ namespace SyncPilot
                 Pill p = new Pill(TimeSlot.DayShort[i], false);
                 p.AutoCheck = false; // Mehrfachauswahl statt Optionsfeld
                 p.Checked = slot.Has(i);
-                p.AccessibleName = new[] { "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag" }[i];
+                p.AccessibleName = Ui.Culture.DateTimeFormat.DayNames[(i + 1) % 7];
                 p.Width = Math.Max(p.Width, Theme.P(48));
                 p.Location = new Point(x, y);
                 p.Click += delegate { p.Checked = !p.Checked; };
@@ -39,9 +39,9 @@ namespace SyncPilot
             }
             y += Theme.P(32) + Theme.P(10);
 
-            FlatButton all = new FlatButton("Täglich", null, BtnKind.Subtle);
-            FlatButton work = new FlatButton("Mo–Fr", null, BtnKind.Subtle);
-            FlatButton weekend = new FlatButton("Wochenende", null, BtnKind.Subtle);
+            FlatButton all = new FlatButton(Ui.Get(TextId.Daily), null, BtnKind.Subtle);
+            FlatButton work = new FlatButton(Ui.Get(TextId.MonFri), null, BtnKind.Subtle);
+            FlatButton weekend = new FlatButton(Ui.Get(TextId.Weekend), null, BtnKind.Subtle);
             int bx = pad;
             foreach (FlatButton b in new[] { all, work, weekend })
             {
@@ -56,12 +56,12 @@ namespace SyncPilot
             weekend.Click += delegate { SetDays(96); };
             y += Theme.P(30) + Theme.P(18);
 
-            Label lTime = Ui.Label("Uhrzeit", Theme.Bold, Theme.Text, Theme.Bg);
+            Label lTime = Ui.Label(Ui.Get(TextId.TimeOfDay), Theme.Bold, Theme.Text, Theme.Bg);
             lTime.Location = new Point(pad, y);
             y += Theme.P(26);
             time = new InputBox(false, false);
             time.BackColor = Theme.Bg;
-            time.Box.AccessibleName = "Uhrzeit";
+            time.Box.AccessibleName = Ui.Get(TextId.TimeOfDay);
             time.Text = slot.At;
             // beim Verlassen gleich schön schreiben: 2330 -> 23:30, 930 -> 09:30, 7 -> 07:00
             time.Box.Leave += delegate
@@ -70,13 +70,13 @@ namespace SyncPilot
                 if (TimeSlot.TryParseTime(time.Text, out norm) && time.Text != norm) time.Text = norm;
             };
             time.SetBounds(pad, y, Theme.P(110), time.Height);
-            Label hint = Ui.Label("z. B. 23:10 oder 2310", Theme.Small, Theme.TextDim, Theme.Bg);
+            Label hint = Ui.Label(Ui.Get(TextId.TimeHint), Theme.Small, Theme.TextDim, Theme.Bg);
             hint.Location = new Point(time.Right + g, y + Theme.P(10));
             y += time.Height + Theme.P(24);
 
             FlatButton ok = new FlatButton("OK", Theme.GCheck, BtnKind.Primary);
-            FlatButton cancel = new FlatButton("Abbrechen", null, BtnKind.Secondary);
-            // "Abbrechen" links, Primärknopf ganz rechts (Globale Richtlinien), 10 Abstand
+            FlatButton cancel = new FlatButton(Ui.Get(TextId.Cancel), null, BtnKind.Secondary);
+            // Ui.Get(TextId.Cancel) links, Primärknopf ganz rechts (Globale Richtlinien), 10 Abstand
             ok.Location = new Point(W - pad - ok.Width, y);
             cancel.Location = new Point(ok.Left - Theme.P(10) - cancel.Width, y);
             cancel.DialogResult = DialogResult.Cancel;
@@ -100,13 +100,13 @@ namespace SyncPilot
             for (int i = 0; i < 7; i++) if (days[i].Checked) mask |= 1 << i;
             if (mask == 0)
             {
-                MessageBox.Show(this, "Bitte mindestens einen Tag auswählen.", "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Ui.Get(TextId.PickOneDay), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             string at;
             if (!TimeSlot.TryParseTime(time.Text, out at))
             {
-                MessageBox.Show(this, "Bitte eine Uhrzeit wie 23:10 oder 2310 eingeben.", "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, Ui.Get(TextId.EnterTimeLike), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 time.Box.Focus();
                 return;
             }

@@ -159,7 +159,7 @@ namespace SyncPilot
             add("Sync Pilot " + Runner.Version + " – Aufgabe: " + job.Name);
             add(job.SideName(true) + ": " + job.FolderA + "  (" + an.FilesA.ToString("N0") + " Dateien, " + Fmt.Size(an.BytesA) + ")");
             add(job.SideName(false) + ": " + job.FolderB + "  (" + an.FilesB.ToString("N0") + " Dateien, " + Fmt.Size(an.BytesB) + ")");
-            add("Modus: " + job.ModeText + ", Löschen in den Papierkorb");
+            add("Modus: " + job.ModeTextDe + ", Löschen in den Papierkorb");
             add("Skript vor dem Kopieren: sichern.cmd");
             add("Skript:   3 Dateien gesichert");
             add("Skript beendet, Rückgabewert 0");

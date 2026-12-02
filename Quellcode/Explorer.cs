@@ -69,12 +69,12 @@ namespace SyncPilot
                         k.SetValue("Icon", "\"" + exe + "\",0");
                         k.SetValue("SubCommands", "");
                         if (pendingA != null)
-                            Item(k, "1_b", "Mit \u201e" + Short(pendingA).Replace("&", "&&") + "\u201c abgleichen \u2026",
+                            Item(k, "1_b", Ui.Get(TextId.SyncWithX, Ui.Quote(Short(pendingA).Replace("&", "&&"))) + " …",
                                 Cmd(exe, "/ordner-b", MenuArgs[i]));
-                        Item(k, "2_a", pendingA == null ? "Als Ordner A w\u00e4hlen" : "Stattdessen als Ordner A w\u00e4hlen",
+                        Item(k, "2_a", pendingA == null ? Ui.Get(TextId.ChooseAsA) : Ui.Get(TextId.ChooseAsAInstead),
                             Cmd(exe, "/ordner-a", MenuArgs[i]));
                         if (pendingA != null)
-                            Item(k, "3_x", "Auswahl aufheben", Cmd(exe, "/ordner-x", null));
+                            Item(k, "3_x", Ui.Get(TextId.ClearSelection), Cmd(exe, "/ordner-x", null));
                     }
                 }
                 catch { }
@@ -153,8 +153,7 @@ namespace SyncPilot
         static bool CheckFolder(string path)
         {
             if (path != null && Directory.Exists(path)) return true;
-            MessageBox.Show("Diesen Ort kann Sync Pilot nicht verwenden" + (path != null ? ":\n" + path : ".") +
-                "\n\nM\u00f6glich sind Ordner und Laufwerke, aber keine Bibliotheken oder Bereiche wie \u201eDieser PC\u201c.",
+            MessageBox.Show(Ui.Get(TextId.PlaceNotUsable) + (path != null ? ":\n" + path : ".") + "\n\n" + Ui.Get(TextId.PlaceNotUsableHint),
                 "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return false;
         }
@@ -166,9 +165,8 @@ namespace SyncPilot
             WriteState("B", null);
             WriteState("A", path);
             Write(path);
-            ExplorerToast.ShowAndWait("Ordner A: " + Short(path),
-                "Jetzt mit der rechten Maustaste auf Ordner B klicken und \u201eSync Pilot\u201c \u203a \u201eMit \u201e" +
-                Short(path) + "\u201c abgleichen \u2026\u201c w\u00e4hlen.");
+            ExplorerToast.ShowAndWait(Ui.Get(TextId.FolderA) + ": " + Short(path),
+                Ui.Get(TextId.ToastPickB, Ui.Quote(Ui.Get(TextId.SyncWithX, Ui.Quote(Short(path))) + " …")));
         }
 
         /// <summary>"/ordner-x": gemerkten Ordner A vergessen.</summary>
@@ -187,20 +185,20 @@ namespace SyncPilot
             if (a == null) { PickA(path); return false; }
             if (!Directory.Exists(a))
             {
-                MessageBox.Show("Ordner A ist nicht mehr erreichbar:\n" + a + "\n\nBitte Ordner A neu w\u00e4hlen.",
+                MessageBox.Show(Ui.Get(TextId.FolderAGone) + "\n" + a + "\n\n" + Ui.Get(TextId.ChooseANew),
                     "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 Clear();
                 return false;
             }
             if (Same(a, path))
             {
-                MessageBox.Show("Das ist derselbe Ordner wie Ordner A. Bitte einen anderen Ordner als B w\u00e4hlen.",
+                MessageBox.Show(Ui.Get(TextId.SameAsA),
                     "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return false;
             }
             if (Inside(a, path) || Inside(path, a))
             {
-                MessageBox.Show("Ein Ordner darf nicht im anderen liegen:\n\nA: " + a + "\nB: " + path,
+                MessageBox.Show(Ui.Get(TextId.FolderInsideOther) + "\n\nA: " + a + "\nB: " + path,
                     "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
@@ -313,19 +311,19 @@ namespace SyncPilot
         readonly InputBox name;
         bool nameEdited, updating;
 
-        public PairDialog(string folderA, string folderB) : base("Zwei Ordner abgleichen")
+        public PairDialog(string folderA, string folderB) : base(Ui.Get(TextId.SyncTwoFolders))
         {
             a = folderA;
             b = folderB;
             int W = Theme.P(640), pad = Theme.P(24), w = W - 2 * pad, gap = Theme.P(12), y = Theme.P(20);
 
-            FlatButton swap = new FlatButton("Tauschen", "\uE8CB", BtnKind.Secondary);
-            swap.AccessibleName = "Ordner A und B tauschen";
+            FlatButton swap = new FlatButton(Ui.Get(TextId.SwapVerb), "\uE8CB", BtnKind.Secondary);
+            swap.AccessibleName = Ui.Get(TextId.SwapFoldersAB);
             int pw = w - swap.Width - Theme.P(16);
-            Label capA = Ui.Label("Ordner A", Theme.Small, Theme.TextDim, Theme.Bg);
+            Label capA = Ui.Label(Ui.Get(TextId.FolderA), Theme.Small, Theme.TextDim, Theme.Bg);
             capA.Location = new Point(pad, y);
             pathA = PathLabel(pad, y + Theme.P(20), pw);
-            Label capB = Ui.Label("Ordner B", Theme.Small, Theme.TextDim, Theme.Bg);
+            Label capB = Ui.Label(Ui.Get(TextId.FolderB), Theme.Small, Theme.TextDim, Theme.Bg);
             capB.Location = new Point(pad, y + Theme.P(54));
             pathB = PathLabel(pad, y + Theme.P(74), pw);
             swap.Location = new Point(W - pad - swap.Width, y + Theme.P(50) - swap.Height / 2);
@@ -336,12 +334,12 @@ namespace SyncPilot
             };
             y += Theme.P(118);
 
-            Label lMode = Ui.Label("Richtung", Theme.Bold, Theme.Text, Theme.Bg);
+            Label lMode = Ui.Label(Ui.Get(TextId.SecDirection), Theme.Bold, Theme.Text, Theme.Bg);
             lMode.Location = new Point(pad, y);
             y += Theme.P(30);
-            mSync = new ModeCard(Theme.GSwitch, "Abgleichen", "\u00c4nderungen in beide Richtungen \u00fcbernehmen");
-            mBackup = new ModeCard(Theme.GForward, "Sichern", "Neue und ge\u00e4nderte Dateien von A nach B");
-            mMirror = new ModeCard(Theme.GForward, "Spiegeln", "B wird exakt wie A, auch L\u00f6schungen");
+            mSync = new ModeCard(Theme.GSwitch, Ui.Get(TextId.ModeSync), Ui.Get(TextId.ModeSyncDesc));
+            mBackup = new ModeCard(Theme.GForward, Ui.Get(TextId.ModeBackup), Ui.Get(TextId.ModeBackupDesc));
+            mMirror = new ModeCard(Theme.GForward, Ui.Get(TextId.ModeMirror), Ui.Get(TextId.ModeMirrorDesc));
             int cw = (w - 2 * gap) / 3;
             mSync.SetBounds(pad, y, cw, mSync.Height);
             mBackup.SetBounds(pad + cw + gap, y, cw, mBackup.Height);
@@ -351,24 +349,23 @@ namespace SyncPilot
                 m.CheckedChanged += delegate { if (!updating) Refresh_(); };
             y += mSync.Height + Theme.P(18);
 
-            Label lName = Ui.Label("Name der Aufgabe", Theme.Body, Theme.Text, Theme.Bg);
+            Label lName = Ui.Label(Ui.Get(TextId.JobName), Theme.Body, Theme.Text, Theme.Bg);
             lName.Location = new Point(pad, y);
             name = new InputBox(false, false);
             name.BackColor = Theme.Bg;
-            name.Box.AccessibleName = "Name der Aufgabe";
+            name.Box.AccessibleName = Ui.Get(TextId.JobName);
             name.SetBounds(pad, y + Theme.P(22), w, name.Height);
             name.Box.TextChanged += delegate { if (!updating) nameEdited = true; };
             y += Theme.P(22) + name.Height + Theme.P(14);
 
-            Label note = Ui.WrapLabel("Sync Pilot legt daf\u00fcr eine Aufgabe an und analysiert zuerst nur. Kopiert oder gel\u00f6scht wird erst, " +
-                "wenn du in der Vorschau auf \u201eSynchronisieren\u201c klickst. \u201eWeitere Optionen\u201c \u00f6ffnet die Aufgabe mit Filtern und Zeitplan.",
+            Label note = Ui.WrapLabel(Ui.Get(TextId.PairNote),
                 Theme.Small, Theme.TextDim, Theme.Bg);
             note.SetBounds(pad, y, w, Theme.P(40));
             y += Theme.P(50);
 
-            FlatButton ok = new FlatButton("Analysieren", Theme.GPlay, BtnKind.Primary);
-            FlatButton more = new FlatButton("Weitere Optionen \u2026", null, BtnKind.Secondary);
-            FlatButton cancel = new FlatButton("Abbrechen", null, BtnKind.Secondary);
+            FlatButton ok = new FlatButton(Ui.Get(TextId.Analyze), Theme.GPlay, BtnKind.Primary);
+            FlatButton more = new FlatButton(Ui.Get(TextId.MoreOptions) + " …", null, BtnKind.Secondary);
+            FlatButton cancel = new FlatButton(Ui.Get(TextId.Cancel), null, BtnKind.Secondary);
             // [Abbrechen] [Weitere Optionen …] [Analysieren]: Primärknopf ganz rechts (Globale Richtlinien)
             ok.Location = new Point(W - pad - ok.Width, y);
             more.Location = new Point(ok.Left - Theme.P(10) - more.Width, y);

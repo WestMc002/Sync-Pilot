@@ -1,0 +1,132 @@
+// Sync Pilot – Fortschrittsleiste oben im Fenster, solange ein Abgleich läuft
+// Copyright (C) 2026 Günther Schoder · https://www.westmc002.de
+// Lizenz: GNU General Public License v3.0 oder später (siehe LICENSE)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+namespace SyncPilot
+{
+    /// <summary>
+    /// Leiste im Stil der Update-Hinweisleiste: Status in fetter Schrift, darunter „Aufgabe 2 von 5“, unten ein
+    /// schmaler Fortschrittsbalken (ohne bekannten Anteil ein wandernder Abschnitt). Rechts „Anzeigen“ und „Abbrechen“.
+    /// </summary>
+    public class RunBar : Control
+    {
+        public readonly FlatButton Show_ = new FlatButton(Ui.Get(TextId.RunBarShow), null, BtnKind.Subtle);
+        public readonly FlatButton Cancel = new FlatButton(Ui.Get(TextId.Cancel), Theme.GCancel, BtnKind.Secondary);
+        readonly Font iconFont = Theme.IconFont(14f);
+        string line1 = "", line2 = "";
+        double fraction = -1;
+        int phase;
+
+        public RunBar()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Height = Theme.P(56);
+            Controls.Add(Show_);
+            Controls.Add(Cancel);
+        }
+
+        static Color Tint { get { return Theme.Blend(Theme.Bg, Theme.Accent, 0.10f); } }
+        public override Color BackColor { get { return Tint; } set { } }
+
+        /// <summary>Anzeige setzen; fraction &lt; 0 = Anteil unbekannt (wandernder Abschnitt).</summary>
+        public void SetState(string status, string detail, double frac)
+        {
+            status = status ?? "";
+            detail = detail ?? "";
+            if (status == line1 && detail == line2 && Math.Abs(frac - fraction) < 0.001 && frac >= 0) return;
+            line1 = status;
+            line2 = detail;
+            fraction = frac;
+            AccessibleName = status;
+            Invalidate();
+        }
+
+        /// <summary>Für den wandernden Abschnitt etwa alle 50 ms aufrufen.</summary>
+        public void Step()
+        {
+            if (fraction >= 0) return;
+            phase = (phase + 2) % 200;
+            Invalidate();
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            int x = Width - Theme.P(10);
+            foreach (FlatButton b in new FlatButton[] { Cancel, Show_ })
+            {
+                if (!b.Visible) continue;
+                x -= b.Width;
+                b.Location = new Point(x, (Height - Theme.P(4) - b.Height) / 2);
+                x -= Theme.P(8);
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(Theme.Bg);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
+            using (GraphicsPath path = Shapes.Rounded(r, Theme.P(8)))
+            using (SolidBrush brush = new SolidBrush(Tint))
+            using (Pen pen = new Pen(Theme.Blend(Theme.Bg, Theme.Accent, 0.40f)))
+            {
+                g.FillPath(brush, path);
+                // Fortschrittsbalken unten im Rahmen
+                Region old = g.Clip;
+                using (Region clip = new Region(path))
+                {
+                    g.SetClip(clip, CombineMode.Intersect);
+                    int bh = Theme.P(4), by = Height - bh;
+                    using (SolidBrush track = new SolidBrush(Theme.Blend(Tint, Theme.Accent, 0.18f)))
+                        g.FillRectangle(track, 0, by, Width, bh);
+                    using (SolidBrush fill = new SolidBrush(Theme.Accent))
+                    {
+                        if (fraction >= 0)
+                            g.FillRectangle(fill, 0, by, (int)(Width * Math.Min(1, fraction)), bh);
+                        else
+                        {
+                            int seg = Math.Max(Theme.P(60), Width / 4);
+                            int pos = (int)((Width + seg) * (phase / 200.0)) - seg;
+                            g.FillRectangle(fill, pos, by, seg, bh);
+                        }
+                    }
+                    g.Clip = old;
+                }
+                g.DrawPath(pen, path);
+            }
+
+            int x = Theme.P(16);
+            int textH = Height - Theme.P(4);
+            TextRenderer.DrawText(g, Theme.GSync, iconFont, new Rectangle(x, 0, Theme.P(20), textH), Theme.Accent,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+            x += Theme.P(34);
+            int right = Show_.Visible ? Show_.Left : Cancel.Visible ? Cancel.Left : Width - Theme.P(10);
+            int room = Math.Max(10, right - Theme.P(12) - x);
+            const TextFormatFlags one = TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+            if (line2.Length == 0)
+            {
+                TextRenderer.DrawText(g, line1, Theme.Bold, new Rectangle(x, 0, room, textH), Theme.Text, one | TextFormatFlags.VerticalCenter);
+                return;
+            }
+            int h1 = TextRenderer.MeasureText(g, "Ag", Theme.Bold, new Size(int.MaxValue, Height), one).Height;
+            int h2 = TextRenderer.MeasureText(g, "Ag", Theme.Small, new Size(int.MaxValue, Height), one).Height;
+            int y = (textH - h1 - h2) / 2;
+            TextRenderer.DrawText(g, line1, Theme.Bold, new Rectangle(x, y, room, h1), Theme.Text, one);
+            TextRenderer.DrawText(g, line2, Theme.Small, new Rectangle(x, y + h1, room, h2), Theme.TextDim, one);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) iconFont.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+}

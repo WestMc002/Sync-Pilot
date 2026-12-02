@@ -91,7 +91,7 @@ namespace SyncPilot
                     // unbekannter Aufbau: Aufgabe auslassen, aber melden
                     int q;
                     string nm = rd.Str(recs[i][0] + 4, out q) ?? "?";
-                    LastSkipped.Add(nm.Trim() + " – " + (ex is SkipException ? ex.Message : "Aufbau nicht erkannt"));
+                    LastSkipped.Add(nm.Trim() + " – " + (ex is SkipException ? ex.Message : Ui.Get(TextId.E2SStructureUnknown)));
                 }
             }
             return list;
@@ -162,11 +162,10 @@ namespace SyncPilot
                 case "ftps":
                 case "ftpes": mapped = "ftps"; break;
                 case "sftp": mapped = "sftp"; break;
-                default: throw new SkipException("Verbindungsart „" + scheme + "://“ wird nicht unterstützt");
+                default: throw new SkipException(Ui.Get(TextId.E2SSchemeUnsupported, Ui.Quote(scheme + "://")));
             }
             if (scheme == "ftpold")
-                ij.Notes.Add("Anmeldung für den FTP-Server bitte unter „Anmeldung“ eintragen (in Easy2Sync verschlüsselt). " +
-                    "Nutzt der Server SFTP, die Adresse auf sftp:// ändern.");
+                ij.Notes.Add(Ui.Get(TextId.E2SFtpSignIn));
             // Easy2Sync meint den Pfad ab der Wurzel des Servers ("/home/…"); in Sync Pilot heißt das "//home/…"
             int slash = rest.IndexOf('/');
             if (slash >= 0 && !rest.Substring(slash).StartsWith("//")) rest = rest.Substring(0, slash) + "/" + rest.Substring(slash);
@@ -187,8 +186,8 @@ namespace SyncPilot
             string b = rd.Str(p, out p);
             // FTP-Seiten: volle Adresse aus dem Bereich der Aufgabe (sonst Aufgabe mit Grund auslassen)
             string rawA = a, rawB = b;
-            if (a.StartsWith("/")) { rawA = FindRemote(rd, a, p, end); if (rawA == null) throw new SkipException("FTP-Adresse für " + a + " nicht gefunden"); }
-            if (b.StartsWith("/")) { rawB = FindRemote(rd, b, p, end); if (rawB == null) throw new SkipException("FTP-Adresse für " + b + " nicht gefunden"); }
+            if (a.StartsWith("/")) { rawA = FindRemote(rd, a, p, end); if (rawA == null) throw new SkipException(Ui.Get(TextId.E2SFtpAddressMissing, a)); }
+            if (b.StartsWith("/")) { rawB = FindRemote(rd, b, p, end); if (rawB == null) throw new SkipException(Ui.Get(TextId.E2SFtpAddressMissing, b)); }
             int[] flags = new int[7];
             for (int k = 0; k < 7; k++) { flags[k] = rd.U32(p); p += 4; }
             // vier Filterlisten: Dateien ignorieren, Ordner ignorieren, nur diese Dateien, nur diese Ordner –
@@ -235,9 +234,9 @@ namespace SyncPilot
             if (flags[0] == 0)
             {
                 j.IncludeSubdirs = false;
-                ij.Notes.Add("Ohne Unterordner übernommen (Option „Unterordner einbeziehen“ aus).");
+                ij.Notes.Add(Ui.Get(TextId.E2SNoSubdirs));
             }
-            if (replication) ij.Notes.Add("Replikation: als „Spiegeln A → B“ übernommen.");
+            if (replication) ij.Notes.Add(Ui.Get(TextId.E2SReplication));
 
             // Bezeichnungen der Seiten: nach der Liste der Dateistände folgen beide Ordner zweimal, dann die zwei Namen
             int afterLabels = FindLabels(rd, p, end, rawA.Contains("://") ? rawA : j.FolderA, rawB.Contains("://") ? rawB : j.FolderB, ij);
@@ -245,8 +244,8 @@ namespace SyncPilot
             {
                 // Anmeldung: 4 Felder (Benutzer A, Benutzer B, Kennwort A, Kennwort B), Inhalt verschlüsselt
                 int ua = rd.U32(afterLabels), ub = ua == 0 ? rd.U32(afterLabels + 4) : 0;
-                if (ua != 0) ij.Notes.Add("Anmeldung für " + j.SideName(true) + " war in Easy2Sync hinterlegt (verschlüsselt) – bitte unter „Anmeldung“ neu eingeben.");
-                else if (ub != 0) ij.Notes.Add("Anmeldung für " + j.SideName(false) + " war in Easy2Sync hinterlegt (verschlüsselt) – bitte unter „Anmeldung“ neu eingeben.");
+                if (ua != 0) ij.Notes.Add(Ui.Get(TextId.E2SSignInStored, j.SideName(true)));
+                else if (ub != 0) ij.Notes.Add(Ui.Get(TextId.E2SSignInStored, j.SideName(false)));
 
                 // Sperrdatei: [aktiv][Pfad] kurz nach den Bezeichnungen
                 for (int k = afterLabels; k < Math.Min(end - 8, afterLabels + 0x400); k++)
@@ -265,9 +264,9 @@ namespace SyncPilot
             if (!string.IsNullOrEmpty(j.ScriptBefore) || !string.IsNullOrEmpty(j.ScriptAfter))
             {
                 j.ScriptsOnlyWithChanges = false; // wie bei Easy2Sync: bei jedem Lauf
-                ij.Notes.Add("Befehle vor/nach dem Kopieren übernommen – bitte unter „Für Profis“ prüfen.");
+                ij.Notes.Add(Ui.Get(TextId.E2SScripts));
             }
-            ij.Notes.Add("Zeitplan und Ordnerüberwachung bitte in Sync Pilot neu einstellen.");
+            ij.Notes.Add(Ui.Get(TextId.E2SSchedule));
             return ij;
         }
 

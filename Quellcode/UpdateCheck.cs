@@ -51,7 +51,8 @@ namespace SyncPilot
         public static string LogFile { get { return Path.Combine(Folder, "Update.log"); } }
 
         /// <summary>Diese Dateien übernimmt das Update aus dem ZIP – sonst nichts.</summary>
-        const string ExeName = "Sync Pilot.exe", ManualName = "Liesmich.txt";
+        // Liesmich.txt (Deutsch) und Readme.txt (Englisch) – beide im ZIP, beide bekannte Ziele (Regel „Sprachen“)
+        const string ExeName = "Sync Pilot.exe", ManualName = "Liesmich.txt", ManualEnName = "Readme.txt";
 
         static void PrepareTls()
         {
@@ -62,10 +63,10 @@ namespace SyncPilot
         static string UserAgent { get { return "Sync-Pilot/" + AppInfo.Version; } }
 
         /// <summary>Kein Fehler: /releases/latest liefert 404 – es gibt nur Vorabversionen (oder noch gar nichts).</summary>
-        public const string NoRelease = "Nur Vorabversionen";
+        public static string NoRelease { get { return Ui.Get(TextId.OnlyPreviews); } }
 
         /// <summary>Kein passendes ZIP im Release: dann nur die Release-Seite.</summary>
-        public const string NoZip = "Im Release ist keine passende ZIP-Datei.";
+        public static string NoZip { get { return Ui.Get(TextId.NoZip); } }
 
         /// <summary>Kurzmeldung für das Info-Fenster, technischer Originaltext in Data["Detail"] (für „Details“).</summary>
         static Exception Brief(string brief, string detail)
@@ -98,24 +99,24 @@ namespace SyncPilot
             {
                 HttpWebResponse http = ex.Response as HttpWebResponse;
                 if (http != null && http.StatusCode == HttpStatusCode.NotFound) throw new Exception(NoRelease);
-                string brief = "Nicht erreichbar.";
-                if (http != null && (int)http.StatusCode == 403) brief = "Zu viele Anfragen.";
-                else if (ex.Status == WebExceptionStatus.NameResolutionFailure || ex.Status == WebExceptionStatus.ConnectFailure) brief = "Keine Verbindung.";
-                else if (ex.Status == WebExceptionStatus.Timeout) brief = "Keine Antwort.";
+                string brief = Ui.Get(TextId.NetUnreachable);
+                if (http != null && (int)http.StatusCode == 403) brief = Ui.Get(TextId.NetTooMany);
+                else if (ex.Status == WebExceptionStatus.NameResolutionFailure || ex.Status == WebExceptionStatus.ConnectFailure) brief = Ui.Get(TextId.NetNoConnection);
+                else if (ex.Status == WebExceptionStatus.Timeout) brief = Ui.Get(TextId.NetNoAnswer);
                 throw Brief(brief, ex.Message);
             }
             // als JSON lesen (nicht per Suchmuster: der Release-Text könnte sonst Adressen vortäuschen)
             Dictionary<string, object> data;
             try { data = new JavaScriptSerializer().DeserializeObject(json) as Dictionary<string, object>; }
-            catch (Exception ex) { throw Brief("Antwort unlesbar.", ex.Message); }
-            if (data == null) throw new Exception("Antwort unlesbar.");
+            catch (Exception ex) { throw Brief(Ui.Get(TextId.NetUnreadable), ex.Message); }
+            if (data == null) throw new Exception(Ui.Get(TextId.NetUnreadable));
             ReleaseInfo info = new ReleaseInfo();
             info.PageUrl = ReleasesPage;
             object value;
             string tag = data.TryGetValue("tag_name", out value) && value != null ? Convert.ToString(value).Trim() : "";
             if (tag.StartsWith("v", StringComparison.OrdinalIgnoreCase)) tag = tag.Substring(1);
             Version parsed;
-            if (tag.Length == 0 || !System.Version.TryParse(tag, out parsed)) throw new Exception("Antwort unlesbar.");
+            if (tag.Length == 0 || !System.Version.TryParse(tag, out parsed)) throw new Exception(Ui.Get(TextId.NetUnreadable));
             info.Version = tag;
             if (data.TryGetValue("html_url", out value) && value != null)
             {
@@ -156,7 +157,7 @@ namespace SyncPilot
             // den privaten Schlüssel keine passende Signatur erzeugen.
             if (manifestUrl == null)
             {
-                info.Problem = "Nicht signiert.";
+                info.Problem = Ui.Get(TextId.NotSigned);
                 info.ProblemDetail = "Im Release fehlt die Signatur (" + wantedManifest + "). Sync Pilot installiert nur signierte Updates.";
                 return info;
             }
@@ -164,7 +165,7 @@ namespace SyncPilot
             try { manifest = DownloadSmall(manifestUrl, 8192); }
             catch (Exception ex)
             {
-                info.Problem = "Signatur nicht lesbar.";
+                info.Problem = Ui.Get(TextId.SignatureUnreadable);
                 info.ProblemDetail = "Die Signatur konnte nicht geladen werden: " + ex.Message;
                 return info;
             }
@@ -208,7 +209,7 @@ namespace SyncPilot
         {
             sha = null;
             detail = null;
-            const string Invalid = "Signatur ungültig.";
+            string Invalid = Ui.Get(TextId.SignatureInvalid);
             byte[] marker = Encoding.ASCII.GetBytes("\nSignatur=");
             int at = IndexOf(data, marker);
             if (at < 0) { detail = "Im Manifest fehlt die Zeile „Signatur=“."; return Invalid; }
@@ -293,7 +294,7 @@ namespace SyncPilot
                 while ((n = stream.Read(buffer, 0, buffer.Length)) > 0)
                 {
                     ms.Write(buffer, 0, n);
-                    if (ms.Length > max) throw new Exception("Antwort zu groß.");
+                    if (ms.Length > max) throw new Exception(Ui.Get(TextId.NetTooLarge));
                 }
                 return ms.ToArray();
             }
@@ -311,7 +312,7 @@ namespace SyncPilot
             {
                 using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
                 {
-                    if (response.ContentLength > max) throw new Exception("Das Update ist größer als erwartet.");
+                    if (response.ContentLength > max) throw new Exception(Ui.Get(TextId.UpdateLargerThanExpected));
                     long expected = response.ContentLength > 0 ? response.ContentLength : max;
                     using (Stream stream = response.GetResponseStream())
                     using (FileStream fs = new FileStream(file, FileMode.CreateNew, FileAccess.Write))
@@ -322,7 +323,7 @@ namespace SyncPilot
                         while ((n = stream.Read(buffer, 0, buffer.Length)) > 0)
                         {
                             total += n;
-                            if (total > max) throw new Exception("Das Update ist größer als erwartet.");
+                            if (total > max) throw new Exception(Ui.Get(TextId.UpdateLargerThanExpected));
                             fs.Write(buffer, 0, n);
                             int percent = (int)Math.Min(100, total * 100 / Math.Max(1, expected));
                             if (progress != null && percent != last) { last = percent; progress(percent); }
@@ -353,7 +354,7 @@ namespace SyncPilot
                 while ((n = stream.Read(buffer, 0, buffer.Length)) > 0)
                 {
                     ms.Write(buffer, 0, n);
-                    if (ms.Length > max) throw new Exception("Die Datei ist zu groß.");
+                    if (ms.Length > max) throw new Exception(Ui.Get(TextId.FileTooLarge));
                 }
                 return ms.ToArray();
             }
@@ -375,7 +376,7 @@ namespace SyncPilot
         public static string InstallBlocker()
         {
             if (InProjectFolder)
-                return "Im Projektordner (mit Erstellen.bat) wird nicht automatisch aktualisiert – dort entsteht die EXE beim Erstellen.";
+                return Ui.Get(TextId.NoUpdateInProjectFolder);
             if (PendingRestore() != null) return PendingText;
             return null;
         }
@@ -436,7 +437,7 @@ namespace SyncPilot
         }
 
         static int busy;
-        public const string Running = "Ein Update läuft bereits.";
+        public static string Running { get { return Ui.Get(TextId.UpdateRunning); } }
 
         /// <summary>Läuft gerade ein Update (in diesem Programm oder als Skript nach einem früheren Start)?</summary>
         public static bool Busy { get { return busy != 0 || ScriptRunning(); } }
@@ -521,7 +522,7 @@ namespace SyncPilot
             long limit = MaxZip;
             if (release.ZipSize > 0)
             {
-                if (release.ZipSize > MaxZip) throw new Exception("Das Update ist ungewöhnlich groß und wird nicht geladen.");
+                if (release.ZipSize > MaxZip) throw new Exception(Ui.Get(TextId.UpdateTooLarge));
                 limit = release.ZipSize;
             }
             DownloadLimited(release.ZipUrl, zip, limit, progress);
@@ -529,13 +530,13 @@ namespace SyncPilot
             if (release.ZipSize > 0 && zipLength != release.ZipSize)
             {
                 try { File.Delete(zip); } catch { }
-                throw new Exception("Download unvollständig.");
+                throw new Exception(Ui.Get(TextId.DownloadIncomplete));
             }
             string hash = Sha256Of(zip);
             if (!string.Equals(hash, release.Sha256, StringComparison.OrdinalIgnoreCase))
             {
                 try { File.Delete(zip); } catch { }
-                throw Brief("Download beschädigt.", "Die Prüfsumme (SHA-256) der heruntergeladenen Datei stimmt nicht mit dem signierten Manifest überein.\r\n" +
+                throw Brief(Ui.Get(TextId.DownloadDamaged), "Die Prüfsumme (SHA-256) der heruntergeladenen Datei stimmt nicht mit dem signierten Manifest überein.\r\n" +
                                                     "Erwartet: " + release.Sha256 + "\r\nErhalten: " + hash);
             }
             string logFile = LogFor(attemptId);
@@ -573,6 +574,7 @@ namespace SyncPilot
             Var(vars, "Work", work);
             Var(vars, "ExeName", ExeName);
             Var(vars, "ManualName", ManualName);
+            Var(vars, "ManualEnName", ManualEnName);
             vars.Append("$Elevated = $").Append(elevated ? "true" : "false").Append("\n");
             vars.Append("$Tray = $").Append(tray ? "true" : "false").Append("\n");
             // Skript als Datei im Arbeitsordner, auf der Befehlszeile nur Lader, Werte und SHA-256 des Skripts: Der Lader
@@ -609,7 +611,7 @@ namespace SyncPilot
             string startFile = StartFileFor(attemptId), readyFile = ReadyFileFor(attemptId);
             string releaseFile = ReleaseFileFor(attemptId), ackFile = AckFileFor(attemptId);
             foreach (string f in new string[] { startFile, readyFile, releaseFile, ackFile }) try { File.Delete(f); } catch { }
-            string failed = what + " nicht gestartet: Der Neustart konnte nicht vorbereitet werden. Es wurde nichts verändert.";
+            string failed = Ui.Get(TextId.NotStartedRestart, WhatText(what));
             Process helper = StartRestartHelper(pid, attempt, exe, work, attemptId, startFile, readyFile, ackFile, helperLog, tray, false);
             DateTime until = DateTime.UtcNow.AddSeconds(20);
             while (!File.Exists(readyFile))
@@ -629,7 +631,7 @@ namespace SyncPilot
             catch (System.ComponentModel.Win32Exception ex)
             {
                 WriteStartFile(startFile, "ABBRUCH");
-                if (ex.NativeErrorCode == 1223) throw new Exception(what + " abgebrochen (Administratorrechte nicht erteilt).");
+                if (ex.NativeErrorCode == 1223) throw new Exception(Ui.Get(TextId.CancelledNoAdmin, WhatText(what)));
                 throw;
             }
             catch { WriteStartFile(startFile, "ABBRUCH"); throw; }
@@ -669,7 +671,7 @@ namespace SyncPilot
         static void StartAsAdmin(ProcessStartInfo start, int pid, string attempt, string exe, string work, string attemptId,
                                  string what, bool tray)
         {
-            string failed = what + " nicht gestartet: Der Neustart konnte nicht vorbereitet werden. Es wurde nichts verändert.";
+            string failed = Ui.Get(TextId.NotStartedRestart, WhatText(what));
             Process helper = StartRestartHelper(pid, attempt, exe, work, attemptId, "", "", "", "", tray, true);
             Process script = null;
             bool ok = false;
@@ -791,7 +793,13 @@ namespace SyncPilot
         const string PendingMarker = "Wiederherstellung-offen";
 
         /// <summary>Kurzmeldung für Anwender: Ein Update wurde nicht abgeschlossen (Technisches steht im Fehlerprotokoll).</summary>
-        public const string PendingText = "Das letzte Update wurde nicht abgeschlossen.";
+        public static string PendingText { get { return Ui.Get(TextId.PendingText); } }
+
+        /// <summary>„Update“ bzw. „Wiederherstellung“ (intern deutsch) in der Sprache der Oberfläche.</summary>
+        static string WhatText(string what)
+        {
+            return what == "Wiederherstellung" ? Ui.Get(TextId.RestoreWord) : Ui.Get(TextId.UpdateWord);
+        }
 
         /// <summary>
         /// Arbeitsordner eines nicht abgeschlossenen Updates für dieses Installationsziel (null = keiner). Nur lesend:
@@ -936,7 +944,9 @@ namespace SyncPilot
             entries = null;
             string exe = Application.ExecutablePath;
             string manual = Path.Combine(Path.GetDirectoryName(exe), ManualName);
-            Func<string, bool> allowed = d => string.Equals(d, exe, StringComparison.OrdinalIgnoreCase) || string.Equals(d, manual, StringComparison.OrdinalIgnoreCase);
+            string manualEn = Path.Combine(Path.GetDirectoryName(exe), ManualEnName);
+            Func<string, bool> allowed = d => string.Equals(d, exe, StringComparison.OrdinalIgnoreCase) || string.Equals(d, manual, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(d, manualEn, StringComparison.OrdinalIgnoreCase);
             MarkerKind kind = ReadMarker(dir);
             if (kind == MarkerKind.Unknown) return false;
             string journal = Path.Combine(dir, "Wiederherstellung.txt");
@@ -1083,12 +1093,12 @@ namespace SyncPilot
             {
                 ErrorLog("Wiederherstellung mit Administratorrechten nicht möglich: Das Journal hat das alte Format ohne Prüfsummen. Bitte neu installieren.");
                 if (MessageBox.Show(owner,
-                    PendingText + "\n\nDie vorherige Version lässt sich nicht sicher automatisch wiederherstellen. Bitte Sync Pilot neu aus dem signierten Paket von der Download-Seite installieren. Einstellungen und Aufgaben bleiben erhalten.\n\nDownload-Seite jetzt öffnen?",
+                    PendingText + "\n\n" + Ui.Get(TextId.WithoutHashText) + "\n\n" + Ui.Get(TextId.AskOpenDownloadPage),
                     "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes) Ui.Open(ReleasesPage);
                 return false;
             }
             if (MessageBox.Show(owner,
-                PendingText + "\n\nSync Pilot stellt jetzt die vorherige Version wieder her und startet danach neu.\n\nJetzt wiederherstellen?",
+                PendingText + "\n\n" + Ui.Get(TextId.AskRestoreNow),
                 "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return false;
             try { Repair(dir, tray); return true; }
             catch (Exception ex)
@@ -1121,7 +1131,7 @@ namespace SyncPilot
         static void Repair(string dir, bool tray)
         {
             // im Projektordner (Erstellen.bat neben der EXE) wird nichts zurückgesetzt – das Skript prüft es ebenso
-            if (InProjectFolder) throw new Exception("Im Projektordner wird nichts wiederhergestellt – dort entsteht die EXE beim Erstellen.");
+            if (InProjectFolder) throw new Exception(Ui.Get(TextId.NoRestoreInProjectFolder));
             string data = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
             bool protectedDir = string.Equals(Path.GetDirectoryName(dir), data, StringComparison.OrdinalIgnoreCase);
             string exe = Application.ExecutablePath;
@@ -1131,9 +1141,9 @@ namespace SyncPilot
             // Läuft Sync Pilot selbst erhöht, repariert es deshalb nur geschützte Arbeitsordner (Abweichung Sync Pilot).
             if (!protectedDir && (admin || !CanWrite(Path.GetDirectoryName(exe))))
                 throw new Exception(admin
-                    ? "Die vorherige Version lässt sich mit Administratorrechten nicht wiederherstellen. Bitte Sync Pilot einmal normal starten und dann aktualisieren."
-                    : "Die vorherige Version lässt sich nicht automatisch wiederherstellen. Bitte Sync Pilot neu herunterladen.");
-            if (protectedDir && !IsProtectedWork(dir)) throw new Exception("Die vorherige Version lässt sich nicht automatisch wiederherstellen. Bitte Sync Pilot neu herunterladen.");
+                    ? Ui.Get(TextId.CannotRestoreElevated)
+                    : Ui.Get(TextId.CannotRestorePrevious));
+            if (protectedDir && !IsProtectedWork(dir)) throw new Exception(Ui.Get(TextId.CannotRestorePrevious));
             bool elevated = protectedDir;
             string attemptId = Guid.NewGuid().ToString("N");
             int pid = Process.GetCurrentProcess().Id;
@@ -1150,6 +1160,7 @@ namespace SyncPilot
             Var(vars, "Work", dir);
             Var(vars, "Exe", exe);
             Var(vars, "ManualName", ManualName);
+            Var(vars, "ManualEnName", ManualEnName);
             Var(vars, "LockName", LockName);
             Var(vars, "TargetId", TargetId);
             Var(vars, "Log", LogFor(attemptId));
@@ -1241,10 +1252,10 @@ namespace SyncPilot
         {
             string system = Environment.GetFolderPath(Environment.SpecialFolder.System);
             string ps = Path.Combine(system, @"WindowsPowerShell\v1.0\powershell.exe");
-            if (!File.Exists(ps)) throw new Exception("Windows PowerShell wurde nicht gefunden.");
+            if (!File.Exists(ps)) throw new Exception(Ui.Get(TextId.PowerShellMissing));
             string arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand " +
                                Convert.ToBase64String(Encoding.Unicode.GetBytes(Compact(script)));
-            if (arguments.Length > 32000) throw new Exception("Das Update-Skript ist zu lang.");
+            if (arguments.Length > 32000) throw new Exception(Ui.Get(TextId.ScriptTooLong));
             ProcessStartInfo start = new ProcessStartInfo(ps, arguments);
             start.UseShellExecute = true;
             start.WindowStyle = ProcessWindowStyle.Hidden;
@@ -1271,7 +1282,7 @@ namespace SyncPilot
             sb.Append('$').Append(name).Append(" = '");
             foreach (char c in value ?? "")
             {
-                if (c == '\n' || c == '\r') throw new Exception("Ungültiger Pfad für das Update.");
+                if (c == '\n' || c == '\r') throw new Exception(Ui.Get(TextId.InvalidUpdatePath));
                 sb.Append(c);
                 // PowerShell nimmt auch typografische einfache Anführungszeichen als Begrenzer: verdoppeln
                 if (c == '\'' || c == '‘' || c == '’' || c == '‚' || c == '‛') sb.Append(c);
@@ -1717,6 +1728,8 @@ try {
   $pairs = @(,@($exeEntry, $Exe, 33554432))
   $manualEntry = Find-Entry $ManualName 1048576
   if ($manualEntry) { $pairs += ,@($manualEntry, (Join-Path $target $ManualName), 1048576) }
+  $manualEnEntry = Find-Entry $ManualEnName 1048576
+  if ($manualEnEntry) { $pairs += ,@($manualEnEntry, (Join-Path $target $ManualEnName), 1048576) }
   # unter der Sperre erneut nach offenen Wiederherstellungen fuer dieses Ziel suchen (ein anderer Versuch kann seit
   # der Vorpruefung im Programm abgebrochen sein); Treffer oder fehlgeschlagene Pruefung = nichts austauschen
   $open = $null
@@ -2069,7 +2082,7 @@ try {
       throw
     }
   }
-  $allowed = @($Exe, (Join-Path $target $ManualName))
+  $allowed = @($Exe, (Join-Path $target $ManualName), (Join-Path $target $ManualEnName))
   $journal = Join-Path $Work 'Wiederherstellung.txt'
   # Journal vollstaendig und streng pruefen, bevor irgendetwas zurueckgesetzt wird (dieselben Regeln wie im Programm,
   # ReadMarker/ReadJournal). Passt etwas nicht: Stand ungeklaert, Merker bleibt, kein Neustart (OFFEN).
@@ -2485,9 +2498,9 @@ else { Start-Program $false }
     /// <summary>Hinweisleiste oben im Inhalt: neue Version mit "Jetzt aktualisieren", "Release-Seite" und "Später".</summary>
     public class UpdateBar : Control
     {
-        public readonly FlatButton Install = new FlatButton("Jetzt aktualisieren", "", BtnKind.Primary);
-        public readonly FlatButton Page = new FlatButton("Release-Seite", "", BtnKind.Secondary);
-        public readonly FlatButton Later = new FlatButton("Später", null, BtnKind.Subtle);
+        public readonly FlatButton Install = new FlatButton(Ui.Get(TextId.UpdateNow), "\uE896", BtnKind.Primary);
+        public readonly FlatButton Page = new FlatButton(Ui.Get(TextId.ReleasePage), "\uE8A7", BtnKind.Secondary);
+        public readonly FlatButton Later = new FlatButton(Ui.Get(TextId.Later), null, BtnKind.Subtle);
         readonly Font iconFont = Theme.IconFont(14f);
 
         public UpdateBar()
@@ -2514,9 +2527,9 @@ else { Start-Program $false }
         /// </summary>
         public void SetAvailable(string version, string installed)
         {
-            fullText = "Neue Version " + version + " verfügbar – installiert ist " + installed + ".";
-            line1 = "Neue Version " + version;
-            line2 = "Installiert ist " + installed;
+            fullText = Ui.Get(TextId.NewVersionFull, version, installed);
+            line1 = Ui.Get(TextId.NewVersionShort, version);
+            line2 = Ui.Get(TextId.InstalledIs, installed);
             Text = fullText;
         }
 
@@ -2546,7 +2559,7 @@ else { Start-Program $false }
                 g.DrawPath(pen, path);
             }
             int x = Theme.P(16);
-            TextRenderer.DrawText(g, "", iconFont, new Rectangle(x, 0, Theme.P(20), Height), Theme.Accent,
+            TextRenderer.DrawText(g, "\uE896", iconFont, new Rectangle(x, 0, Theme.P(20), Height), Theme.Accent,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             x += Theme.P(34);
             int right = Install.Left - Theme.P(12);

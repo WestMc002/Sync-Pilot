@@ -4,7 +4,151 @@
 'use strict';
 
 (function () {
+  'use strict';
   var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- Sprache ----------
+  // Feste Wahl aus Sync Pilot (SP_LANG_SETTING stellt der Server app.js voran), sonst die Sprache des Browsers
+  var LANG = (function () {
+    var s = typeof SP_LANG_SETTING === 'string' ? SP_LANG_SETTING : 'Auto';
+    if (s === 'DE') return 'de';
+    if (s === 'EN') return 'en';
+    var l = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    return /^de/i.test(l) ? 'de' : 'en';
+  })();
+  var LOCALE = LANG === 'en' ? 'en-GB' : 'de-DE';
+
+  // Texte der Seite: [Deutsch, Englisch]; {0}, {1} … werden ersetzt
+  var TEXTS = {
+    aboutApp: ['Info über Sync Pilot', 'About Sync Pilot'],
+    logout: ['Abmelden', 'Sign out'],
+    signIn: ['Anmelden', 'Sign in'],
+    loginHint: ['Am einfachsten: in Sync Pilot unter „Einstellungen“ den QR-Code anzeigen und mit dem Handy scannen. Oder hier das Kennwort für den Handy-Zugriff eingeben.',
+                'Easiest: show the QR code in Sync Pilot under “Settings” and scan it with your phone. Or enter the password for phone access here.'],
+    password: ['Kennwort', 'Password'],
+    jobs: ['Aufgaben', 'Jobs'],
+    autoRefresh: ['Automatisch aktualisieren (alle 5 Sekunden)', 'Refresh automatically (every 5 seconds)'],
+    refreshNow: ['Jetzt aktualisieren', 'Refresh now'],
+    filter: ['Filter', 'Filter'],
+    folderAUp: ['ORDNER A', 'FOLDER A'],
+    folderBUp: ['ORDNER B', 'FOLDER B'],
+    filterActions: ['Aktionen filtern', 'Filter actions'],
+    reanalyze: ['Neu analysieren', 'Analyze again'],
+    synchronize: ['Synchronisieren', 'Synchronize'],
+    cancel: ['Abbrechen', 'Cancel'],
+    history: ['Verlauf', 'History'],
+    searchLog: ['Datei oder Meldung suchen', 'Search file or message'],
+    showAsText: ['Als Text anzeigen', 'Show as text'],
+    showClearly: ['Übersichtlich anzeigen', 'Show as list'],
+    developer: ['Entwickler', 'Developer'],
+    connectedTo: ['Verbunden mit', 'Connected to'],
+    close: ['Schließen', 'Close'],
+    loginFailed: ['Anmeldung fehlgeschlagen.', 'Sign-in failed.'],
+    noConnection: ['Keine Verbindung zu Sync Pilot.', 'No connection to Sync Pilot.'],
+    pairFailed: ['Koppeln fehlgeschlagen.', 'Pairing failed.'],
+    version: ['Version {0}', 'Version {0}'],
+    live: ['Live', 'Live'],
+    paused: ['Pausiert', 'Paused'],
+    autoOn: ['Automatisch aktualisieren ist an – tippen zum Anhalten', 'Automatic refresh is on – tap to pause'],
+    autoOff: ['Automatisch aktualisieren ist aus – tippen zum Einschalten', 'Automatic refresh is off – tap to turn it on'],
+    all: ['Alle', 'All'],
+    scheduled: ['Mit Zeitplan', 'Scheduled'],
+    errorsConflicts: ['Fehler / Konflikte', 'Errors / conflicts'],
+    notRunLately: ['Länger nicht gelaufen', 'Not run for a while'],
+    groupX: ['Gruppe {0}', 'Group {0}'],
+    withErrors: ['{0} mit Fehler', '{0} with errors'],
+    withConflicts: ['{0} mit Konflikten', '{0} with conflicts'],
+    neverRun: ['{0} noch nie gelaufen', '{0} never run'],
+    jobOne: ['{0} Aufgabe', '{0} job'],
+    jobMany: ['{0} Aufgaben', '{0} jobs'],
+    allCurrent: ['alle aktuell', 'all up to date'],
+    syncing: ['Synchronisiert …', 'Syncing …'],
+    analyzing: ['Analysiert …', 'Analyzing …'],
+    running: ['Läuft …', 'Running …'],
+    disabled: ['Deaktiviert', 'Disabled'],
+    showProgress: ['Fortschritt ansehen', 'View progress'],
+    analyze: ['Analysieren', 'Analyze'],
+    lastRun: ['Zuletzt: {0}', 'Last run: {0}'],
+    syncX: ['{0} synchronisieren', 'Sync {0}'],
+    noJobs: ['Noch keine Aufgaben. Aufgaben werden in Sync Pilot am PC angelegt.', 'No jobs yet. Jobs are created in Sync Pilot on the PC.'],
+    noJobMatches: ['Keine Aufgabe passt zu diesem Filter.', 'No job matches this filter.'],
+    noGroup: ['Ohne Gruppe', 'No group'],
+    syncGroupX: ['Gruppe {0} synchronisieren', 'Sync group {0}'],
+    syncGroup: ['Gruppe synchronisieren', 'Sync group'],
+    syncGroupAsk: ['Gruppe {0} synchronisieren?', 'Sync group {0}?'],
+    syncGroupHint: ['Alle {0} aktiven Aufgaben nacheinander. Konflikte werden übersprungen; bei auffällig vielen Löschungen wird eine Aufgabe zur Sicherheit nicht ausgeführt.',
+                    'All {0} active jobs one after the other. Conflicts are skipped; if there are suspiciously many deletions, a job is not run for safety.'],
+    syncNow: ['Jetzt synchronisieren', 'Sync now'],
+    toB: ['→ Nach B', '→ To B'],
+    toA: ['← Nach A', '← To A'],
+    toX: ['Nach {0}', 'To {0}'],
+    del: ['Löschen', 'Delete'],
+    conflictsSkipped: ['Konflikte & Übersprungen', 'Conflicts & skipped'],
+    error: ['Fehler', 'Error'],
+    notAnalyzed: ['Noch nicht analysiert.', 'Not analyzed yet.'],
+    filesX: ['{0} Dateien', '{0} files'],
+    moreEntries: ['… und {0} weitere Einträge (nur am PC sichtbar).', '… and {0} more entries (only visible on the PC).'],
+    xOfYActions: ['{0} von {1} Aktionen', '{0} of {1} actions'],
+    pleaseWait: ['Bitte warten …', 'Please wait …'],
+    actionOne: ['{0} Aktion', '{0} action'],
+    actionMany: ['{0} Aktionen', '{0} actions'],
+    transferred: ['{0} werden übertragen', '{0} to transfer'],
+    noActionsSelected: ['Keine Aktionen ausgewählt', 'No actions selected'],
+    nothingToDo: ['Alles aktuell – nichts zu tun', 'Everything up to date – nothing to do'],
+    deletions: ['{0} Löschungen', '{0} deletions'],
+    conflictsHint: ['{0} Konflikte werden übersprungen – Eintrag antippen zum Entscheiden', '{0} conflicts are skipped – tap an entry to decide'],
+    attention: ['Achtung: {0}', 'Attention: {0}'],
+    noEntries: ['Keine Einträge.', 'No entries.'],
+    changedByYou: ['Von dir geändert', 'Changed by you'],
+    copyToB: ['→ Nach B kopieren', '→ Copy to B'],
+    copyToA: ['← Nach A kopieren', '← Copy to A'],
+    deleteInA: ['In A löschen', 'Delete in A'],
+    deleteInB: ['In B löschen', 'Delete in B'],
+    skip: ['Überspringen', 'Skip'],
+    restoreProposal: ['Vorschlag wiederherstellen', 'Restore proposal'],
+    syncAnywayAsk: ['Trotzdem synchronisieren?', 'Sync anyway?'],
+    syncAnyway: ['Trotzdem synchronisieren', 'Sync anyway'],
+    noRuns: ['Noch keine Läufe.', 'No runs yet.'],
+    schedule: ['Zeitplan', 'Schedule'],
+    manual: ['Manuell', 'Manual'],
+    copiedX: ['{0} kopiert', '{0} copied'],
+    deletedX: ['{0} gelöscht', '{0} deleted'],
+    errorsX: ['{0} Fehler', '{0} errors'],
+    deleted: ['Gelöscht', 'Deleted'],
+    renamed: ['Umbenannt', 'Renamed'],
+    scriptNotes: ['Skript & Hinweise', 'Script & notes'],
+    log: ['Protokoll', 'Log'],
+    notFound: ['Nicht gefunden.', 'Not found.'],
+    copied: ['Kopiert', 'Copied'],
+    conflicts: ['Konflikte', 'Conflicts'],
+    errors: ['Fehler', 'Errors'],
+    renamedX: ['{0} umbenannt', '{0} renamed'],
+    skippedX: ['+ {0} übersprungen', '+ {0} skipped'],
+    nothingFound: ['Nichts gefunden.', 'Nothing found.'],
+    noErrors: ['Keine Fehler – alles in Ordnung.', 'No errors – everything is fine.'],
+    showMore: ['Weitere {0} anzeigen (noch {1})', 'Show {0} more ({1} left)'],
+    connLocal: ['Lokal', 'Local']
+  };
+
+  function t(key) {
+    var a = TEXTS[key];
+    var s = a ? a[LANG === 'en' ? 1 : 0] : key;
+    for (var i = 1; i < arguments.length; i++) s = s.split('{' + (i - 1) + '}').join(String(arguments[i]));
+    return s;
+  }
+  function quote(x) { return LANG === 'en' ? '“' + x + '”' : '„' + x + '“'; }
+
+  // feste Texte der Seite (data-t: Text, data-t-aria, data-t-title, data-t-ph: Hinweis im Eingabefeld)
+  (function () {
+    document.documentElement.lang = LANG;
+    var each = function (attr, fn) {
+      Array.prototype.forEach.call(document.querySelectorAll('[' + attr + ']'), function (e) { fn(e, t(e.getAttribute(attr))); });
+    };
+    each('data-t', function (e, v) { e.textContent = v; });
+    each('data-t-aria', function (e, v) { e.setAttribute('aria-label', v); });
+    each('data-t-title', function (e, v) { e.title = v; });
+    each('data-t-ph', function (e, v) { e.placeholder = v; });
+  })();
   var state = { version: '', jobs: [], analysisJob: null, anVersion: -1, filter: 0, timer: null, items: [], gen: 0 };
 
   // ---------- Hilfen ----------
@@ -37,7 +181,7 @@
   }
 
   function api(method, path, body) {
-    var opt = { method: method, credentials: 'same-origin', headers: {} };
+    var opt = { method: method, credentials: 'same-origin', headers: { 'X-Sprache': LANG } };
     if (method !== 'GET') {
       opt.headers['X-Sync-Pilot'] = '1';
       opt.headers['Content-Type'] = 'application/json';
@@ -97,9 +241,9 @@
     e.preventDefault();
     $('login-error').textContent = '';
     api('POST', '/api/login', { password: $('pw').value }).then(function (d) {
-      if (d._status !== 200) { $('login-error').textContent = d.error || 'Anmeldung fehlgeschlagen.'; return; }
+      if (d._status !== 200) { $('login-error').textContent = d.error || t('loginFailed'); return; }
       route();
-    }).catch(function () { $('login-error').textContent = 'Keine Verbindung zu Sync Pilot.'; });
+    }).catch(function () { $('login-error').textContent = t('noConnection'); });
   });
 
   // Gekoppelt über den QR-Code aus Sync Pilot: Einmal-Code gegen Anmeldung tauschen, Code aus der Adresse entfernen
@@ -108,11 +252,11 @@
     api('POST', '/api/pair', { code: code }).then(function (d) {
       if (d._status !== 200) {
         showLogin();
-        $('login-error').textContent = d.error || 'Koppeln fehlgeschlagen.';
+        $('login-error').textContent = d.error || t('pairFailed');
         return;
       }
       route();
-    }).catch(function () { showLogin(); $('login-error').textContent = 'Keine Verbindung zu Sync Pilot.'; });
+    }).catch(function () { showLogin(); $('login-error').textContent = t('noConnection'); });
   }
 
   $('logout').addEventListener('click', function () {
@@ -126,8 +270,8 @@
     api('GET', '/api/state').then(function (d) {
       if (g !== state.gen) return;
       state.version = d.version;
-      $('version').textContent = 'Version ' + d.version;
-      $('info-version').textContent = 'Version ' + d.version;
+      $('version').textContent = t('version', d.version);
+      $('info-version').textContent = t('version', d.version);
       if (d.pc) $('info-pc').textContent = d.pc;
       $('copyright').textContent = '© ' + (d.year || new Date().getFullYear()) + ' Günther Schoder';
       state.jobs = d.jobs || [];
@@ -145,8 +289,8 @@
   function updateAutoButton() {
     var b = $('auto-refresh');
     b.setAttribute('aria-pressed', state.auto ? 'true' : 'false');
-    b.querySelector('.live-text').textContent = state.auto ? 'Live' : 'Pausiert';
-    b.title = state.auto ? 'Automatisch aktualisieren ist an – tippen zum Anhalten' : 'Automatisch aktualisieren ist aus – tippen zum Einschalten';
+    b.querySelector('.live-text').textContent = state.auto ? t('live') : t('paused');
+    b.title = state.auto ? t('autoOn') : t('autoOff');
     $('refresh-now').hidden = state.auto;
   }
   $('auto-refresh').addEventListener('click', function () {
@@ -161,10 +305,10 @@
 
   // Filter wie am PC: alle, mit Zeitplan, Fehler/Konflikte, länger als 7 Tage nicht gelaufen
   var JOB_FILTERS = [
-    { label: 'Alle', test: function () { return true; } },
-    { label: 'Mit Zeitplan', test: function (j) { return j.sched; } },
-    { label: 'Fehler / Konflikte', test: function (j) { return j.kind === 'err' || j.kind === 'warn'; } },
-    { label: 'Länger nicht gelaufen', test: function (j) { return !j.disabled && (!j.lastTs || j.lastTs < Date.now() - 7 * 864e5); } }
+    { label: t('all'), test: function () { return true; } },
+    { label: t('scheduled'), test: function (j) { return j.sched; } },
+    { label: t('errorsConflicts'), test: function (j) { return j.kind === 'err' || j.kind === 'warn'; } },
+    { label: t('notRunLately'), test: function (j) { return !j.disabled && (!j.lastTs || j.lastTs < Date.now() - 7 * 864e5); } }
   ];
   var SVG_SYNC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 8.55H17.75L14.3 5.1M21.2 15.45H5.75l3.45 3.45"/></svg>';
   var SVG_CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
@@ -207,11 +351,11 @@
     box.hidden = false;
     box.innerHTML = '';
     var t = el('div', 'grtext');
-    t.appendChild(el('div', 'name', 'Gruppe „' + gr.group + '“'));
+    t.appendChild(el('div', 'name', t('groupX', quote(gr.group))));
     t.appendChild(el('div', 'meta' + (!gr.busy && gr.bad ? ' bad' : ''), gr.status));
     box.appendChild(t);
     if (gr.busy) {
-      var c = el('button', 'btn', 'Abbrechen');
+      var c = el('button', 'btn', t('cancel'));
       c.type = 'button';
       c.addEventListener('click', function () { c.disabled = true; api('POST', '/api/group/cancel').catch(function () {}); });
       box.appendChild(c);
@@ -226,12 +370,24 @@
       if (!j.lastTs && !j.disabled) never++;
     });
     var parts = [];
-    if (err) parts.push(err + ' mit Fehler');
-    if (warn) parts.push(warn + ' mit Konflikten');
-    if (never) parts.push(never + ' noch nie gelaufen');
-    return js.length + (js.length === 1 ? ' Aufgabe' : ' Aufgaben') + ' · ' + (parts.length ? parts.join(', ') : 'alle aktuell');
+    if (err) parts.push(t('withErrors', err));
+    if (warn) parts.push(t('withConflicts', warn));
+    if (never) parts.push(t('neverRun', never));
+    return t(js.length === 1 ? 'jobOne' : 'jobMany', js.length) + ' · ' + (parts.length ? parts.join(', ') : t('allCurrent'));
   }
 
+  // Verbindung vorne in der Zeile (wie in der Übersicht am PC): grauer Umriss, verschlüsselt mit Schloss,
+  // unverschlüsseltes FTP mit offenem Schloss in Warnfarbe
+  var LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  var UNLOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>';
+  function connBadge(k) {
+    var label = { smb: 'SMB', ftps: 'FTPS', sftp: 'SFTP', ftp: 'FTP' }[k] || t('connLocal');
+    var b = el('span', 'conn' + (k === 'ftp' ? ' plain' : ''));
+    if (k === 'ftps' || k === 'sftp') b.innerHTML = LOCK;
+    b.appendChild(document.createTextNode(label));
+    if (k === 'ftp') { var u = el('span', 'warnlock'); u.innerHTML = UNLOCK; b.appendChild(u); }
+    return b;
+  }
   function jobRow(j) {
     var row = el('div', 'jrow' + (j.disabled ? ' off' : ''));
     var main = el('button', 'jmain');
@@ -242,22 +398,25 @@
     txt.appendChild(el('span', 'name', j.name));
     var sides = j.named ? j.nameA + (j.mode === 'Abgleichen' ? ' ⇄ ' : ' → ') + j.nameB
                         : base(j.a) + (j.mode === 'Abgleichen' ? ' ⇄ ' : ' → ') + base(j.b);
-    var st = running ? (j.busy ? (j.phase === 'sync' ? 'Synchronisiert …' : 'Analysiert …') : 'Läuft …')
-           : j.disabled ? 'Deaktiviert' : (j.kind === 'err' || j.kind === 'warn') ? j.status : j.last;
-    txt.appendChild(el('span', 'sub' + (!running && (j.kind === 'err' || j.kind === 'warn') ? ' ' + j.kind : ''), sides + ' · ' + st));
+    var st = running ? (j.busy ? (j.phase === 'sync' ? t('syncing') : t('analyzing')) : t('running'))
+           : j.disabled ? t('disabled') : (j.kind === 'err' || j.kind === 'warn') ? j.status : j.last;
+    var sub = el('span', 'sub' + (!running && (j.kind === 'err' || j.kind === 'warn') ? ' ' + j.kind : ''));
+    sub.appendChild(connBadge(j.conn));
+    sub.appendChild(document.createTextNode(sides + ' · ' + st));
+    txt.appendChild(sub);
     main.appendChild(txt);
     main.addEventListener('click', function () {
-      var btns = j.busy ? [['Fortschritt ansehen', function () { go('a/' + j.id); }, true]]
-        : [['Analysieren', function () { start(j.id, false); }, true]];
-      if (!j.busy && !j.disabled) btns.push(['Synchronisieren', function () { start(j.id, true); }]);
-      sheet(j.name, j.a + (j.mode === 'Abgleichen' ? '  ⇄  ' : '  →  ') + j.b + '\n' + j.modeText + ' · ' + j.schedule + ' · Zuletzt: ' + j.last, btns);
+      var btns = j.busy ? [[t('showProgress'), function () { go('a/' + j.id); }, true]]
+        : [[t('analyze'), function () { start(j.id, false); }, true]];
+      if (!j.busy && !j.disabled) btns.push([t('synchronize'), function () { start(j.id, true); }]);
+      sheet(j.name, j.a + (j.mode === 'Abgleichen' ? '  ⇄  ' : '  →  ') + j.b + '\n' + j.modeText + ' · ' + j.schedule + ' · ' + t('lastRun', j.last), btns);
     });
     row.appendChild(main);
     var s = el('button', 'icon-btn jsync');
     s.type = 'button';
     s.innerHTML = SVG_SYNC;
-    s.setAttribute('aria-label', j.name + ' synchronisieren');
-    s.title = 'Synchronisieren';
+    s.setAttribute('aria-label', t('syncX', j.name));
+    s.title = t('synchronize');
     if (j.busy || j.running || j.disabled) s.disabled = true;
     s.addEventListener('click', function () { start(j.id, true); });
     row.appendChild(s);
@@ -276,7 +435,7 @@
   function buildJobs(box) {
     if (!state.jobs.length) {
       $('job-chips').hidden = true;
-      box.appendChild(el('div', 'card empty muted', 'Noch keine Aufgaben. Aufgaben werden in Sync Pilot am PC angelegt.'));
+      box.appendChild(el('div', 'card empty muted', t('noJobs')));
       return;
     }
     $('job-chips').hidden = false;
@@ -284,10 +443,10 @@
     var f = JOB_FILTERS[state.jobFilter] || JOB_FILTERS[0];
     var shown = state.jobs.filter(f.test);
     if (!shown.length) {
-      box.appendChild(el('div', 'card empty muted', 'Keine Aufgabe passt zu diesem Filter.'));
+      box.appendChild(el('div', 'card empty muted', t('noJobMatches')));
       return;
     }
-    var byName = function (a, b) { return a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }); };
+    var byName = function (a, b) { return a.name.localeCompare(b.name, LANG, { sensitivity: 'base' }); };
     var grouped = state.jobs.some(function (j) { return j.group; });
     if (!grouped) {
       var all = el('div', 'card group');
@@ -300,11 +459,11 @@
     names.sort(function (a, b) {
       if (!a) return 1;
       if (!b) return -1;
-      return a.localeCompare(b, 'de', { sensitivity: 'base' });
+      return a.localeCompare(b, LANG, { sensitivity: 'base' });
     });
     names.forEach(function (g) {
       var js = shown.filter(function (j) { return j.group === g; }).sort(byName);
-      var label = g || 'Ohne Gruppe';
+      var label = g || t('noGroup');
       var closed = state.collapsed.indexOf(label) >= 0;
       var card = el('section', 'card group' + (closed ? ' closed' : ''));
       var head = el('div', 'ghead');
@@ -329,13 +488,13 @@
       var s = el('button', 'icon-btn gsync');
       s.type = 'button';
       s.innerHTML = SVG_SYNC;
-      s.setAttribute('aria-label', 'Gruppe ' + label + ' synchronisieren');
-      s.title = 'Gruppe synchronisieren';
+      s.setAttribute('aria-label', t('syncGroupX', label));
+      s.title = t('syncGroup');
       if (!active || (state.groupRun && state.groupRun.busy)) s.disabled = true;
       s.addEventListener('click', function () {
-        sheet('Gruppe „' + label + '“ synchronisieren?',
-          'Alle ' + active + ' aktiven Aufgaben nacheinander. Konflikte werden übersprungen; bei auffällig vielen Löschungen wird eine Aufgabe zur Sicherheit nicht ausgeführt.',
-          [['Jetzt synchronisieren', function () {
+        sheet(t('syncGroupAsk', quote(label)),
+          t('syncGroupHint', active),
+          [[t('syncNow'), function () {
             api('POST', '/api/group/sync', { group: g }).then(function (d) { state.groupRun = d; renderGroupRun(d); renderJobs(); })
               .catch(function () {});
           }, true]]);
@@ -361,11 +520,11 @@
   }
 
   var FILTERS = [
-    { label: 'Alle', test: function () { return true; } },
-    { label: '→ Nach B', test: function (i) { return i.chosen === 'NachB'; } },
-    { label: '← Nach A', test: function (i) { return i.chosen === 'NachA'; } },
-    { label: 'Löschen', test: function (i) { return i.chosen === 'LoeschenA' || i.chosen === 'LoeschenB'; } },
-    { label: 'Konflikte & Übersprungen', test: function (i) { return i.chosen === 'Konflikt' || i.chosen === 'Keine'; } }
+    { label: t('all'), test: function () { return true; } },
+    { label: t('toB'), test: function (i) { return i.chosen === 'NachB'; } },
+    { label: t('toA'), test: function (i) { return i.chosen === 'NachA'; } },
+    { label: t('del'), test: function (i) { return i.chosen === 'LoeschenA' || i.chosen === 'LoeschenB'; } },
+    { label: t('conflictsSkipped'), test: function (i) { return i.chosen === 'Konflikt' || i.chosen === 'Keine'; } }
   ];
 
   function openAnalysis(id) {
@@ -383,7 +542,7 @@
     var id = state.analysisJob, g = state.gen;
     api('GET', '/api/jobs/' + encodeURIComponent(id) + '/analysis').then(function (d) {
       if (g !== state.gen) return;
-      if (d._status !== 200) { $('an-status').textContent = d.error || 'Fehler'; return; }
+      if (d._status !== 200) { $('an-status').textContent = d.error || t('error'); return; }
       renderAnalysis(d);
       var busy = d.phase === 'analyse' || d.phase === 'sync';
       later(pollAnalysis, busy ? 800 : 4000, g);
@@ -397,13 +556,13 @@
     state.nameB = d.nameB || 'B';
     var status = d.error ? d.error : d.status;
     if (d.result && !busy) status = d.result + (status ? ' · ' + status : '');
-    $('an-status').textContent = status || (d.phase === 'leer' ? 'Noch nicht analysiert.' : '');
+    $('an-status').textContent = status || (d.phase === 'leer' ? t('notAnalyzed') : '');
     $('an-status').style.color = d.error || (d.result && d.resultBad) ? 'var(--err)' : '';
     $('an-a').textContent = d.a;
     $('an-b').textContent = d.b;
     $('an-mode').textContent = d.modeText;
-    $('an-sa').textContent = d.filesA !== undefined ? d.filesA.toLocaleString('de-DE') + ' Dateien · ' + d.sizeA : '';
-    $('an-sb').textContent = d.filesB !== undefined ? d.filesB.toLocaleString('de-DE') + ' Dateien · ' + d.sizeB : '';
+    $('an-sa').textContent = d.filesA !== undefined ? t('filesX', d.filesA.toLocaleString(LOCALE)) + ' · ' + d.sizeA : '';
+    $('an-sb').textContent = d.filesB !== undefined ? t('filesX', d.filesB.toLocaleString(LOCALE)) + ' · ' + d.sizeB : '';
 
     var prog = $('an-progress');
     prog.hidden = !busy;
@@ -420,7 +579,7 @@
       state.items = d.items;
       renderFilter();
       renderItems();
-      $('an-more').textContent = d.more > 0 ? '… und ' + d.more + ' weitere Einträge (nur am PC sichtbar).' : '';
+      $('an-more').textContent = d.more > 0 ? t('moreEntries', d.more) : '';
     } else if (!d.items) {
       state.items = [];
       $('an-filter').innerHTML = '';
@@ -429,15 +588,15 @@
     }
 
     if (busy) {
-      $('an-sum1').textContent = d.phase === 'sync' && d.progN > 0 ? d.progI + ' von ' + d.progN + ' Aktionen' : 'Bitte warten …';
+      $('an-sum1').textContent = d.phase === 'sync' && d.progN > 0 ? t('xOfYActions', d.progI, d.progN) : t('pleaseWait');
       $('an-sum2').textContent = '';
     } else if (d.items) {
-      $('an-sum1').textContent = d.active ? d.active + (d.active === 1 ? ' Aktion' : ' Aktionen') + ' · ' + d.transfer + ' werden übertragen'
-                                          : (d.items.length ? 'Keine Aktionen ausgewählt' : 'Alles aktuell – nichts zu tun');
+      $('an-sum1').textContent = d.active ? t(d.active === 1 ? 'actionOne' : 'actionMany', d.active) + ' · ' + t('transferred', d.transfer)
+                                          : (d.items.length ? t('noActionsSelected') : t('nothingToDo'));
       var hints = [];
-      if (d.deletes) hints.push(d.deletes + ' Löschungen');
-      if (d.conflicts) hints.push(d.conflicts + ' Konflikte werden übersprungen – Eintrag antippen zum Entscheiden');
-      if (d.warn) hints.push('Achtung: ' + d.warn);
+      if (d.deletes) hints.push(t('deletions', d.deletes));
+      if (d.conflicts) hints.push(t('conflictsHint', d.conflicts));
+      if (d.warn) hints.push(t('attention', d.warn));
       $('an-sum2').textContent = hints.join(' · ');
     } else {
       $('an-sum1').textContent = '';
@@ -463,13 +622,13 @@
     var box = $('an-items');
     box.innerHTML = '';
     var list = state.items.filter(FILTERS[state.filter].test);
-    if (!list.length) { box.appendChild(el('div', 'card empty muted', 'Keine Einträge.')); return; }
+    if (!list.length) { box.appendChild(el('div', 'card empty muted', t('noEntries'))); return; }
     list.slice(0, 1500).forEach(function (it) {
       var b = el('button', 'item' + (it.chosen !== it.proposed ? ' changed' : ''));
       b.type = 'button';
       b.appendChild(el('span', 'chip ' + it.chosen, it.label));
       b.appendChild(el('span', 'rel', it.rel));
-      b.appendChild(el('span', 'sub', (it.chosen !== it.proposed ? 'Von dir geändert · ' : '') + it.reason + ' · ' + it.size + ' · ' + state.nameA + ': ' + it.ta + ' · ' + state.nameB + ': ' + it.tb));
+      b.appendChild(el('span', 'sub', (it.chosen !== it.proposed ? t('changedByYou') + ' · ' : '') + it.reason + ' · ' + it.size + ' · ' + state.nameA + ': ' + it.ta + ' · ' + state.nameB + ': ' + it.tb));
       b.addEventListener('click', function () { chooseSheet(it); });
       box.appendChild(b);
     });
@@ -477,17 +636,17 @@
 
   function chooseSheet(it) {
     var opts = [];
-    if (it.hasA) opts.push(['NachB', sd('→ Nach B kopieren')]);
-    if (it.hasB) opts.push(['NachA', sd('← Nach A kopieren')]);
-    if (it.hasA && !it.noDelA) opts.push(['LoeschenA', sd('In A löschen')]);
-    if (it.hasB && !it.noDelB) opts.push(['LoeschenB', sd('In B löschen')]);
-    opts.push(['Keine', 'Überspringen']);
-    if (it.chosen !== it.proposed) opts.push(['Vorschlag', 'Vorschlag wiederherstellen']);
+    if (it.hasA) opts.push(['NachB', sd(t('copyToB'))]);
+    if (it.hasB) opts.push(['NachA', sd(t('copyToA'))]);
+    if (it.hasA && !it.noDelA) opts.push(['LoeschenA', sd(t('deleteInA'))]);
+    if (it.hasB && !it.noDelB) opts.push(['LoeschenB', sd(t('deleteInB'))]);
+    opts.push(['Keine', t('skip')]);
+    if (it.chosen !== it.proposed) opts.push(['Vorschlag', t('restoreProposal')]);
     sheet(it.rel, it.reason, opts.map(function (o) {
       return [o[1], function () {
         api('POST', '/api/jobs/' + encodeURIComponent(state.analysisJob) + '/choose', { items: [it.i], rels: [it.rel], action: o[0], rev: state.anVersion }).then(function (d) {
           if (d._status === 200) { state.anVersion = -1; renderAnalysis(d); }
-          else { $('an-status').textContent = d.error || 'Fehler'; state.anVersion = -1; stopTimer(); pollAnalysis(); }
+          else { $('an-status').textContent = d.error || t('error'); state.anVersion = -1; stopTimer(); pollAnalysis(); }
         }).catch(function () {});
       }, o[0] === it.chosen];
     }));
@@ -506,12 +665,12 @@
     api('POST', '/api/jobs/' + encodeURIComponent(state.analysisJob) + '/sync', { force: !!force, rev: force ? rev : state.anVersion }).then(function (d) {
       if (d._status === 409 && d.confirm) {
         // eigene Rückfrage im Design der Seite statt window.confirm; Vorauswahl ist „Schließen“ (riskante Aktion)
-        sheet('Trotzdem synchronisieren?', d.confirm, [['Trotzdem synchronisieren', function () { sync(true, d.rev); }, false]]);
-        $('sheet-close').textContent = 'Abbrechen';
+        sheet(t('syncAnywayAsk'), d.confirm, [[t('syncAnyway'), function () { sync(true, d.rev); }, false]]);
+        $('sheet-close').textContent = t('cancel');
         $('sheet-close').focus();
         return;
       }
-      if (d._status !== 200) { $('an-status').textContent = d.error || 'Fehler'; stopTimer(); pollAnalysis(); return; }
+      if (d._status !== 200) { $('an-status').textContent = d.error || t('error'); stopTimer(); pollAnalysis(); return; }
       stopTimer();
       pollAnalysis();
     }).catch(function () {});
@@ -526,15 +685,15 @@
       // in ein Fragment bauen und dann tauschen: die Seite springt beim Aktualisieren nicht nach oben
       var box = document.createDocumentFragment();
       var runs = d.runs || [];
-      if (!runs.length) box.appendChild(el('div', 'card empty muted', 'Noch keine Läufe.'));
+      if (!runs.length) box.appendChild(el('div', 'card empty muted', t('noRuns')));
       runs.forEach(function (r) {
         var b = el('button', 'run');
         b.type = 'button';
         b.appendChild(el('span', 'strong', r.job));
         b.appendChild(el('span', 'chip ' + r.kind, r.result.length > 34 ? r.result.substring(0, 33) + '…' : r.result));
         if (r.sides) b.appendChild(el('span', 'side', r.sides));
-        b.appendChild(el('span', 'sub', r.when + ' · ' + (r.scheduled ? 'Zeitplan' : 'Manuell') + ' · ' + r.duration));
-        b.appendChild(el('span', 'sub', r.copied + ' kopiert · ' + r.deleted + ' gelöscht' + (r.errors ? ' · ' + r.errors + ' Fehler' : '')));
+        b.appendChild(el('span', 'sub', r.when + ' · ' + (r.scheduled ? t('schedule') : t('manual')) + ' · ' + r.duration));
+        b.appendChild(el('span', 'sub', t('copiedX', r.copied) + ' · ' + t('deletedX', r.deleted) + (r.errors ? ' · ' + t('errorsX', r.errors) : '')));
         if (r.hasLog) b.addEventListener('click', function () { state.histScroll = window.scrollY; go('log/' + r.key); });
         else b.disabled = true;
         box.appendChild(b);
@@ -552,7 +711,7 @@
   }
 
   // Filter wie in der Desktop-Ansicht; Einträge: [Zeit, Art, Plakette, Text, Details, hatDatei]
-  var LOG_FILTERS = ['Alle', '→ Nach B', '← Nach A', 'Gelöscht', 'Umbenannt', 'Konflikte & Übersprungen', 'Fehler', 'Skript & Hinweise'];
+  var LOG_FILTERS = [t('all'), t('toB'), t('toA'), t('deleted'), t('renamed'), t('conflictsSkipped'), t('error'), t('scriptNotes')];
   var LOG_PAGE = 300;
 
   function logIn(e, f) {
@@ -585,10 +744,10 @@
     api('GET', '/api/log/' + encodeURIComponent(key)).then(function (d) {
       if (g !== state.gen) return;
       var ok = d._status === 200;
-      $('log-title').textContent = ok ? d.job : 'Protokoll';
-      $('log-sub').textContent = ok ? d.when + ' · ' + (d.scheduled ? 'Zeitplan' : 'Manuell') + ' · ' + d.duration +
+      $('log-title').textContent = ok ? d.job : t('log');
+      $('log-sub').textContent = ok ? d.when + ' · ' + (d.scheduled ? t('schedule') : t('manual')) + ' · ' + d.duration +
         (d.sideA ? ' · ' + d.sideA + ' → ' + d.sideB : '') : '';
-      $('log-text').textContent = ok ? d.text : (d.error || 'Nicht gefunden.');
+      $('log-text').textContent = ok ? d.text : (d.error || t('notFound'));
       state.log = ok && d.entries ? d : null;
       state.logFilter = 0;
       state.logShown = LOG_PAGE;
@@ -598,7 +757,7 @@
       $('log-search').hidden = !parsed;
       $('log-raw').hidden = !parsed;
       $('log-text').hidden = parsed;
-      $('log-raw').textContent = 'Als Text anzeigen';
+      $('log-raw').textContent = t('showAsText');
       if (parsed) { renderLogSummary(); renderLogChips(); renderLogList(); }
       else { $('log-chips').innerHTML = ''; $('log-list').innerHTML = ''; $('log-more').hidden = true; }
       show('log');
@@ -613,10 +772,10 @@
     box.appendChild(res);
     if (d.mode) box.appendChild(el('div', 'mode', d.mode));
     var tiles = el('div', 'tiles');
-    [['Kopiert', d.copied, d.size, '', 1 + 0],
-     ['Gelöscht', d.deleted, d.moved ? d.moved + ' umbenannt' : '', '', 3],
-     ['Konflikte', d.conflicts, d.skipped ? '+ ' + d.skipped + ' übersprungen' : '', d.conflicts ? 'warn' : '', 5],
-     ['Fehler', d.errors, '', d.errors ? 'err' : '', 6]].forEach(function (t) {
+    [[t('copied'), d.copied, d.size, '', 1 + 0],
+     [t('deleted'), d.deleted, d.moved ? t('renamedX', d.moved) : '', '', 3],
+     [t('conflicts'), d.conflicts, d.skipped ? t('skippedX', d.skipped) : '', d.conflicts ? 'warn' : '', 5],
+     [t('errors'), d.errors, '', d.errors ? 'err' : '', 6]].forEach(function (t) {
       var b = el('button', 'tile' + (t[3] ? ' ' + t[3] : ''));
       b.type = 'button';
       b.appendChild(el('div', 'l', t[0]));
@@ -648,8 +807,8 @@
       var n = 0;
       d.entries.forEach(function (e) { if (logIn(e, i)) n++; });
       if (i !== 0 && i !== 6 && n === 0 && state.logFilter !== i) return;
-      if (i === 1) name = '→ Nach ' + d.sideB;
-      if (i === 2) name = '← Nach ' + d.sideA;
+      if (i === 1) name = '→ ' + t('toX', d.sideB);
+      if (i === 2) name = '← ' + t('toX', d.sideA);
       var b = el('button', '', name);
       b.type = 'button';
       b.setAttribute('aria-pressed', state.logFilter === i ? 'true' : 'false');
@@ -678,11 +837,11 @@
     });
     var box = $('log-list');
     box.innerHTML = '';
-    if (!list.length) box.appendChild(el('div', 'lempty', q ? 'Nichts gefunden.' : state.logFilter === 6 ? 'Keine Fehler – alles in Ordnung.' : 'Keine Einträge.'));
+    if (!list.length) box.appendChild(el('div', 'lempty', q ? t('nothingFound') : state.logFilter === 6 ? t('noErrors') : t('noEntries')));
     box.appendChild(frag);
     var rest = list.length - state.logShown;
     $('log-more').hidden = rest <= 0;
-    $('log-more').textContent = 'Weitere ' + Math.min(rest, LOG_PAGE) + ' anzeigen (noch ' + rest + ')';
+    $('log-more').textContent = t('showMore', Math.min(rest, LOG_PAGE), rest);
   }
 
   $('log-more').addEventListener('click', function () { state.logShown += LOG_PAGE; renderLogList(); });
@@ -697,13 +856,13 @@
     ['log-sum', 'log-chips', 'log-search', 'log-list'].forEach(function (id) { $(id).hidden = raw; });
     $('log-more').hidden = raw || $('log-more').hidden;
     if (!raw && state.log) renderLogList();
-    this.textContent = raw ? 'Übersichtlich anzeigen' : 'Als Text anzeigen';
+    this.textContent = raw ? t('showClearly') : t('showAsText');
   });
 
   // ---------- Auswahlblatt ----------
 
   function sheet(title, sub, buttons) {
-    $('sheet-close').textContent = 'Schließen';
+    $('sheet-close').textContent = t('close');
     $('sheet-title').textContent = title;
     $('sheet-sub').textContent = sub || '';
     var box = $('sheet-buttons');

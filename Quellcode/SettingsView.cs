@@ -29,7 +29,7 @@ namespace SyncPilot
         readonly Panel content;
         readonly Label title;
         readonly Card cBack, cExplorer, cLogs, cPhone, cTls, cNet, cOpen, cImport;
-        readonly ChoiceBox cbLogDays, cbAfterAll;
+        readonly ChoiceBox cbLanguage, cbLogDays, cbAfterAll;
         static readonly string[] AfterAllKeys = { "Nichts", "Herunterfahren", "Ruhezustand", "Energiesparen" };
         static readonly int[] LogDayChoices = { 7, 14, 30, 90, 180, 365, 0 };
         readonly ToggleSwitch tBackground, tAutostart, tAskBg, tAdmin, tExplorer, tWeb, tHttps, tInternet;
@@ -65,7 +65,7 @@ namespace SyncPilot
         bool pendingLogoutAll;   // "Alle Handys abmelden" erst beim Speichern
 
         public override string NavKey { get { return "settings"; } }
-        public override string PageTitle { get { return "Einstellungen"; } }
+        public override string PageTitle { get { return Ui.Get(TextId.NavSettings); } }
         protected override string ExtraState() { return (pendingPass ?? "") + "|" + pendingLogoutAll; }
 
         public SettingsView(MainForm main) : base(main)
@@ -85,21 +85,17 @@ namespace SyncPilot
             content.Location = Point.Empty;
             scroll.Controls.Add(content);
 
-            title = Ui.Label("Einstellungen", Theme.H1, Theme.Text, Theme.Bg);
+            title = Ui.Label(Ui.Get(TextId.NavSettings), Theme.H1, Theme.Text, Theme.Bg);
             content.Controls.Add(title);
 
             // ---------- Hintergrund ----------
-            cBack = Section("Hintergrund");
-            tBackground = Row(cBack, 0, "Im Infobereich weiterlaufen",
-                "Beim Schließen des Fensters läuft Sync Pilot unten rechts im Infobereich weiter – nötig für den Handy-Zugriff.");
-            tAutostart = Row(cBack, 1, "Mit Windows starten",
-                "Startet nach der Anmeldung unsichtbar im Infobereich.");
+            cBack = Section(Ui.Get(TextId.SecBackground));
+            tBackground = Row(cBack, 0, Ui.Get(TextId.SetTray), Ui.Get(TextId.SetTrayDesc));
+            tAutostart = Row(cBack, 1, Ui.Get(TextId.SetAutostart), Ui.Get(TextId.SetAutostartDesc));
             // Rückfrage beim Speichern von Aufgaben mit Ereignissen (dort per „Nicht mehr fragen“ abschaltbar)
-            tAskBg = Row(cBack, 2, "Bei Aufgaben mit Ereignissen nachfragen",
-                "Fragt beim Speichern, ob Sync Pilot im Hintergrund und mit Windows laufen soll, solange das noch aus ist.");
-            tAdmin = Row(cBack, 3, "Immer als Administrator starten",
-                (Elevation.IsAdmin ? "Läuft gerade als Administrator. " : "Läuft gerade ohne. ") +
-                "Nur nötig für Admin-Aufgaben bei Ereignissen oder vom Handy. Windows fragt bei jedem Start nach.");
+            tAskBg = Row(cBack, 2, Ui.Get(TextId.SetAskBg), Ui.Get(TextId.SetAskBgDesc));
+            tAdmin = Row(cBack, 3, Ui.Get(TextId.SetAlwaysAdmin),
+                Ui.Get(Elevation.IsAdmin ? TextId.SetAdminNow : TextId.SetAdminNot) + " " + Ui.Get(TextId.SetAlwaysAdminDesc));
             tBackground.Checked = s.Background;
             tAutostart.Checked = s.Autostart;
             tAskBg.Checked = !s.NoAskBackground;
@@ -107,30 +103,25 @@ namespace SyncPilot
             cBack.Height = Theme.P(56 + 4 * 64 + 12);
 
             // ---------- Explorer ----------
-            cExplorer = Section("Explorer");
-            tExplorer = Row(cExplorer, 0, "Im Rechtsklickmenü von Ordnern",
-                "Rechtsklick auf Ordner A › Sync Pilot › „Als Ordner A wählen“, dann Rechtsklick auf Ordner B › „Mit … abgleichen“. " +
-                "Unter Windows 11 bei „Weitere Optionen anzeigen“.");
+            cExplorer = Section(Ui.Get(TextId.SecExplorer));
+            tExplorer = Row(cExplorer, 0, Ui.Get(TextId.SetExplorer), Ui.Get(TextId.SetExplorerDesc));
             tExplorer.Checked = s.ExplorerEntry;
             cExplorer.Height = Theme.P(56 + 64 + 12);
 
             // ---------- Aufgaben übernehmen ----------
-            cImport = Section("Aufgaben exportieren und importieren");
-            Label lExp = Ui.Label("Aufgaben exportieren", Theme.Body, Theme.Text, Theme.Surface);
-            Label lExpDesc = Ui.WrapLabel("Speichert alle Aufgaben in einer Datei – als Sicherung oder für einen anderen PC. " +
-                "Kennwörter werden nicht mitgespeichert.", Theme.Small, Theme.TextDim, Theme.Surface);
-            FlatButton btnExp = new FlatButton("Exportieren \u2026", "\uEDE1", BtnKind.Secondary);
+            cImport = Section(Ui.Get(TextId.SecImport));
+            Label lExp = Ui.Label(Ui.Get(TextId.ExportJobs), Theme.Body, Theme.Text, Theme.Surface);
+            Label lExpDesc = Ui.WrapLabel(Ui.Get(TextId.ExportJobsDesc), Theme.Small, Theme.TextDim, Theme.Surface);
+            FlatButton btnExp = new FlatButton(Ui.Get(TextId.ExportButton) + " \u2026", "\uEDE1", BtnKind.Secondary);
             btnExp.Click += delegate { ExportJobs(); };
-            Label lInp = Ui.Label("Aufgaben importieren", Theme.Body, Theme.Text, Theme.Surface);
-            Label lInpDesc = Ui.WrapLabel("Liest eine exportierte Datei ein. Vorhandene Aufgaben bleiben unverändert; " +
-                "Aufgaben mit gleichem Namen in derselben Gruppe werden ausgelassen.", Theme.Small, Theme.TextDim, Theme.Surface);
-            FlatButton btnInp = new FlatButton("Importieren \u2026", "\uE8B5", BtnKind.Secondary);
+            Label lInp = Ui.Label(Ui.Get(TextId.ImportJobs), Theme.Body, Theme.Text, Theme.Surface);
+            Label lInpDesc = Ui.WrapLabel(Ui.Get(TextId.ImportJobsDesc), Theme.Small, Theme.TextDim, Theme.Surface);
+            FlatButton btnInp = new FlatButton(Ui.Get(TextId.ImportButton) + " \u2026", "\uE8B5", BtnKind.Secondary);
             btnInp.Click += delegate { ImportJobs(); };
             cImport.Controls.AddRange(new Control[] { lExp, lExpDesc, btnExp, lInp, lInpDesc, btnInp });
-            Label lImp = Ui.Label("Aus Easy2Sync", Theme.Body, Theme.Text, Theme.Surface);
-            Label lImpDesc = Ui.WrapLabel("Übernimmt Name, Ordner, Richtung, Filter, Bezeichnungen, Sperrdatei und Befehle aus der Datei " +
-                "easy2sync.sdb. Kennwörter, Zeitplan und Ordnerüberwachung bitte danach selbst eintragen.", Theme.Small, Theme.TextDim, Theme.Surface);
-            FlatButton btnImp = new FlatButton("Datei auswählen \u2026", Theme.GFolder, BtnKind.Secondary);
+            Label lImp = Ui.Label(Ui.Get(TextId.FromEasy2Sync), Theme.Body, Theme.Text, Theme.Surface);
+            Label lImpDesc = Ui.WrapLabel(Ui.Get(TextId.FromEasy2SyncDesc), Theme.Small, Theme.TextDim, Theme.Surface);
+            FlatButton btnImp = new FlatButton(Ui.Get(TextId.ChooseFile) + " \u2026", Theme.GFolder, BtnKind.Secondary);
             btnImp.Click += delegate { ImportEasy2Sync(); };
             cImport.Controls.AddRange(new Control[] { lImp, lImpDesc, btnImp });
             cImport.Height = Theme.P(56 + 3 * 64 + 12);
@@ -154,36 +145,44 @@ namespace SyncPilot
             };
 
             // ---------- Protokolle ----------
-            cLogs = Section("Protokolle und Abschluss");
-            Label lLogs = Ui.Label("Protokolle aufbewahren", Theme.Body, Theme.Text, Theme.Surface);
-            Label lLogsDesc = Ui.WrapLabel("Ältere Protokolle werden automatisch gelöscht, der Verlauf bleibt. " +
-                "Automatische Läufe ohne Änderungen schreiben kein Protokoll.", Theme.Small, Theme.TextDim, Theme.Surface);
+            cLogs = Section(Ui.Get(TextId.SecGeneral));
+            Label lLogs = Ui.Label(Ui.Get(TextId.KeepLogs), Theme.Body, Theme.Text, Theme.Surface);
+            Label lLogsDesc = Ui.WrapLabel(Ui.Get(TextId.KeepLogsDesc), Theme.Small, Theme.TextDim, Theme.Surface);
             cbLogDays = Ui.Combo();
-            cbLogDays.AccessibleName = "Protokolle aufbewahren";
-            foreach (int d in LogDayChoices) cbLogDays.Items.Add(d == 0 ? "Unbegrenzt" : d + " Tage");
+            cbLogDays.AccessibleName = Ui.Get(TextId.KeepLogs);
+            foreach (int d in LogDayChoices) cbLogDays.Items.Add(d == 0 ? Ui.Get(TextId.Unlimited) : Ui.Get(TextId.DaysX, d));
             int li = Array.IndexOf(LogDayChoices, s.LogDays);
-            if (li < 0) { cbLogDays.Items.Add(s.LogDays + " Tage"); li = cbLogDays.Items.Count - 1; }
+            if (li < 0) { cbLogDays.Items.Add(Ui.Get(TextId.DaysX, s.LogDays)); li = cbLogDays.Items.Count - 1; }
             cbLogDays.SelectedIndex = li;
             cbLogDays.SelectedIndexChanged += delegate { MarkDirty(); };
-            Label lAfter = Ui.Label("Nach „Alle synchronisieren“", Theme.Body, Theme.Text, Theme.Surface);
-            Label lAfterDesc = Ui.WrapLabel("Den PC danach ausschalten oder schlafen legen – mit 60 Sekunden Countdown zum Abbrechen. " +
-                "Nicht nach einem Abbruch.", Theme.Small, Theme.TextDim, Theme.Surface);
+            Label lAfter = Ui.Label(Ui.Get(TextId.AfterSyncAll), Theme.Body, Theme.Text, Theme.Surface);
+            Label lAfterDesc = Ui.WrapLabel(Ui.Get(TextId.AfterSyncAllDesc), Theme.Small, Theme.TextDim, Theme.Surface);
             cbAfterAll = Ui.Combo();
-            cbAfterAll.AccessibleName = "Nach Alle synchronisieren";
-            cbAfterAll.Items.AddRange(new object[] { "Nichts tun", "Herunterfahren", "Ruhezustand", "Energiesparmodus" });
+            cbAfterAll.AccessibleName = Ui.Get(TextId.AfterSyncAll);
+            cbAfterAll.Items.AddRange(new object[] { Ui.Get(TextId.DoNothing), Ui.Get(TextId.ShutDown), Ui.Get(TextId.Hibernate), Ui.Get(TextId.Sleep) });
             cbAfterAll.SelectedIndex = Math.Max(0, Array.IndexOf(AfterAllKeys, s.AfterAll ?? "Nichts"));
             cbAfterAll.SelectedIndexChanged += delegate { MarkDirty(); };
-            cLogs.Controls.AddRange(new Control[] { lLogs, lLogsDesc, cbLogDays, lAfter, lAfterDesc, cbAfterAll });
-            cLogs.Height = Theme.P(56 + 2 * 64 + 12);
+            // Sprache (Regel „Sprachen“): Automatisch (erkannte Sprache) / Deutsch / English
+            Label lLang = Ui.Label(Ui.Get(TextId.LanguageLabel), Theme.Body, Theme.Text, Theme.Surface);
+            Label lLangDesc = Ui.WrapLabel(Ui.Get(TextId.LanguageHint), Theme.Small, Theme.TextDim, Theme.Surface);
+            cbLanguage = Ui.Combo();
+            cbLanguage.AccessibleName = Ui.Get(TextId.LanguageLabel);
+            cbLanguage.Items.AddRange(Ui.LanguageChoices());
+            UiLanguage langSel = Ui.ParseLanguage(s.Language);
+            cbLanguage.SelectedIndex = langSel == UiLanguage.DE ? 1 : langSel == UiLanguage.EN ? 2 : 0;
+            cbLanguage.SelectedIndexChanged += delegate { MarkDirty(); };
+            cLogs.Controls.AddRange(new Control[] { lLang, lLangDesc, cbLanguage, lLogs, lLogsDesc, cbLogDays, lAfter, lAfterDesc, cbAfterAll });
+            cLogs.Height = Theme.P(56 + 3 * 64 + 12);
             cLogs.Paint += delegate (object o, PaintEventArgs e)
             {
                 using (Pen p = new Pen(Theme.Border))
-                    e.Graphics.DrawLine(p, Theme.P(20), Theme.P(52 + 64), cLogs.Width - Theme.P(20), Theme.P(52 + 64));
+                    for (int i = 1; i <= 2; i++)
+                        e.Graphics.DrawLine(p, Theme.P(20), Theme.P(52 + i * 64), cLogs.Width - Theme.P(20), Theme.P(52 + i * 64));
             };
             cLogs.Resize += delegate
             {
-                int y = Theme.P(52), cw = Theme.P(160);
-                foreach (object[] row in new object[][] { new object[] { lLogs, lLogsDesc, cbLogDays }, new object[] { lAfter, lAfterDesc, cbAfterAll } })
+                int y = Theme.P(52), cw = Theme.P(190);
+                foreach (object[] row in new object[][] { new object[] { lLang, lLangDesc, cbLanguage }, new object[] { lLogs, lLogsDesc, cbLogDays }, new object[] { lAfter, lAfterDesc, cbAfterAll } })
                 {
                     ChoiceBox cb = (ChoiceBox)row[2];
                     cb.SetBounds(cLogs.Width - Theme.P(20) - cw, y + (Theme.P(64) - cb.Height) / 2, cw, cb.Height);
@@ -195,22 +194,20 @@ namespace SyncPilot
             };
 
             // ---------- Steuerung per Handy ----------
-            cPhone = Section("Steuerung per Handy");
-            tWeb = Row(cPhone, 0, "Webseite für Handy und Tablet",
-                "Aufgaben ansehen, analysieren, synchronisieren und Konflikte entscheiden – im Browser des Handys.");
+            cPhone = Section(Ui.Get(TextId.SecPhone));
+            tWeb = Row(cPhone, 0, Ui.Get(TextId.SetWeb), Ui.Get(TextId.SetWebDesc));
             tWeb.Checked = s.WebEnabled;
-            lPort = FieldLabel(cPhone, "Port");
-            port = Field(cPhone, "Port", false);
+            lPort = FieldLabel(cPhone, Ui.Get(TextId.Port));
+            port = Field(cPhone, Ui.Get(TextId.Port), false);
             port.Text = s.WebPort.ToString();
-            lAddress = FieldLabel(cPhone, "Adresse für das Handy");
-            address = Field(cPhone, "Adresse für das Handy", false);
+            lAddress = FieldLabel(cPhone, Ui.Get(TextId.PhoneAddress));
+            address = Field(cPhone, Ui.Get(TextId.PhoneAddress), false);
             address.Text = s.WebHost ?? "";
-            addressHint = Hint(cPhone, "Rechnername, IP-Adresse oder Domain/DynDNS-Name (wie im Zertifikat). Leer = automatisch. " +
-                "Daraus entstehen Link und QR-Code.");
-            lPass = FieldLabel(cPhone, "Kennwort");
-            btnPass = new FlatButton("Festlegen …", "", BtnKind.Secondary);
+            addressHint = Hint(cPhone, Ui.Get(TextId.PhoneAddressHint));
+            lPass = FieldLabel(cPhone, Ui.Get(TextId.Password));
+            btnPass = new FlatButton(Ui.Get(TextId.SetPassword) + " …", "\uE72E", BtnKind.Secondary);
             btnPass.Click += delegate { SetPassword(MinPassword()); };
-            btnLogoutAll = new FlatButton("Alle Handys abmelden", null, BtnKind.Subtle);
+            btnLogoutAll = new FlatButton(Ui.Get(TextId.LogoutAllPhones), null, BtnKind.Subtle);
             btnLogoutAll.Click += delegate
             {
                 pendingLogoutAll = true;
@@ -223,71 +220,66 @@ namespace SyncPilot
             address.Box.TextChanged += delegate { MarkDirty(); };
 
             // ---------- Verschlüsselung ----------
-            cTls = Section("Verschlüsselung (HTTPS)");
-            tHttps = Row(cTls, 0, "Verschlüsselt über HTTPS",
-                "Mit eigenem Zertifikat, z. B. von Let's Encrypt. Nötig für den Zugriff aus dem Internet.");
+            cTls = Section(Ui.Get(TextId.SecHttps));
+            tHttps = Row(cTls, 0, Ui.Get(TextId.SetHttps), Ui.Get(TextId.SetHttpsDesc));
             tHttps.Checked = s.WebHttps;
-            pFile = new Pill("Zertifikatsdatei", false);
-            pStore = new Pill("Windows-Zertifikatspeicher", false);
+            pFile = new Pill(Ui.Get(TextId.CertFile), false);
+            pStore = new Pill(Ui.Get(TextId.CertStore), false);
             pFile.Checked = s.CertMode == "Datei";
             pStore.Checked = !pFile.Checked;
             pFile.CheckedChanged += delegate { if (pFile.Checked) { UpdateCertMode(); LayoutAll(); MarkDirty(); } };
             pStore.CheckedChanged += delegate { if (pStore.Checked) { UpdateCertMode(); LayoutAll(); MarkDirty(); } };
-            lCert = FieldLabel(cTls, "Zertifikat (.crt, .pem, .cer, .pfx, .p12)");
-            certFile = Field(cTls, "Zertifikatsdatei", false);
+            lCert = FieldLabel(cTls, Ui.Get(TextId.CertFileLabel));
+            certFile = Field(cTls, Ui.Get(TextId.CertFile), false);
             certFile.Text = s.CertFile ?? "";
             browseCert = new FlatButton("", Theme.GFolder, BtnKind.Secondary);
-            browseCert.AccessibleName = "Zertifikat auswählen";
-            browseCert.Click += delegate { ChooseFile(certFile, "Zertifikat auswählen", "Zertifikate (*.crt;*.pem;*.cer;*.pfx;*.p12)|*.crt;*.pem;*.cer;*.pfx;*.p12|Alle Dateien (*.*)|*.*", true); };
-            lKey = FieldLabel(cTls, "Privater Schlüssel (.key, .pem) – nicht bei .pfx/.p12");
-            keyFile = Field(cTls, "Privater Schlüssel", false);
+            browseCert.AccessibleName = Ui.Get(TextId.ChooseCert);
+            browseCert.Click += delegate { ChooseFile(certFile, Ui.Get(TextId.ChooseCert), Ui.Get(TextId.CertFilter) + "|*.crt;*.pem;*.cer;*.pfx;*.p12|" + Ui.Get(TextId.AllFiles) + "|*.*", true); };
+            lKey = FieldLabel(cTls, Ui.Get(TextId.KeyFileLabel));
+            keyFile = Field(cTls, Ui.Get(TextId.PrivateKey), false);
             keyFile.Text = s.CertKeyFile ?? "";
             browseKey = new FlatButton("", Theme.GFolder, BtnKind.Secondary);
-            browseKey.AccessibleName = "Privaten Schlüssel auswählen";
-            browseKey.Click += delegate { ChooseFile(keyFile, "Privaten Schlüssel auswählen", "Schlüssel (*.key;*.pem)|*.key;*.pem|Alle Dateien (*.*)|*.*", false); };
-            lCertPass = FieldLabel(cTls, "Kennwort (nur .pfx/.p12)");
-            certPass = Field(cTls, "Kennwort der PFX-Datei", false);
+            browseKey.AccessibleName = Ui.Get(TextId.ChooseKey);
+            browseKey.Click += delegate { ChooseFile(keyFile, Ui.Get(TextId.ChooseKey), Ui.Get(TextId.KeyFilter) + "|*.key;*.pem|" + Ui.Get(TextId.AllFiles) + "|*.*", false); };
+            lCertPass = FieldLabel(cTls, Ui.Get(TextId.CertPassLabel));
+            certPass = Field(cTls, Ui.Get(TextId.CertPassName), false);
             certPass.Box.UseSystemPasswordChar = true;
             certPass.Text = Secret.Unprotect(s.CertPass);
-            lName = FieldLabel(cTls, "Domain im Zertifikat (z. B. sync.meinedomain.de)");
-            certName = Field(cTls, "Domain im Zertifikat", false);
+            lName = FieldLabel(cTls, Ui.Get(TextId.CertDomainLabel));
+            certName = Field(cTls, Ui.Get(TextId.CertDomain), false);
             certName.Text = s.CertName ?? "";
-            storeHint = Hint(cTls, "Z. B. von win-acme abgelegt und automatisch verlängert – Sync Pilot nimmt immer das neueste gültige Zertifikat.");
-            btnCertApply = new FlatButton("Prüfen und übernehmen", "", BtnKind.Secondary);
+            storeHint = Hint(cTls, Ui.Get(TextId.CertStoreHint));
+            btnCertApply = new FlatButton(Ui.Get(TextId.CheckAndApply), "\uEA18", BtnKind.Secondary);
             btnCertApply.Click += delegate { ApplyCertificate(); };
             certStatus = Hint(cTls, "");
             cTls.Controls.AddRange(new Control[] { pFile, pStore, browseCert, browseKey, btnCertApply });
 
             // ---------- Internet ----------
-            cNet = Section("Zugriff aus dem Internet");
-            tInternet = Row(cNet, 0, "Auch aus dem Internet erreichbar",
-                "Portweiterleitung im Router auf diesen PC. Nur mit HTTPS und einem Kennwort ab 12 Zeichen.");
+            cNet = Section(Ui.Get(TextId.SecInternet));
+            tInternet = Row(cNet, 0, Ui.Get(TextId.SetInternet), Ui.Get(TextId.SetInternetDesc));
             tInternet.Checked = s.WebInternet && s.WebHttps;
-            netHint = Hint(cNet, "Schutz: Nach 5 falschen Kennwörtern ist eine Adresse 10 Minuten gesperrt, nach 15 in einer Stunde die Anmeldung " +
-                "von außen 1 Stunde – im Heimnetz geht es weiter. Aus: Die Seite nimmt nur Verbindungen aus dem Heimnetz und per VPN an.");
+            netHint = Hint(cNet, Ui.Get(TextId.InternetHint));
 
             // ---------- Auf dem Handy öffnen ----------
-            cOpen = Section("Auf dem Handy öffnen");
+            cOpen = Section(Ui.Get(TextId.SecOpenOnPhone));
             qr = new QrBox();
-            qr.AccessibleName = "QR-Code zum Anmelden am Handy";
+            qr.AccessibleName = Ui.Get(TextId.QrAccessible);
             url = Ui.Label("", Theme.Bold, Theme.AccentSoftText, Theme.Surface);
             url.AutoSize = false;
             url.AutoEllipsis = true;
             url.TextAlign = ContentAlignment.MiddleCenter;
-            btnCopy = new FlatButton("Link kopieren", "", BtnKind.Secondary);
+            btnCopy = new FlatButton(Ui.Get(TextId.CopyLink), "\uE8C8", BtnKind.Secondary);
             btnCopy.Click += delegate
             {
-                try { Clipboard.SetText(WebServer.PhoneUrl() + "/"); SetCopyText("Kopiert"); } catch { }
+                try { Clipboard.SetText(WebServer.PhoneUrl() + "/"); SetCopyText(Ui.Get(TextId.Copied)); } catch { }
             };
-            qrHint = Hint(cOpen, "Der QR-Code meldet das Handy ohne Kennwort an. Er gilt nur einmal, nur solange er hier zu sehen ist (höchstens 10 Minuten) und wird von selbst erneuert.");
-            steps = Hint(cOpen, "1. QR-Code mit der Handy-Kamera scannen (Handy im WLAN, per VPN oder – wenn eingeschaltet – aus dem Internet).\n" +
-                "2. Das Handy ist sofort angemeldet und bleibt es 30 Tage. Ohne Kamera: Link öffnen und Kennwort eingeben.\n" +
-                "3. Im Browsermenü „Zum Startbildschirm hinzufügen“ bzw. „App installieren“ – Sync Pilot öffnet sich dann wie eine App.");
-            lStatus = Ui.Label("Status", Theme.Bold, Theme.Text, Theme.Surface);
+            qrHint = Hint(cOpen, Ui.Get(TextId.QrHint));
+            steps = Hint(cOpen, Ui.Get(TextId.PhoneSteps));
+            lStatus = Ui.Label(Ui.Get(TextId.Status), Theme.Bold, Theme.Text, Theme.Surface);
             status = Hint(cOpen, "");
-            lFirewall = Ui.Label("Windows-Firewall", Theme.Bold, Theme.Text, Theme.Surface);
+            lFirewall = Ui.Label(Ui.Get(TextId.WindowsFirewall), Theme.Bold, Theme.Text, Theme.Surface);
             firewall = Hint(cOpen, "");
-            btnFirewall = new FlatButton("Freigeben …", "", BtnKind.Secondary);
+            btnFirewall = new FlatButton(Ui.Get(TextId.Allow) + " …", "\uEA18", BtnKind.Secondary);
             btnFirewall.Click += delegate { AllowFirewall(); };
             cOpen.Controls.AddRange(new Control[] { qr, url, btnCopy, lStatus, lFirewall, btnFirewall });
 
@@ -307,12 +299,7 @@ namespace SyncPilot
                 if (!loading && tAdmin.Checked && !AppSettings.Current.AlwaysAdmin)
                 {
                     DialogResult r = MessageBox.Show(FindForm(),
-                        "Damit läuft das ganze Programm mit Administratorrechten – auch der Handy-Zugang und alle Aufgaben samt Skripten.\n\n" +
-                        "Für einzelne Aufgaben reicht meist „Für Profis“ › „Mit Administratorrechten ausführen“: Nach Zeitplan laufen sie dann " +
-                        "ohne Rückfrage, beim Start von Hand fragt Windows nach.\n\n" +
-                        "Nötig ist diese Einstellung nur, wenn solche Aufgaben auch bei Ereignissen (Ordner überwachen, Auslöserdatei, " +
-                        "Laufwerk erreichbar) oder vom Handy mit Administratorrechten starten sollen.\n\n" +
-                        "Trotzdem immer als Administrator starten?",
+                        Ui.Get(TextId.AskAlwaysAdmin),
                         "Sync Pilot", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
                     if (r != DialogResult.Yes)
                     {
@@ -328,8 +315,8 @@ namespace SyncPilot
                 b.Box.TextChanged += delegate { MarkDirty(); };
 
             // ---------- Speichern / Abbrechen (rechts unter den Karten) ----------
-            btnSave = new FlatButton("Speichern", null, BtnKind.Primary);
-            btnCancel = new FlatButton("Abbrechen", null, BtnKind.Secondary);
+            btnSave = new FlatButton(Ui.Get(TextId.Save), null, BtnKind.Primary);
+            btnCancel = new FlatButton(Ui.Get(TextId.Cancel), null, BtnKind.Secondary);
             saveMsg = Ui.WrapLabel("", Theme.Body, Theme.TextDim, Theme.Bg);
             btnSave.Click += delegate { Save(); };
             btnCancel.Click += delegate { Discard(); };
@@ -373,29 +360,28 @@ namespace SyncPilot
         {
             if (Main.Jobs.Count == 0)
             {
-                MessageBox.Show("Es gibt noch keine Aufgaben zum Exportieren.", "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(Ui.Get(TextId.NothingToExport), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             string file;
             using (SaveFileDialog d = new SaveFileDialog())
             {
-                d.Title = "Aufgaben exportieren";
-                d.Filter = "Sync-Pilot-Aufgaben (*.xml)|*.xml";
+                d.Title = Ui.Get(TextId.ExportJobs);
+                d.Filter = Ui.Get(TextId.JobFileFilter) + "|*.xml";
                 d.DefaultExt = "xml";
-                d.FileName = "Sync Pilot Aufgaben " + DateTime.Now.ToString("yyyy-MM-dd") + ".xml";
+                d.FileName = Ui.Get(TextId.ExportFileName, DateTime.Now.ToString("yyyy-MM-dd")) + ".xml";
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 file = d.FileName;
             }
             try { Store.ExportJobs(Main.Jobs, file); }
             catch (Exception ex)
             {
-                MessageBox.Show("Die Datei konnte nicht geschrieben werden:\n" + ex.Message, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(Ui.Get(TextId.FileNotWritten) + "\n" + ex.Message, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             int withPass = Main.Jobs.Count(j => !string.IsNullOrEmpty(j.PassA) || !string.IsNullOrEmpty(j.PassB));
-            MessageBox.Show(Main.Jobs.Count + (Main.Jobs.Count == 1 ? " Aufgabe wurde" : " Aufgaben wurden") + " exportiert." +
-                (withPass > 0 ? "\n\nKennwörter sind nicht enthalten – bei " + withPass + (withPass == 1 ? " Aufgabe" : " Aufgaben") +
-                    " nach dem Importieren neu eintragen." : ""),
+            MessageBox.Show(Ui.Get(Main.Jobs.Count == 1 ? TextId.ExportedOne : TextId.ExportedMany, Main.Jobs.Count) +
+                (withPass > 0 ? "\n\n" + Ui.Get(withPass == 1 ? TextId.ExportNoPassOne : TextId.ExportNoPassMany, withPass) : ""),
                 "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -412,8 +398,8 @@ namespace SyncPilot
             string file;
             using (OpenFileDialog d = new OpenFileDialog())
             {
-                d.Title = "Exportierte Aufgaben auswählen";
-                d.Filter = "Sync-Pilot-Aufgaben (*.xml)|*.xml|Alle Dateien (*.*)|*.*";
+                d.Title = Ui.Get(TextId.ChooseExported);
+                d.Filter = Ui.Get(TextId.JobFileFilter) + "|*.xml|" + Ui.Get(TextId.AllFiles) + "|*.*";
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 file = d.FileName;
             }
@@ -421,7 +407,7 @@ namespace SyncPilot
             try { found = Store.ReadExport(file); }
             catch (Exception ex)
             {
-                MessageBox.Show(ex is InvalidDataException ? ex.Message : "Die Datei ist keine Aufgabenliste von Sync Pilot oder nicht lesbar.",
+                MessageBox.Show(ex is InvalidDataException ? ex.Message : Ui.Get(TextId.NotAJobFile),
                     "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -433,56 +419,52 @@ namespace SyncPilot
             int dup = found.Count - fresh.Count;
             if (fresh.Count == 0)
             {
-                MessageBox.Show(found.Count == 0 ? "In der Datei wurden keine Aufgaben gefunden."
-                    : "Alle " + found.Count + " Aufgaben gibt es in Sync Pilot schon (gleicher Name und gleiche Gruppe).", "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(found.Count == 0 ? Ui.Get(TextId.NoJobsInFile)
+                    : Ui.Get(TextId.AllJobsExist, found.Count), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             // Vorschau: Die Datei kann von außen kommen. Skripte und „Mit Administratorrechten ausführen“ werden
             // hervorgehoben und nur mit eigenem Haken übernommen (Standard aus); Vorauswahl „Abbrechen“.
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine(fresh.Count + (fresh.Count == 1 ? " Aufgabe" : " Aufgaben") + " gefunden" +
-                (dup > 0 ? " (" + dup + " mit schon vorhandenem Namen werden ausgelassen)" : "") + ":");
+            sb.AppendLine(Ui.Get(fresh.Count == 1 ? TextId.FoundOne : TextId.FoundMany, fresh.Count) +
+                (dup > 0 ? " " + Ui.Get(TextId.DupSkipped, dup) : "") + ":");
             sb.AppendLine();
             foreach (SyncJob j in fresh.Take(10))
             {
                 sb.AppendLine("• " + (string.IsNullOrWhiteSpace(j.Group) ? "" : j.Group + " › ") + j.Name + "  –  " + j.ModeText);
                 sb.AppendLine("   " + Shorten(j.FolderA) + "  ⇄  " + Shorten(j.FolderB));
             }
-            if (fresh.Count > 10) sb.AppendLine("• … und " + (fresh.Count - 10) + " weitere");
+            if (fresh.Count > 10) sb.AppendLine("• … " + Ui.Get(TextId.AndMore, fresh.Count - 10));
             List<SyncJob> risky = fresh.Where(j => j.RunAsAdmin || !string.IsNullOrWhiteSpace(j.ScriptBefore) || !string.IsNullOrWhiteSpace(j.ScriptAfter)).ToList();
             if (risky.Count > 0)
             {
                 sb.AppendLine();
-                sb.AppendLine("Achtung – " + (risky.Count == 1 ? "diese Aufgabe führt" : "diese Aufgaben führen") +
-                    " Befehle aus oder " + (risky.Count == 1 ? "läuft" : "laufen") + " mit Administratorrechten:");
+                sb.AppendLine(Ui.Get(risky.Count == 1 ? TextId.RiskyOne : TextId.RiskyMany) + ":");
                 foreach (SyncJob j in risky.Take(8))
                 {
                     List<string> what = new List<string>();
-                    if (j.RunAsAdmin) what.Add("mit Administratorrechten");
-                    if (!string.IsNullOrWhiteSpace(j.ScriptBefore)) what.Add("vorher „" + Shorten(j.ScriptBefore) + "“");
-                    if (!string.IsNullOrWhiteSpace(j.ScriptAfter)) what.Add("nachher „" + Shorten(j.ScriptAfter) + "“");
+                    if (j.RunAsAdmin) what.Add(Ui.Get(TextId.WithAdminRights));
+                    if (!string.IsNullOrWhiteSpace(j.ScriptBefore)) what.Add(Ui.Get(TextId.BeforeX, Ui.Quote(Shorten(j.ScriptBefore))));
+                    if (!string.IsNullOrWhiteSpace(j.ScriptAfter)) what.Add(Ui.Get(TextId.AfterX, Ui.Quote(Shorten(j.ScriptAfter))));
                     sb.AppendLine("• " + j.Name + ": " + string.Join(", ", what));
                 }
-                if (risky.Count > 8) sb.AppendLine("• … und " + (risky.Count - 8) + " weitere");
-                sb.AppendLine("Ohne Haken unten werden sie ohne Skripte und ohne Administratorrechte übernommen.");
+                if (risky.Count > 8) sb.AppendLine("• … " + Ui.Get(TextId.AndMore, risky.Count - 8));
+                sb.AppendLine(Ui.Get(TextId.RiskyStripHint));
             }
             sb.AppendLine();
-            sb.AppendLine("Der erste Lauf gleicht ab wie beim ersten Mal: Was nur auf einer Seite liegt, wird kopiert, " +
-                "nichts wird gelöscht. Bitte vorher „Analysieren“. Kennwörter bitte neu eintragen.");
+            sb.AppendLine(Ui.Get(TextId.FirstRunHintPass));
 
             int auto = fresh.Count(j => !j.Disabled && (j.Schedule != ScheduleKind.Manuell || j.HasEvents));
             bool asDisabled = false, keepRisky = false;
             string question = auto > 0
-                ? "\n" + auto + (auto == 1 ? " Aufgabe startet" : " Aufgaben starten") + " von selbst (Zeitplan oder Ereignis).\n\n" +
-                  "Ja = so übernehmen, Zeitplan und Ereignisse sind gleich aktiv\n" +
-                  "Nein = diese Aufgaben deaktiviert übernehmen und später einzeln einschalten"
-                : "\nJetzt übernehmen?";
+                ? "\n" + Ui.Get(auto == 1 ? TextId.AutoStartsOne : TextId.AutoStartsMany, auto) + "\n\n" + Ui.Get(TextId.AutoStartsChoice)
+                : "\n" + Ui.Get(TextId.TakeOverNow);
             DialogResult answer;
             using (MsgDialog d = new MsgDialog(sb.ToString() + question, "Sync Pilot",
                 auto > 0 ? MessageBoxButtons.YesNoCancel : MessageBoxButtons.OKCancel,
                 risky.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Question,
                 auto > 0 ? MessageBoxDefaultButton.Button3 : MessageBoxDefaultButton.Button2,
-                risky.Count > 0 ? "Skripte und Administratorrechte übernehmen" : null))
+                risky.Count > 0 ? Ui.Get(TextId.KeepScriptsAdmin) : null))
             {
                 answer = d.Map(d.ShowDialog(FindForm()));
                 keepRisky = d.Checked;
@@ -516,15 +498,14 @@ namespace SyncPilot
                 }
             }
             Main.SaveJobs();
-            string msg = fresh.Count + (fresh.Count == 1 ? " Aufgabe wurde" : " Aufgaben wurden") + " importiert.";
+            string msg = Ui.Get(fresh.Count == 1 ? TextId.ImportedOne : TextId.ImportedMany, fresh.Count);
             if (stripped > 0)
-                msg += "\n\nBei " + stripped + (stripped == 1 ? " Aufgabe wurden" : " Aufgaben wurden") +
-                    " Skripte und Administratorrechte weggelassen.";
+                msg += "\n\n" + Ui.Get(stripped == 1 ? TextId.StrippedOne : TextId.StrippedMany, stripped);
             if (disabledNow > 0)
-                msg += "\n\n" + disabledNow + (disabledNow == 1 ? " davon ist" : " davon sind") + " deaktiviert" +
-                    (AppSettings.Current.HideDisabled ? " und gerade ausgeblendet – in der Aufgabenliste über das Auge einblenden." : ".");
+                msg += "\n\n" + Ui.Get(disabledNow == 1 ? TextId.DisabledNowOne : TextId.DisabledNowMany, disabledNow) +
+                    (AppSettings.Current.HideDisabled ? " " + Ui.Get(TextId.DisabledHiddenHint) : ".");
             if (errors.Count > 0)
-                msg += "\n\nZeitplan nicht eingerichtet:\n" + string.Join("\n", errors.Take(10).Select(x => "• " + x));
+                msg += "\n\n" + Ui.Get(TextId.ScheduleNotSet) + "\n" + string.Join("\n", errors.Take(10).Select(x => "• " + x));
             MessageBox.Show(msg, "Sync Pilot", MessageBoxButtons.OK, errors.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
         }
 
@@ -533,8 +514,8 @@ namespace SyncPilot
             string file;
             using (OpenFileDialog d = new OpenFileDialog())
             {
-                d.Title = "Aufgabenliste von Easy2Sync auswählen";
-                d.Filter = "Easy2Sync-Aufgaben (*.sdb)|*.sdb|Alle Dateien (*.*)|*.*";
+                d.Title = Ui.Get(TextId.ChooseE2SFile);
+                d.Filter = Ui.Get(TextId.E2SFilter) + "|*.sdb|" + Ui.Get(TextId.AllFiles) + "|*.*";
                 d.FileName = "easy2sync.sdb";
                 try
                 {
@@ -551,14 +532,14 @@ namespace SyncPilot
             catch (Exception ex)
             {
                 Cursor = Cursors.Default;
-                MessageBox.Show("Die Datei konnte nicht gelesen werden:\n" + ex.Message, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(Ui.Get(TextId.FileNotRead) + "\n" + ex.Message, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             Cursor = Cursors.Default;
             // nicht lesbare Aufgaben nicht still verschlucken
             string skippedText = Easy2SyncImport.LastSkipped.Count == 0 ? "" :
-                "\n\nNicht übernommen:\n" + string.Join("\n", Easy2SyncImport.LastSkipped.Take(10).Select(x => "• " + x)) +
-                (Easy2SyncImport.LastSkipped.Count > 10 ? "\n• … und " + (Easy2SyncImport.LastSkipped.Count - 10) + " weitere" : "");
+                "\n\n" + Ui.Get(TextId.NotTakenOver) + "\n" + string.Join("\n", Easy2SyncImport.LastSkipped.Take(10).Select(x => "• " + x)) +
+                (Easy2SyncImport.LastSkipped.Count > 10 ? "\n• … " + Ui.Get(TextId.AndMore, Easy2SyncImport.LastSkipped.Count - 10) : "");
 
             // Gruppen und kurze Namen vorschlagen ("Sync PC <-> NAS (Dokumente)" -> Gruppe "NAS", Name "Dokumente")
             int canGroup = 0;
@@ -572,9 +553,7 @@ namespace SyncPilot
                 ImportedJob sample = found.First(x => { string g0, n0; return Easy2SyncImport.SuggestGroup(x.Job.Name, out g0, out n0); });
                 string sg, sn;
                 Easy2SyncImport.SuggestGroup(sample.Job.Name, out sg, out sn);
-                DialogResult gr = MessageBox.Show(canGroup + " von " + found.Count + " Aufgaben lassen sich nach Gruppen ordnen und kürzer benennen, z. B.:\n\n" +
-                    "„" + sample.Job.Name + "“\n→ Gruppe „" + sg + "“, Name „" + sn + "“\n\n" +
-                    "Ja = mit Gruppen und kurzen Namen übernehmen\nNein = Namen unverändert übernehmen",
+                DialogResult gr = MessageBox.Show(Ui.Get(TextId.GroupSuggest, canGroup, found.Count, Ui.Quote(sample.Job.Name), Ui.Quote(sg), Ui.Quote(sn)),
                     "Sync Pilot", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                 if (gr == DialogResult.Cancel) return;
                 if (gr == DialogResult.Yes)
@@ -595,34 +574,33 @@ namespace SyncPilot
             int dup = found.Count - fresh.Count;
             if (fresh.Count == 0)
             {
-                MessageBox.Show(found.Count == 0 ? "In der Datei wurden keine Aufgaben gefunden."
-                    : "Alle " + found.Count + " Aufgaben gibt es in Sync Pilot schon (gleicher Name und gleiche Gruppe)." + skippedText, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(found.Count == 0 ? Ui.Get(TextId.NoJobsInFile)
+                    : Ui.Get(TextId.AllJobsExist, found.Count) + skippedText, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine(fresh.Count + (fresh.Count == 1 ? " Aufgabe" : " Aufgaben") + " gefunden" +
-                (dup > 0 ? " (" + dup + " mit schon vorhandenem Namen werden ausgelassen)" : "") + ":");
+            sb.AppendLine(Ui.Get(fresh.Count == 1 ? TextId.FoundOne : TextId.FoundMany, fresh.Count) +
+                (dup > 0 ? " " + Ui.Get(TextId.DupSkipped, dup) : "") + ":");
             sb.AppendLine();
             foreach (ImportedJob ij in fresh.Take(15))
                 sb.AppendLine("• " + (string.IsNullOrWhiteSpace(ij.Job.Group) ? "" : ij.Job.Group + " › ") + ij.Job.Name + "  –  " + ij.Job.ModeText);
-            if (fresh.Count > 15) sb.AppendLine("• … und " + (fresh.Count - 15) + " weitere");
+            if (fresh.Count > 15) sb.AppendLine("• … " + Ui.Get(TextId.AndMore, fresh.Count - 15));
             sb.AppendLine();
-            sb.AppendLine("Übernommen werden sie ohne Zeitplan (nur manuell). Der erste Lauf gleicht ab wie beim ersten Mal: " +
-                "Was nur auf einer Seite liegt, wird kopiert, nichts wird gelöscht. Bitte vorher „Analysieren“.");
-            if (MessageBox.Show(sb.ToString() + skippedText + "\n\nJetzt übernehmen?", "Sync Pilot", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            sb.AppendLine(Ui.Get(TextId.E2SFirstRunHint));
+            if (MessageBox.Show(sb.ToString() + skippedText + "\n\n" + Ui.Get(TextId.TakeOverNow), "Sync Pilot", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
 
             List<string> notes = new List<string>();
             foreach (ImportedJob ij in fresh)
             {
                 Main.Jobs.Add(ij.Job);
                 StateStore.Reset(ij.Job.Id); // neu anfangen, nicht nach einem verlorenen Stand fragen
-                List<string> imp = ij.Notes.Where(n => n.StartsWith("Anmeldung")).ToList();
+                List<string> imp = ij.Notes.Where(n => n.StartsWith(Ui.Get(TextId.SignIn))).ToList();
                 foreach (string n in imp) notes.Add(ij.Job.Name + ": " + n);
             }
             Main.SaveJobs();
-            string msg = fresh.Count + (fresh.Count == 1 ? " Aufgabe wurde" : " Aufgaben wurden") + " übernommen.";
-            if (notes.Count > 0) msg += "\n\nBitte nachtragen:\n" + string.Join("\n", notes.Select(n => "• " + n));
-            msg += "\n\nZeitplan und Ordnerüberwachung bitte je Aufgabe neu einstellen.";
+            string msg = Ui.Get(fresh.Count == 1 ? TextId.TakenOverOne : TextId.TakenOverMany, fresh.Count);
+            if (notes.Count > 0) msg += "\n\n" + Ui.Get(TextId.PleaseAdd) + "\n" + string.Join("\n", notes.Select(n => "• " + n));
+            msg += "\n\n" + Ui.Get(TextId.E2SScheduleHint);
             MessageBox.Show(msg, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -975,14 +953,14 @@ namespace SyncPilot
         {
             AppSettings s = AppSettings.Current;
             int p;
-            if (!int.TryParse(port.Text.Trim(), out p) || p < 1024 || p > 65535) { Fail("Der Port muss zwischen 1024 und 65535 liegen.", port.Box); return; }
+            if (!int.TryParse(port.Text.Trim(), out p) || p < 1024 || p > 65535) { Fail(Ui.Get(TextId.PortRange), port.Box); return; }
             string a = address.Text.Trim();
             if (a.Contains("/") || a.Contains(" ") || a.Contains("://"))
-            { Fail("Bei der Adresse bitte nur den Namen bzw. die IP eintragen, ohne http:// und ohne Pfad.", address.Box); return; }
-            if (tWeb.Checked && !HasPassword()) { Fail("Bitte unter „Festlegen …“ ein Kennwort festlegen.", btnPass); return; }
-            if (tInternet.Checked && !tHttps.Checked) { Fail("Zugriff aus dem Internet geht nur mit HTTPS.", tHttps); return; }
+            { Fail(Ui.Get(TextId.AddressOnlyName), address.Box); return; }
+            if (tWeb.Checked && !HasPassword()) { Fail(Ui.Get(TextId.PleaseSetPassword), btnPass); return; }
+            if (tInternet.Checked && !tHttps.Checked) { Fail(Ui.Get(TextId.InternetNeedsHttps), tHttps); return; }
             if (tInternet.Checked && PendingPasswordLength() < 12)
-            { Fail("Für den Zugriff aus dem Internet braucht das Kennwort mindestens 12 Zeichen – bitte unter „Ändern …“ ein neues festlegen.", btnPass); return; }
+            { Fail(Ui.Get(TextId.InternetNeeds12), btnPass); return; }
 
             string mode = pFile.Checked ? "Datei" : "Speicher";
             string cf = certFile.Text.Trim(), kf = CertLoader.IsPfx(cf) ? "" : keyFile.Text.Trim(), name = certName.Text.Trim();
@@ -996,7 +974,7 @@ namespace SyncPilot
                 // Zertifikat vor dem Übernehmen prüfen (wie Wake on LAN)
                 if (mode == "Datei" ? cf.Length == 0 : name.Length == 0)
                 {
-                    Fail(mode == "Datei" ? "Bitte die Zertifikatsdatei auswählen." : "Bitte die Domain des Zertifikats eintragen.",
+                    Fail(mode == "Datei" ? Ui.Get(TextId.PleaseChooseCert) : Ui.Get(TextId.PleaseEnterDomain),
                         mode == "Datei" ? certFile.Box : certName.Box);
                     return;
                 }
@@ -1006,7 +984,7 @@ namespace SyncPilot
                     using (X509Certificate2 c = CertProvider.Load(mode, name, cf, kf, protectedCertPass, CertLoader.TestKeyName))
                     {
                         names = CertProvider.DnsNames(c);
-                        if (c.NotAfter < DateTime.Now) { Fail("Das Zertifikat ist abgelaufen (" + c.NotAfter.ToString("dd.MM.yyyy") + ").", null); return; }
+                        if (c.NotAfter < DateTime.Now) { Fail(Ui.Get(TextId.CertExpired, Ui.Date(c.NotAfter)), null); return; }
                     }
                 }
                 catch (Exception ex) { Fail(ex.Message, null); return; }
@@ -1026,6 +1004,9 @@ namespace SyncPilot
             s.ExplorerEntry = tExplorer.Checked;
             s.LogDays = logDays;
             s.AfterAll = AfterAllKeys[Math.Max(0, Math.Min(AfterAllKeys.Length - 1, cbAfterAll.SelectedIndex))];
+            string langKey = cbLanguage.SelectedIndex == 1 ? "DE" : cbLanguage.SelectedIndex == 2 ? "EN" : "Auto";
+            bool langChanged = !string.Equals(langKey, s.Language ?? "Auto", StringComparison.OrdinalIgnoreCase);
+            s.Language = langKey;
             s.WebEnabled = tWeb.Checked;
             s.WebPort = p;
             // Adresse aus dem Zertifikat übernehmen, wenn keine eingetragen ist
@@ -1043,7 +1024,7 @@ namespace SyncPilot
             }
             if (passChanged) s.WebPass = pendingPass;
             try { s.Save(); }
-            catch (Exception ex) { Fail("Speichern fehlgeschlagen: " + ex.Message, null); return; }
+            catch (Exception ex) { Fail(Ui.Get(TextId.SaveFailed) + " " + ex.Message, null); return; }
 
             s.ApplyAutostart();
             Main.UpdateTray();
@@ -1063,12 +1044,19 @@ namespace SyncPilot
             address.Text = s.WebHost ?? "";
             loading = false;
             RememberState(); // gespeichert: keine Rückfrage beim Neuaufbau oder Neustart
+            if (langChanged)
+            {
+                // neue Sprache gleich übernehmen: Hauptfenster (Navigation, Infobereich, Hinweisleiste) und diese Seite neu
+                Ui.Language = Ui.ParseLanguage(s.Language);
+                Main.RefreshLanguage();
+                if (s.ExplorerEntry) ExplorerMenu.Apply(); // Einträge im Explorer-Menü in der neuen Sprache
+            }
             // kurze Meldung oben im Hauptfenster
-            string done = s.WebEnabled && WebServer.Running ? "Gespeichert · Steuerung per Handy: " + WebServer.PhoneUrl() + "/"
-                        : s.WebEnabled ? "Gespeichert · Steuerung per Handy: nicht gestartet – " + (WebServer.LastError ?? "unbekannter Fehler")
-                        : "Gespeichert";
+            string done = s.WebEnabled && WebServer.Running ? Ui.Get(TextId.SavedPhone, WebServer.PhoneUrl() + "/")
+                        : s.WebEnabled ? Ui.Get(TextId.SavedPhoneNotStarted, WebServer.LastError ?? Ui.Get(TextId.UnknownError))
+                        : Ui.Get(TextId.Saved);
             MainForm main = Main;
-            if (adminNow && MessageBox.Show("Sync Pilot jetzt als Administrator neu starten?", "Sync Pilot",
+            if (adminNow && MessageBox.Show(Ui.Get(TextId.AskRestartAdmin), "Sync Pilot",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
                 BeginInvoke(new Action(delegate { main.RestartAsAdmin(null); }));
@@ -1133,12 +1121,12 @@ namespace SyncPilot
             string name = certName.Text.Trim();
             if (mode == "Datei" ? cf.Length == 0 : name.Length == 0)
             {
-                ShowCertStatus(mode == "Datei" ? "Bitte die Zertifikatsdatei auswählen." : "Bitte die Domain des Zertifikats eintragen.", Theme.Err);
+                ShowCertStatus(mode == "Datei" ? Ui.Get(TextId.PleaseChooseCert) : Ui.Get(TextId.PleaseEnterDomain), Theme.Err);
                 return;
             }
             int run = ++certRun;
             btnCertApply.Enabled = false;
-            ShowCertStatus("Prüfe Zertifikat …", Theme.TextDim);
+            ShowCertStatus(Ui.Get(TextId.CheckingCert), Theme.TextDim);
             ThreadPool.QueueUserWorkItem(delegate
             {
                 string text;
@@ -1149,9 +1137,9 @@ namespace SyncPilot
                     using (X509Certificate2 c = CertProvider.Load(mode, name, cf, kf, protectedPass, CertLoader.TestKeyName))
                     {
                         names = CertProvider.DnsNames(c);
-                        text = (names.Count > 0 ? string.Join(", ", names) : c.Subject) + " · gültig bis " + c.NotAfter.ToString("dd.MM.yyyy");
+                        text = (names.Count > 0 ? string.Join(", ", names) : c.Subject) + " · " + Ui.Get(TextId.ValidUntil, Ui.Date(c.NotAfter));
                         ok = true;
-                        if (c.NotAfter < DateTime.Now.AddDays(14)) { text += " – läuft bald ab"; warn = true; }
+                        if (c.NotAfter < DateTime.Now.AddDays(14)) { text += " – " + Ui.Get(TextId.ExpiresSoon); warn = true; }
                     }
                 }
                 catch (Exception ex) { text = ex.Message; }
@@ -1171,7 +1159,7 @@ namespace SyncPilot
                         // Adresse aus dem Zertifikat vorschlagen, wenn bisher keine eingetragen ist
                         if (address.Text.Trim().Length == 0 && names != null && names.Count > 0 && !names[0].StartsWith("*"))
                             address.Text = names[0];
-                        ShowCertStatus("Geprüft: " + text + " – wird mit „Speichern“ übernommen.", warn ? Theme.Warn : Theme.Ok);
+                        ShowCertStatus(Ui.Get(TextId.CertChecked, text), warn ? Theme.Warn : Theme.Ok);
                     }));
                 }
                 catch (InvalidOperationException) { }
@@ -1214,8 +1202,7 @@ namespace SyncPilot
                 }
                 if (PendingPasswordLength() < 12)
                 {
-                    DialogResult r = MessageBox.Show("Für den Zugriff aus dem Internet braucht das Kennwort mindestens 12 Zeichen. Jetzt ein neues festlegen?\n\n" +
-                        "Alle angemeldeten Handys werden beim Speichern abgemeldet (neu anmelden per QR-Code).", "Sync Pilot",
+                    DialogResult r = MessageBox.Show(Ui.Get(TextId.AskNew12Password), "Sync Pilot",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                     if (r != DialogResult.Yes || !SetPassword(12))
                     {
@@ -1236,7 +1223,7 @@ namespace SyncPilot
             {
                 qrBase = null;
                 qr.Text = "";
-                qr.Message = AppSettings.Current.WebEnabled ? "Nicht gestartet" : "Ausgeschaltet";
+                qr.Message = AppSettings.Current.WebEnabled ? Ui.Get(TextId.NotStarted) : Ui.Get(TextId.SwitchedOff);
                 return;
             }
             string b = WebServer.PhoneUrl();
@@ -1250,7 +1237,7 @@ namespace SyncPilot
             catch (ArgumentException)
             {
                 qr.Text = "";
-                qr.Message = "Adresse zu lang für einen QR-Code";
+                qr.Message = Ui.Get(TextId.AddressTooLongQr);
             }
         }
 
@@ -1258,16 +1245,15 @@ namespace SyncPilot
         {
             AppSettings s = AppSettings.Current;
             bool on = s.WebEnabled;
-            btnPass.Text = HasPassword() ? "Ändern …" : "Festlegen …";
+            btnPass.Text = (HasPassword() ? Ui.Get(TextId.Change) : Ui.Get(TextId.SetPassword)) + " …";
             btnPass.FitWidth();
             btnLogoutAll.Enabled = s.HasWebPassword && !pendingLogoutAll;
             if (pendingPass != null)
-                passHint.Text = "Das neue Kennwort wird beim Speichern übernommen – angemeldete Handys müssen sich dann neu anmelden.";
+                passHint.Text = Ui.Get(TextId.PassHintNew);
             else if (pendingLogoutAll)
-                passHint.Text = "Alle Handys werden beim Speichern abgemeldet und müssen sich neu anmelden.";
+                passHint.Text = Ui.Get(TextId.PassHintLogout);
             else
-                passHint.Text = "Mindestens " + MinPassword() + " Zeichen, am besten Buchstaben, Ziffern und Sonderzeichen gemischt. " +
-                    "Nur nötig, wenn das Handy keine Kamera hat – sonst meldet der QR-Code an.";
+                passHint.Text = Ui.Get(TextId.PassHintMin, MinPassword());
             tInternet.Enabled = tHttps.Checked;
             pFile.Enabled = pStore.Enabled = true;
 
@@ -1275,29 +1261,28 @@ namespace SyncPilot
             string link = WebServer.PhoneUrl() + "/";
             url.Text = on ? link : "";
             btnCopy.Enabled = on && WebServer.Running;
-            SetCopyText("Link kopieren");
+            SetCopyText(Ui.Get(TextId.CopyLink));
 
             if (!on)
             {
-                status.Text = "Ausgeschaltet.";
+                status.Text = Ui.Get(TextId.SwitchedOff) + ".";
                 status.ForeColor = Theme.TextDim;
             }
             else if (WebServer.Running)
             {
-                status.Text = (WebServer.Https ? "Läuft verschlüsselt (HTTPS)" : "Läuft") +
-                    (s.WebInternet && WebServer.Https ? " – auch aus dem Internet erreichbar." : " – nur im Heimnetz und per VPN erreichbar.");
+                status.Text = Ui.Get(WebServer.Https ? TextId.RunningHttps : TextId.Running) + " – " +
+                    Ui.Get(s.WebInternet && WebServer.Https ? TextId.ReachInternet : TextId.ReachHome);
                 status.ForeColor = Theme.Ok;
                 DateTime locked = WebAuth.ExternalLockedUntil;
                 if (s.WebInternet && locked > DateTime.UtcNow)
                 {
-                    status.Text = "Anmeldung aus dem Internet wegen vieler Fehlversuche gesperrt bis " + locked.ToLocalTime().ToString("HH:mm") +
-                        " Uhr. Im Heimnetz geht es weiter.";
+                    status.Text = Ui.Get(TextId.InternetLocked, locked.ToLocalTime().ToString("HH:mm"));
                     status.ForeColor = Theme.Warn;
                 }
             }
             else
             {
-                status.Text = "Nicht gestartet: " + (WebServer.LastError ?? (s.HasWebPassword ? "unbekannter Fehler" : "kein Kennwort festgelegt"));
+                status.Text = Ui.Get(TextId.NotStarted) + ": " + (WebServer.LastError ?? (s.HasWebPassword ? Ui.Get(TextId.UnknownError) : Ui.Get(TextId.NoPasswordSet)));
                 status.ForeColor = Theme.Err;
             }
             LayoutAll();
@@ -1307,7 +1292,7 @@ namespace SyncPilot
         {
             int p = AppSettings.Current.WebPort;
             int run = ++firewallRun;
-            firewall.Text = "Prüfe …";
+            firewall.Text = Ui.Get(TextId.Checking);
             firewall.ForeColor = Theme.TextDim;
             btnFirewall.Enabled = false;
             LayoutAll();
@@ -1320,16 +1305,16 @@ namespace SyncPilot
                 if (other != null && !windowsActive)
                 {
                     // Windows-Firewall aus, eine andere Firewall (z. B. ESET) übernimmt
-                    text = "Die Firewall von „" + other + "“ ist aktiv. Bitte dort eingehende Verbindungen auf TCP-Port " + p + " für Sync Pilot erlauben" +
-                           (AppSettings.Current.WebInternet && AppSettings.Current.WebHttps ? "." : " (nur Heimnetz).");
+                    text = Ui.Get(TextId.OtherFirewall, Ui.Quote(other), p) +
+                           (AppSettings.Current.WebInternet && AppSettings.Current.WebHttps ? "." : " " + Ui.Get(TextId.HomeOnly) + ".");
                     problem = null;
                     hint = text;
                 }
                 else
                 {
-                    text = problem == null ? "Port " + p + " ist freigegeben." : problem + ".";
+                    text = problem == null ? Ui.Get(TextId.PortAllowed, p) : problem + ".";
                     if (other != null)
-                        text += " Zusätzlich ist die Firewall von „" + other + "“ aktiv – dort ggf. TCP-Port " + p + " für Sync Pilot freigeben.";
+                        text += " " + Ui.Get(TextId.AlsoOtherFirewall, Ui.Quote(other), p);
                 }
                 if (IsDisposed || !IsHandleCreated) return;
                 try
@@ -1422,7 +1407,7 @@ namespace SyncPilot
 
         public PasswordDialog(bool change, int minLength)
         {
-            Text = change ? "Kennwort ändern" : "Kennwort festlegen";
+            Text = change ? Ui.Get(TextId.ChangePassword) : Ui.Get(TextId.SetPasswordTitle);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             FormBorderStyle = FormBorderStyle.Sizable;
             SizeGripStyle = SizeGripStyle.Hide;
@@ -1434,39 +1419,38 @@ namespace SyncPilot
             ForeColor = Theme.Text;
             Font = Theme.Body;
             int W = Theme.P(400), pad = Theme.P(24), w = W - 2 * pad, y = Theme.P(20);
-            Label info = Ui.WrapLabel("Mit diesem Kennwort meldest du dich am Handy an (falls du nicht den QR-Code scannst). Mindestens " + minLength + " Zeichen. " +
-                (change ? "Alle bisher angemeldeten Geräte werden abgemeldet." : ""), Theme.Small, Theme.TextDim, Theme.Bg);
+            Label info = Ui.WrapLabel(Ui.Get(TextId.PasswordInfo, minLength) + (change ? " " + Ui.Get(TextId.AllDevicesLoggedOut) : ""), Theme.Small, Theme.TextDim, Theme.Bg);
             int ih = TextRenderer.MeasureText(info.Text, Theme.Small, new Size(w, 0), TextFormatFlags.WordBreak).Height;
             info.SetBounds(pad, y, w, ih);
             y += ih + Theme.P(8);
-            Label l1 = Ui.Label("Kennwort", Theme.Body, Theme.Text, Theme.Bg);
+            Label l1 = Ui.Label(Ui.Get(TextId.Password), Theme.Body, Theme.Text, Theme.Bg);
             l1.Location = new Point(pad, y);
             p1 = new InputBox(false, false);
             p1.BackColor = Theme.Bg;
             p1.Box.UseSystemPasswordChar = true;
-            p1.Box.AccessibleName = "Kennwort";
+            p1.Box.AccessibleName = Ui.Get(TextId.Password);
             p1.SetBounds(pad, y + Theme.P(22), w, p1.Height);
             y += Theme.P(70);
-            Label l2 = Ui.Label("Kennwort wiederholen", Theme.Body, Theme.Text, Theme.Bg);
+            Label l2 = Ui.Label(Ui.Get(TextId.RepeatPassword), Theme.Body, Theme.Text, Theme.Bg);
             l2.Location = new Point(pad, y);
             p2 = new InputBox(false, false);
             p2.BackColor = Theme.Bg;
             p2.Box.UseSystemPasswordChar = true;
-            p2.Box.AccessibleName = "Kennwort wiederholen";
+            p2.Box.AccessibleName = Ui.Get(TextId.RepeatPassword);
             p2.SetBounds(pad, y + Theme.P(22), w, p2.Height);
             y += Theme.P(66);
             error = Ui.WrapLabel("", Theme.Small, Theme.Err, Theme.Bg);
             error.SetBounds(pad, y, w, Theme.P(22));
             y += Theme.P(30);
-            FlatButton ok = new FlatButton("OK", null, BtnKind.Primary);
-            FlatButton cancel = new FlatButton("Abbrechen", null, BtnKind.Secondary);
+            FlatButton ok = new FlatButton(Ui.Get(TextId.Ok), null, BtnKind.Primary);
+            FlatButton cancel = new FlatButton(Ui.Get(TextId.Cancel), null, BtnKind.Secondary);
             ok.Width = Math.Max(ok.Width, Theme.P(90));
             ok.Location = new Point(W - pad - ok.Width, y);
             cancel.Location = new Point(ok.Left - Theme.P(10) - cancel.Width, y);
             ok.Click += delegate
             {
-                if (p1.Text.Length < minLength) { error.Text = "Mindestens " + minLength + " Zeichen."; return; }
-                if (p1.Text != p2.Text) { error.Text = "Die beiden Eingaben sind nicht gleich."; return; }
+                if (p1.Text.Length < minLength) { error.Text = Ui.Get(TextId.MinChars, minLength); return; }
+                if (p1.Text != p2.Text) { error.Text = Ui.Get(TextId.EntriesDiffer); return; }
                 DialogResult = DialogResult.OK;
             };
             cancel.DialogResult = DialogResult.Cancel;

@@ -41,7 +41,7 @@ namespace SyncPilot
             Cursor = Cursors.Hand;
             Height = Theme.P(kind == BtnKind.Nav ? 40 : 36);
             FitWidth();
-            if (string.IsNullOrEmpty(text) && !string.IsNullOrEmpty(glyph)) AccessibleName = "Schaltfläche";
+            if (string.IsNullOrEmpty(text) && !string.IsNullOrEmpty(glyph)) AccessibleName = Ui.Get(TextId.ButtonWord);
         }
 
         public void FitWidth()
@@ -290,10 +290,21 @@ namespace SyncPilot
             FitWidth();
         }
 
+        // Innenabstand links und rechts gleich (Text vorne, Zähler hinten), damit die Pille mittig wirkt
+        static int Pad { get { return Theme.P(12); } }
+        static int Gap { get { return Theme.P(8); } }
+
+        /// <summary>Breite des Zählers (Zahl ohne Innenabstand plus 6 links und rechts).</summary>
+        static int CountWidth(string c)
+        {
+            return TextRenderer.MeasureText(c, Theme.Small, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.P(12);
+        }
+
         void FitWidth()
         {
-            Width = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPrefix).Width +
-                    (showCount ? TextRenderer.MeasureText(count.ToString("N0"), Theme.Small).Width + Theme.P(40) : Theme.P(24));
+            // genau so breit wie gemalt: Abstand + Text + (Lücke + Zähler) + derselbe Abstand
+            int tw = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
+            Width = Pad + tw + (showCount ? Gap + CountWidth(count.ToString("N0")) : 0) + Pad;
         }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
@@ -320,7 +331,7 @@ namespace SyncPilot
                 fg = Theme.Text;
             }
             int tw = TextRenderer.MeasureText(g, Text, Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
-            int x = Theme.P(12);
+            int x = Pad;
             Theme.DrawText(g, Text, Font, new Rectangle(x, 0, tw + 2, Height), fg, TextFormatFlags.NoPadding);
             if (!showCount)
             {
@@ -329,8 +340,9 @@ namespace SyncPilot
                 return;
             }
             string c = count.ToString("N0");
-            int cw = TextRenderer.MeasureText(g, c, Theme.Small, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.P(12);
-            Rectangle br = new Rectangle(x + tw + Theme.P(8), Height / 2 - Theme.P(9), cw, Theme.P(18));
+            int cw = CountWidth(c);
+            // Zähler rechtsbündig mit demselben Abstand wie der Text links
+            Rectangle br = new Rectangle(Width - Pad - cw, Height / 2 - Theme.P(9), cw, Theme.P(18));
             Color bbg = Checked ? Theme.Blend(Theme.Accent, Theme.AccentText, 0.25f) : Theme.NeutralBg;
             Color bfg = Checked ? Theme.AccentText : Theme.Text;
             if (count > 0 && alert > 0)
@@ -340,7 +352,7 @@ namespace SyncPilot
                 bfg = Theme.Bg; // hell: weiß auf Orange/Rot, dunkel: dunkel auf hellem Gelb/Rot – beides gut lesbar
             }
             Theme.FillRound(g, br, Theme.P(9), bbg);
-            Theme.DrawText(g, c, Theme.Small, br, bfg, TextFormatFlags.HorizontalCenter);
+            Theme.DrawCentered(g, c, Theme.Small, br, bfg);
             if (Focused && ShowFocusCues)
                 Theme.DrawRound(g, new Rectangle(2, 2, Width - 5, Height - 5), rad - 2, Checked ? Theme.AccentText : Theme.Text, 1f);
         }
@@ -780,7 +792,7 @@ namespace SyncPilot
         }
     }
 
-    public static class Ui
+    public static partial class Ui
     {
         public static Label Label(string text, Font f, Color fg, Color bg)
         {

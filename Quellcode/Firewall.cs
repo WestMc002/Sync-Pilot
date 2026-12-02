@@ -72,7 +72,7 @@ namespace SyncPilot
                     string name = r.Name;
                     if (string.Equals(name, RuleName, StringComparison.OrdinalIgnoreCase)) rules.Add(r);
                 }
-                if (rules.Count == 0) return "Die Windows-Firewall-Freigabe fehlt";
+                if (rules.Count == 0) return Ui.Get(TextId.FwMissing);
                 string problem = null;
                 bool usable = false;
                 foreach (dynamic rule in rules)
@@ -87,7 +87,7 @@ namespace SyncPilot
             }
             catch
             {
-                return "Die Windows-Firewall konnte nicht geprüft werden";
+                return Ui.Get(TextId.FwNotChecked);
             }
         }
 
@@ -101,26 +101,26 @@ namespace SyncPilot
             string remote = rule.RemoteAddresses;
             bool edge = false;
             try { edge = rule.EdgeTraversal; } catch { }
-            if (!enabled || action != 1 || direction != 1) return "Die Firewall-Freigabe ist ausgeschaltet";
+            if (!enabled || action != 1 || direction != 1) return Ui.Get(TextId.FwOff);
             // zu weit: ohne Programmbindung, für alle Protokolle, auch öffentliche Netze, Internet-Adressen, Edge Traversal
             if (string.IsNullOrEmpty(app) || !string.Equals(app, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase))
-                return string.IsNullOrEmpty(app) ? "!Die Firewall-Freigabe gilt für alle Programme – bitte neu anlegen"
-                                                 : "Die Firewall-Freigabe gilt für einen anderen Programmordner";
+                return string.IsNullOrEmpty(app) ? Ui.Get(TextId.FwAllPrograms)
+                                                 : Ui.Get(TextId.FwOtherFolder);
             if (protocol != TcpProtocol)
-                return protocol == 256 ? "!Die Firewall-Freigabe gilt für alle Protokolle – bitte neu anlegen" : "Die Firewall-Freigabe gilt nicht für TCP";
+                return protocol == 256 ? Ui.Get(TextId.FwAllProtocols) : Ui.Get(TextId.FwNotTcp);
             string portProblem = PortProblem(ports, port);
             if (portProblem != null) return portProblem;
-            if ((profiles & ProfilePublic) != 0) return "!Die Firewall-Freigabe gilt auch in öffentlichen Netzen – bitte neu anlegen";
+            if ((profiles & ProfilePublic) != 0) return Ui.Get(TextId.FwPublic);
             if (!Internet)
             {
-                if (edge) return "!Die Firewall-Freigabe lässt Verbindungen über das Internet zu (Edge Traversal) – bitte neu anlegen";
-                if (!OnlyLocal(remote)) return "!Die Firewall-Freigabe gilt auch für Adressen aus dem Internet – bitte neu anlegen";
+                if (edge) return Ui.Get(TextId.FwEdge);
+                if (!OnlyLocal(remote)) return Ui.Get(TextId.FwInternet);
             }
-            else if (remote != "*") return "Die Firewall-Freigabe gilt nur für das Heimnetz – für den Zugriff aus dem Internet bitte neu anlegen";
+            else if (remote != "*") return Ui.Get(TextId.FwHomeOnly);
             // CurrentProfileTypes enthält die Profile aller Verbindungen: Ein öffentlich eingestufter Zusatzadapter
             // (VPN, Hyper-V, nicht erkanntes Netz) setzt „Öffentlich“ mit. Nur warnen, wenn kein Netz privat bzw. Domäne ist.
             if ((current & (ProfilePrivate | ProfileDomain)) == 0)
-                return "Das Netzwerk ist in Windows als „Öffentlich“ eingestuft – bitte auf „Privat“ umstellen";
+                return Ui.Get(TextId.FwNetPublic);
             return null;
         }
 
@@ -134,7 +134,7 @@ namespace SyncPilot
             string own = port.ToString();
             string all = (ports ?? "").Trim();
             if (all == own) return null;
-            if (all == "*") return "!Die Firewall-Freigabe gilt für alle Ports – bitte neu anlegen";
+            if (all == "*") return Ui.Get(TextId.FwAllPorts);
             bool covers = false, other = false;
             foreach (string raw in all.Split(','))
             {
@@ -152,8 +152,8 @@ namespace SyncPilot
                 }
                 else other = true; // Schlüsselwörter (z. B. RPC) oder Unlesbares
             }
-            if (!covers) return "Die Firewall-Freigabe gilt für einen anderen Port";
-            if (other) return "!Die Firewall-Freigabe gilt auch für weitere Ports – bitte neu anlegen";
+            if (!covers) return Ui.Get(TextId.FwOtherPort);
+            if (other) return Ui.Get(TextId.FwMorePorts);
             return null;
         }
 
@@ -255,7 +255,7 @@ namespace SyncPilot
         {
             string exe = Application.ExecutablePath;
             if (exe.IndexOfAny(new[] { '"', '&', '|', '<', '>', '^', '%' }) >= 0)
-                return "Der Programmpfad enthält Sonderzeichen – bitte die Freigabe von Hand anlegen (TCP-Port " + port + ").";
+                return Ui.Get(TextId.FwSpecialChars, port);
             // ohne Internet-Option begrenzt schon die Firewall auf Heimnetz und VPN (der Webserver prüft zusätzlich)
             string remote = Internet ? "any" : string.Join(",", LocalRanges);
             // cmd und netsh über feste Pfade, nie über den Suchpfad
@@ -273,15 +273,15 @@ namespace SyncPilot
             {
                 using (var p = Process.Start(psi))
                 {
-                    if (p == null) return "Die Freigabe konnte nicht angelegt werden.";
+                    if (p == null) return Ui.Get(TextId.FwNotCreatedDot);
                     p.WaitForExit(30000);
-                    if (!p.HasExited || p.ExitCode != 0) return "Die Freigabe konnte nicht angelegt werden (netsh).";
+                    if (!p.HasExited || p.ExitCode != 0) return Ui.Get(TextId.FwNotCreatedNetsh);
                 }
             }
             catch (Win32Exception ex)
             {
-                if (ex.NativeErrorCode == 1223) return "Freigabe abgebrochen (keine Administratorrechte erteilt).";
-                return "Die Freigabe konnte nicht angelegt werden: " + ex.Message;
+                if (ex.NativeErrorCode == 1223) return Ui.Get(TextId.FwCancelled);
+                return Ui.Get(TextId.FwNotCreated) + " " + ex.Message;
             }
             return null;
         }

@@ -53,6 +53,8 @@ namespace SyncPilot
         public ActionKind Proposed;
         public ActionKind Chosen;
         public string Reason = "";
+        /// <summary>Grund auf Deutsch (für das Protokoll).</summary>
+        public string ReasonDe = "";
         /// <summary>"Niemals löschen" für Seite A bzw. B (Löschen lässt sich dann auch per Rechtsklick nicht wählen).</summary>
         public bool NoDeleteA, NoDeleteB;
         public bool Unreadable;
@@ -138,6 +140,8 @@ namespace SyncPilot
         public bool StateLost;
         /// <summary>Hinweis zum gespeicherten Stand (beschädigt, fehlt, Sicherung verwendet) oder null.</summary>
         public string StateNote;
+        /// <summary>StateNote auf Deutsch (für das Protokoll).</summary>
+        public string StateNoteDe;
         public int CountUnknown { get { return All.Count(x => x.Unknown && x.Chosen == ActionKind.Konflikt); } }
         public List<PlanItem> All = new List<PlanItem>();
         public List<PlanItem> Actions = new List<PlanItem>();
@@ -208,7 +212,7 @@ namespace SyncPilot
             {
                 // Zeitlimit (Programmstart: 250 ms): nicht eindeutig prüfbar = diese Datei nicht bearbeiten, Fehler melden
                 try { if (r.Rx.IsMatch(r.FullPath ? rel : name)) return true; }
-                catch (RegexMatchTimeoutException) { throw new SyncException("Filter nicht eindeutig prüfbar (Zeitlimit überschritten): " + rel); }
+                catch (RegexMatchTimeoutException) { throw new SyncException(Ui.Get(TextId.FilterTimeout) + " " + rel); }
             }
             return false;
         }
@@ -499,14 +503,14 @@ namespace SyncPilot
         {
             // Der Papierkorb (Shell) kann keine Pfade über 260 Zeichen: lieber nicht löschen als endgültig löschen
             if (path.StartsWith(@"\\?\", StringComparison.Ordinal) || path.Length >= LongPath.Classic)
-                throw new IOException("Pfad zu lang für den Papierkorb (über 260 Zeichen) – nicht gelöscht. Bitte von Hand löschen oder für diese Aufgabe „Endgültig löschen“ wählen.");
+                throw new IOException(Ui.Get(TextId.RecyclePathTooLong));
             SHFILEOPSTRUCT op = new SHFILEOPSTRUCT();
             op.wFunc = FO_DELETE;
             op.pFrom = path + "\0\0";
             op.fFlags = (ushort)(FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI);
             int rc = SHFileOperation(ref op);
-            if (rc != 0) throw new IOException("Papierkorb-Fehler 0x" + rc.ToString("X"));
-            if (op.fAnyOperationsAborted) throw new IOException("Löschen wurde abgebrochen");
+            if (rc != 0) throw new IOException(Ui.Get(TextId.RecycleError) + " 0x" + rc.ToString("X"));
+            if (op.fAnyOperationsAborted) throw new IOException(Ui.Get(TextId.DeleteAborted));
         }
     }
 
@@ -594,16 +598,16 @@ namespace SyncPilot
             Stopwatch sw = Stopwatch.StartNew();
             // Mit Administratorrechten nur bestätigte Aufgaben (JobSeal) – vor allem anderen, auch vor der Sperrdatei
             JobSeal.Check(job);
-            status("Verbinde \u2026");
+            status(Ui.Get(TextId.Connecting));
             LockFiles.CheckFree(job);
             ignoreDst = job.IgnoreDstOffset;
             job = Prepare(job);
             using (IFileSide sa = Sides.Open(job, true))
             using (IFileSide sb = Sides.Open(job, false))
             {
-                status("Verbinde mit " + job.SideTitle(true) + " \u2026");
+                status(Ui.Get(TextId.ConnectingToX, job.SideTitle(true)));
                 sa.CheckRoot();
-                status("Verbinde mit " + job.SideTitle(false) + " \u2026");
+                status(Ui.Get(TextId.ConnectingToX, job.SideTitle(false)));
                 sb.CheckRoot();
                 Matcher m = new Matcher(job);
                 Analysis an = new Analysis();
@@ -611,12 +615,12 @@ namespace SyncPilot
                 HashSet<string> ua = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 HashSet<string> ub = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-                status("Lese Ordner A \u2026");
+                status(Ui.Get(TextId.ReadingX, Ui.Get(TextId.FolderA)));
                 Dictionary<string, FileEntry> a = sa.Scan(job, m, cancel,
-                    delegate (int n) { status("Lese Ordner A \u2026 " + n.ToString("N0") + " Eintr\u00e4ge"); }, ua, an.ScanErrors);
-                status("Lese Ordner B \u2026");
+                    delegate (int n) { status(Ui.Get(TextId.ReadingXEntries, Ui.Get(TextId.FolderA), n.ToString("N0"))); }, ua, an.ScanErrors);
+                status(Ui.Get(TextId.ReadingX, Ui.Get(TextId.FolderB)));
                 Dictionary<string, FileEntry> b = sb.Scan(job, m, cancel,
-                    delegate (int n) { status("Lese Ordner B \u2026 " + n.ToString("N0") + " Eintr\u00e4ge"); }, ub, an.ScanErrors);
+                    delegate (int n) { status(Ui.Get(TextId.ReadingXEntries, Ui.Get(TextId.FolderB), n.ToString("N0"))); }, ub, an.ScanErrors);
                 // Positivliste: nur passende Dateien und Ordner abgleichen (auf beiden Seiten gleich angewendet)
                 a = m.ApplyIncludes(a);
                 b = m.ApplyIncludes(b);
@@ -635,11 +639,12 @@ namespace SyncPilot
                 if (twoWay && (stLoad == StateLoad.Lost || stLoad == StateLoad.Missing) && StateStore.SyncedBefore(job.Id))
                 {
                     an.StateLost = true;
-                    an.StateNote = stLoad == StateLoad.Lost ? "Der gespeicherte Stand der letzten Synchronisation ist beschädigt."
-                                                            : "Der gespeicherte Stand der letzten Synchronisation fehlt.";
+                    TextId note = stLoad == StateLoad.Lost ? TextId.StateDamaged : TextId.StateMissingLast;
+                    an.StateNote = Ui.Get(note);
+                    an.StateNoteDe = Ui.German(note);
                 }
                 else if (stLoad == StateLoad.Backup)
-                    an.StateNote = "Der gespeicherte Stand war beschädigt – der Stand der vorletzten Synchronisation wurde verwendet.";
+                    { an.StateNote = Ui.Get(TextId.StateBackupUsed); an.StateNoteDe = Ui.German(TextId.StateBackupUsed); }
                 if (!twoWay) askSet.Clear();
 
                 foreach (FileEntry e in a.Values) if (!e.IsDir) { an.FilesA++; an.BytesA += e.Size; }
@@ -656,7 +661,7 @@ namespace SyncPilot
                     if ((++i & 255) == 0)
                     {
                         if (cancel()) throw new OperationCanceledException();
-                        status("Vergleiche \u2026 " + i.ToString("N0") + " / " + keys.Count.ToString("N0"));
+                        status(Ui.Get(TextId.ComparingXY, i.ToString("N0"), keys.Count.ToString("N0")));
                     }
                     FileEntry ea, eb;
                     FileEntry[] el;
@@ -671,11 +676,11 @@ namespace SyncPilot
                     it.IsDir = (ea ?? eb).IsDir;
 
                     if (ea != null && eb != null && ea.IsDir != eb.IsDir)
-                        Set(it, ActionKind.Konflikt, "Datei und Ordner mit gleichem Namen");
+                        Set(it, ActionKind.Konflikt, TextId.ConflictFileFolder);
                     else if (IsUnder(k, ua) || IsUnder(k, ub) || DotHidden(k, ea, eb, sa, sb))
                     {
                         it.Unreadable = true;
-                        Set(it, ActionKind.Keine, "Auf einer Seite nicht lesbar oder versteckt");
+                        Set(it, ActionKind.Keine, TextId.UnreadableOrHidden);
                     }
                     else
                     {
@@ -736,20 +741,21 @@ namespace SyncPilot
                 bool changedA = it.LastA != null && !it.LastA.CaseUnknown && !string.Equals(NameOf(it.LastA.Rel), na, StringComparison.Ordinal);
                 bool changedB = it.LastB != null && !it.LastB.CaseUnknown && !string.Equals(NameOf(it.LastB.Rel), nb, StringComparison.Ordinal);
                 bool? toB;
-                string reason;
-                if (job.Mode != SyncMode.Abgleichen) { toB = true; reason = "Schreibweise wie in A"; }
-                else if (changedA && !changedB) { toB = true; reason = "Schreibweise in A ge\u00e4ndert"; }
-                else if (changedB && !changedA) { toB = false; reason = "Schreibweise in B ge\u00e4ndert"; }
+                TextId rid;
+                if (job.Mode != SyncMode.Abgleichen) { toB = true; rid = TextId.CaseLikeA; }
+                else if (changedA && !changedB) { toB = true; rid = TextId.CaseChangedA; }
+                else if (changedB && !changedA) { toB = false; rid = TextId.CaseChangedB; }
                 // unbekannt, welche Seite geändert wurde (z. B. neue oder aus Easy2Sync übernommene Aufgabe):
                 // Konfliktregel A/B gewinnt, sonst nachfragen statt einfach die Schreibweise von A zu nehmen
-                else if (job.Conflicts == ConflictRule.AGewinnt) { toB = true; reason = "Schreibweise unterschiedlich \u2013 Regel: A gewinnt"; }
-                else if (job.Conflicts == ConflictRule.BGewinnt) { toB = false; reason = "Schreibweise unterschiedlich \u2013 Regel: B gewinnt"; }
-                else { toB = null; reason = "Schreibweise unterschiedlich (A: " + na + ", B: " + nb + ") \u2013 \u201eNach A\u201c oder \u201eNach B\u201c \u00fcbernimmt sie"; }
+                else if (job.Conflicts == ConflictRule.AGewinnt) { toB = true; rid = TextId.CaseDiffAWins; }
+                else if (job.Conflicts == ConflictRule.BGewinnt) { toB = false; rid = TextId.CaseDiffBWins; }
+                else { toB = null; rid = TextId.CaseDiffAsk; }
+                string reason = Ui.Get(rid, na, nb), reasonDe = Ui.German(rid, na, nb);
                 it.CaseOnly = true;
-                if (toB == null) { Set(it, ActionKind.Konflikt, reason); continue; }
+                if (toB == null) { Set(it, ActionKind.Konflikt, reason, reasonDe); continue; }
                 it.SetCaseTarget(toB.Value);
-                Set(it, toB.Value ? ActionKind.UmbenennenB : ActionKind.UmbenennenA,
-                    reason + " (" + (toB.Value ? nb : na) + " \u2192 " + (toB.Value ? na : nb) + ")");
+                string names = " (" + (toB.Value ? nb : na) + " → " + (toB.Value ? na : nb) + ")";
+                Set(it, toB.Value ? ActionKind.UmbenennenB : ActionKind.UmbenennenA, reason + names, reasonDe + names);
             }
         }
 
@@ -848,15 +854,21 @@ namespace SyncPilot
             return true;
         }
 
-        static string RenameReason(string from, string to, bool isDir, bool changedOnB)
+        static string[] RenameReason(string from, string to, bool isDir, bool changedOnB)
         {
-            string side = changedOnB ? "In B" : "In A";
+            string side = changedOnB ? "B" : "A";
             if (ParentOf(from).Equals(ParentOf(to), StringComparison.OrdinalIgnoreCase))
-                return side + " umbenannt, vorher „" + NameOf(from) + "“";
-            return side + " verschoben, vorher " + from + (isDir ? "\\" : "");
+                return Rs(TextId.RenamedInSide, side, NameOf(from));
+            return Rs(TextId.MovedInSide, side, from + (isDir ? "\\" : ""));
         }
 
-        static void Absorb(PlanItem x, PlanItem mover, string reason)
+        /// <summary>Grund in der Sprache der Oberfläche und auf Deutsch (für das Protokoll).</summary>
+        static string[] Rs(TextId id, params object[] args)
+        {
+            return new[] { Ui.Get(id, args), Ui.German(id, args) };
+        }
+
+        static void Absorb(PlanItem x, PlanItem mover, string[] reason)
         {
             x.Mover = mover;
             x.Before = x.Proposed;
@@ -920,11 +932,11 @@ namespace SyncPilot
                     md.From = gd.Rel;
                     md.Counterpart = gd;
                     Set(md, ren, RenameReason(gd.Rel, md.Rel, true, targetA));
-                    Absorb(gd, md, "Wird umbenannt nach " + md.Rel + "\\");
-                    foreach (KeyValuePair<string, PlanItem> kv in g.Items) Absorb(kv.Value, md, "Im umbenannten Ordner");
+                    Absorb(gd, md, Rs(TextId.WillBeRenamedTo, md.Rel + "\\"));
+                    foreach (KeyValuePair<string, PlanItem> kv in g.Items) Absorb(kv.Value, md, Rs(TextId.InRenamedFolder));
                     foreach (KeyValuePair<string, PlanItem> kv in match.Items)
                     {
-                        Absorb(kv.Value, md, "Im umbenannten Ordner");
+                        Absorb(kv.Value, md, Rs(TextId.InRenamedFolder));
                         kv.Value.Counterpart = g.Items[kv.Key];
                     }
                 }
@@ -951,7 +963,7 @@ namespace SyncPilot
                 n.From = pick.Rel;
                 n.Counterpart = pick;
                 Set(n, ren, RenameReason(pick.Rel, n.Rel, false, targetA));
-                Absorb(pick, n, "Wird verschoben nach " + n.Rel);
+                Absorb(pick, n, Rs(TextId.WillBeMovedTo, n.Rel));
             }
         }
 
@@ -973,11 +985,16 @@ namespace SyncPilot
             return (ea == null && sa.HidesDotFiles) || (eb == null && sb.HidesDotFiles);
         }
 
-        static void Set(PlanItem it, ActionKind k, string reason)
+        static void Set(PlanItem it, ActionKind k, string reason, string reasonDe)
         {
             it.Proposed = k;
             it.Reason = reason;
+            it.ReasonDe = reasonDe;
         }
+
+        static void Set(PlanItem it, ActionKind k, string[] reason) { Set(it, k, reason[0], reason[1]); }
+
+        static void Set(PlanItem it, ActionKind k, TextId reason) { Set(it, k, Ui.Get(reason), Ui.German(reason)); }
 
         /// <summary>Sommerzeit-Versatz für die Analyse in diesem Thread (siehe SyncJob.IgnoreDstOffset).</summary>
         [ThreadStatic] static bool ignoreDst;
@@ -1058,8 +1075,8 @@ namespace SyncPilot
             return total;
         }
 
-        const string UnknownA = "Stand fehlt: neu in A oder in B gelöscht?";
-        const string UnknownB = "Stand fehlt: neu in B oder in A gelöscht?";
+        const TextId UnknownA = TextId.StateUnknownA;
+        const TextId UnknownB = TextId.StateUnknownB;
 
         // ask: gespeicherter Stand verloren – nur auf einer Seite vorhandene Einträge als Frage statt kopieren
         static void DecideFile(SyncJob job, PlanItem it, IFileSide sa, IFileSide sb, bool ask)
@@ -1069,31 +1086,31 @@ namespace SyncPilot
             switch (job.Mode)
             {
                 case SyncMode.Spiegeln:
-                    if (a != null && b == null) Set(it, ActionKind.NachB, "Neu in A");
-                    else if (a == null) Set(it, ActionKind.LoeschenB, "Nicht in A vorhanden");
-                    else if (!Same(job, it, sa, sb)) Set(it, ActionKind.NachB, a.Mtime >= b.Mtime ? "Ge\u00e4ndert in A" : "In B abweichend");
+                    if (a != null && b == null) Set(it, ActionKind.NachB, TextId.NewInA);
+                    else if (a == null) Set(it, ActionKind.LoeschenB, TextId.NotInA);
+                    else if (!Same(job, it, sa, sb)) Set(it, ActionKind.NachB, a.Mtime >= b.Mtime ? TextId.ChangedInA : TextId.DiffersInB);
                     break;
 
                 case SyncMode.Sichern:
-                    if (a != null && b == null) Set(it, ActionKind.NachB, "Neu in A");
+                    if (a != null && b == null) Set(it, ActionKind.NachB, TextId.NewInA);
                     else if (a == null)
                     {
-                        if (job.PropagateDeletes && hadBoth && !Changed(b, lb)) Set(it, ActionKind.LoeschenB, "In A gel\u00f6scht");
+                        if (job.PropagateDeletes && hadBoth && !Changed(b, lb)) Set(it, ActionKind.LoeschenB, TextId.DeletedInA);
                     }
                     else if (!Same(job, it, sa, sb))
                     {
                         if (hadBoth)
                         {
                             // mit gespeichertem Stand: Zeiten der beiden Seiten nicht direkt vergleichen (FTP-Server-Zeit)
-                            if (!Changed(b, lb)) Set(it, ActionKind.NachB, "Ge\u00e4ndert in A");
-                            else if (!Changed(a, la)) Set(it, ActionKind.Konflikt, "In B ge\u00e4ndert");
-                            else Set(it, ActionKind.Konflikt, "In A und B ge\u00e4ndert");
+                            if (!Changed(b, lb)) Set(it, ActionKind.NachB, TextId.ChangedInA);
+                            else if (!Changed(a, la)) Set(it, ActionKind.Konflikt, TextId.ChangedInB2);
+                            else Set(it, ActionKind.Konflikt, TextId.ChangedInBoth);
                         }
                         else if (a.Precision > 0 || b.Precision > 0)
-                            Set(it, ActionKind.Konflikt, "Unterschiedlich, FTP-Zeit ungenau");
+                            Set(it, ActionKind.Konflikt, TextId.DiffFtpTime);
                         else if ((a.Mtime - b.Mtime).TotalSeconds >= -2)
-                            Set(it, ActionKind.NachB, "Ge\u00e4ndert in A");
-                        else Set(it, ActionKind.Konflikt, "In B neuer als in A");
+                            Set(it, ActionKind.NachB, TextId.ChangedInA);
+                        else Set(it, ActionKind.Konflikt, TextId.NewerInBThanA);
                     }
                     break;
 
@@ -1102,38 +1119,38 @@ namespace SyncPilot
                     {
                         if (hadBoth && job.PropagateDeletes)
                         {
-                            if (!Changed(a, la)) Set(it, ActionKind.LoeschenA, "In B gel\u00f6scht");
-                            else Set(it, ActionKind.Konflikt, "In B gel\u00f6scht, in A ge\u00e4ndert");
+                            if (!Changed(a, la)) Set(it, ActionKind.LoeschenA, TextId.DeletedInB);
+                            else Set(it, ActionKind.Konflikt, TextId.DelBChangedA);
                         }
                         else if (ask) { Set(it, ActionKind.Konflikt, UnknownA); it.Unknown = true; }
-                        else Set(it, ActionKind.NachB, "Neu in A");
+                        else Set(it, ActionKind.NachB, TextId.NewInA);
                     }
                     else if (a == null)
                     {
                         if (hadBoth && job.PropagateDeletes)
                         {
-                            if (!Changed(b, lb)) Set(it, ActionKind.LoeschenB, "In A gel\u00f6scht");
-                            else Set(it, ActionKind.Konflikt, "In A gel\u00f6scht, in B ge\u00e4ndert");
+                            if (!Changed(b, lb)) Set(it, ActionKind.LoeschenB, TextId.DeletedInA);
+                            else Set(it, ActionKind.Konflikt, TextId.DelAChangedB);
                         }
                         else if (ask) { Set(it, ActionKind.Konflikt, UnknownB); it.Unknown = true; }
-                        else Set(it, ActionKind.NachA, "Neu in B");
+                        else Set(it, ActionKind.NachA, TextId.NewInB);
                     }
                     else if (!Same(job, it, sa, sb))
                     {
                         if (!hadBoth)
                         {
                             double d = (a.Mtime - b.Mtime).TotalSeconds;
-                            if (a.Precision > 0 || b.Precision > 0) Set(it, ActionKind.Konflikt, "Unterschiedlich, FTP-Zeit ungenau");
-                            else if (Math.Abs(d) <= 2) Set(it, ActionKind.Konflikt, "Unterschiedlich, gleiches Datum");
-                            else if (d > 0) Set(it, ActionKind.NachB, "In A neuer");
-                            else Set(it, ActionKind.NachA, "In B neuer");
+                            if (a.Precision > 0 || b.Precision > 0) Set(it, ActionKind.Konflikt, TextId.DiffFtpTime);
+                            else if (Math.Abs(d) <= 2) Set(it, ActionKind.Konflikt, TextId.DiffSameDate);
+                            else if (d > 0) Set(it, ActionKind.NachB, TextId.NewerInA);
+                            else Set(it, ActionKind.NachA, TextId.NewerInB);
                         }
                         else
                         {
                             bool ca = Changed(a, la), cb = Changed(b, lb);
-                            if (ca && !cb) Set(it, ActionKind.NachB, "Ge\u00e4ndert in A");
-                            else if (cb && !ca) Set(it, ActionKind.NachA, "Ge\u00e4ndert in B");
-                            else Set(it, ActionKind.Konflikt, "In A und B ge\u00e4ndert");
+                            if (ca && !cb) Set(it, ActionKind.NachB, TextId.ChangedInA);
+                            else if (cb && !ca) Set(it, ActionKind.NachA, TextId.ChangedInBR);
+                            else Set(it, ActionKind.Konflikt, TextId.ChangedInBoth);
                         }
                     }
                     break;
@@ -1147,25 +1164,25 @@ namespace SyncPilot
             switch (job.Mode)
             {
                 case SyncMode.Spiegeln:
-                    if (a != null) Set(it, ActionKind.NachB, "Neuer Ordner in A");
-                    else Set(it, ActionKind.LoeschenB, "Nicht in A vorhanden");
+                    if (a != null) Set(it, ActionKind.NachB, TextId.NewFolderInA);
+                    else Set(it, ActionKind.LoeschenB, TextId.NotInA);
                     break;
                 case SyncMode.Sichern:
-                    if (a != null) Set(it, ActionKind.NachB, "Neuer Ordner in A");
-                    else if (job.PropagateDeletes && l != null) Set(it, ActionKind.LoeschenB, "In A gelöscht");
+                    if (a != null) Set(it, ActionKind.NachB, TextId.NewFolderInA);
+                    else if (job.PropagateDeletes && l != null) Set(it, ActionKind.LoeschenB, TextId.DeletedInA);
                     break;
                 default:
                     if (a != null)
                     {
-                        if (l != null && job.PropagateDeletes) Set(it, ActionKind.LoeschenA, "In B gelöscht");
+                        if (l != null && job.PropagateDeletes) Set(it, ActionKind.LoeschenA, TextId.DeletedInB);
                         else if (ask) { Set(it, ActionKind.Konflikt, UnknownA); it.Unknown = true; }
-                        else Set(it, ActionKind.NachB, "Neuer Ordner in A");
+                        else Set(it, ActionKind.NachB, TextId.NewFolderInA);
                     }
                     else
                     {
-                        if (l != null && job.PropagateDeletes) Set(it, ActionKind.LoeschenB, "In A gelöscht");
+                        if (l != null && job.PropagateDeletes) Set(it, ActionKind.LoeschenB, TextId.DeletedInA);
                         else if (ask) { Set(it, ActionKind.Konflikt, UnknownB); it.Unknown = true; }
-                        else Set(it, ActionKind.NachA, "Neuer Ordner in B");
+                        else Set(it, ActionKind.NachA, TextId.NewFolderInB);
                     }
                     break;
             }
@@ -1185,7 +1202,7 @@ namespace SyncPilot
                 bool same;
                 try { same = ContentEqual(sa, sb, it.Rel); }
                 catch { continue; } // nicht lesbar: Konflikt bleibt
-                if (same) Set(it, ActionKind.Keine, it.Reason + " – Inhalt gleich");
+                if (same) Set(it, ActionKind.Keine, it.Reason + " – " + Ui.Get(TextId.ContentSame), it.ReasonDe + " – " + Ui.German(TextId.ContentSame));
             }
         }
 
@@ -1197,19 +1214,19 @@ namespace SyncPilot
         static void ApplyConflictRule(SyncJob job, List<PlanItem> all)
         {
             if (job.Conflicts == ConflictRule.Fragen) return;
-            string rule = job.Conflicts == ConflictRule.Neuer ? "neuere Datei gewinnt"
-                        : job.Conflicts == ConflictRule.AGewinnt ? "A gewinnt" : "B gewinnt";
+            TextId rule = job.Conflicts == ConflictRule.Neuer ? TextId.RuleNewer
+                        : job.Conflicts == ConflictRule.AGewinnt ? TextId.RuleAWins : TextId.RuleBWins;
             bool backup = job.Mode == SyncMode.Sichern;
             foreach (PlanItem it in all)
             {
                 if (it.Proposed != ActionKind.Konflikt || it.Unknown || it.Unreadable || it.IsDir) continue;
                 if (it.A != null && it.B != null && it.A.IsDir != it.B.IsDir) continue;
-                string why = it.Reason + " – Regel: " + rule;
+                string why = it.Reason + " – " + Ui.Get(rule), whyDe = it.ReasonDe + " – " + Ui.German(rule);
                 if (it.A == null || it.B == null)
                 {
                     // gelöscht gegen geändert: die geänderte Datei auf die andere Seite bringen
-                    if (it.A != null) Set(it, ActionKind.NachB, why);
-                    else if (!backup) Set(it, ActionKind.NachA, why);
+                    if (it.A != null) Set(it, ActionKind.NachB, why, whyDe);
+                    else if (!backup) Set(it, ActionKind.NachA, why, whyDe);
                     continue;
                 }
                 double d = (it.A.Mtime - it.B.Mtime).TotalSeconds;
@@ -1219,7 +1236,7 @@ namespace SyncPilot
                 else if (d > 2) k = ActionKind.NachB;
                 else if (d < -2) k = backup ? ActionKind.Keine : ActionKind.NachA;
                 else continue; // gleich alt: weiter fragen
-                Set(it, k, why);
+                Set(it, k, why, whyDe);
             }
         }
 
@@ -1230,8 +1247,8 @@ namespace SyncPilot
             {
                 it.NoDeleteA = job.NeverDeleteA;
                 it.NoDeleteB = job.NeverDeleteB;
-                if (it.Proposed == ActionKind.LoeschenA && job.NeverDeleteA) Set(it, ActionKind.Keine, "Nicht gelöscht – in A wird nie gelöscht");
-                else if (it.Proposed == ActionKind.LoeschenB && job.NeverDeleteB) Set(it, ActionKind.Keine, "Nicht gelöscht – in B wird nie gelöscht");
+                if (it.Proposed == ActionKind.LoeschenA && job.NeverDeleteA) Set(it, ActionKind.Keine, TextId.NeverDeletedA);
+                else if (it.Proposed == ActionKind.LoeschenB && job.NeverDeleteB) Set(it, ActionKind.Keine, TextId.NeverDeletedB);
             }
         }
 
@@ -1249,9 +1266,9 @@ namespace SyncPilot
             {
                 if (!it.IsDir) continue;
                 if (it.Proposed == ActionKind.LoeschenA && keepA.Contains(it.Rel))
-                    Set(it, it.B == null ? ActionKind.NachB : ActionKind.Keine, "Ordner enthält neue Dateien");
+                    Set(it, it.B == null ? ActionKind.NachB : ActionKind.Keine, TextId.FolderHasNewFiles);
                 else if (it.Proposed == ActionKind.LoeschenB && keepB.Contains(it.Rel))
-                    Set(it, it.A == null ? ActionKind.NachA : ActionKind.Keine, "Ordner enthält neue Dateien");
+                    Set(it, it.A == null ? ActionKind.NachA : ActionKind.Keine, TextId.FolderHasNewFiles);
             }
         }
 
@@ -1260,9 +1277,9 @@ namespace SyncPilot
             int files = Math.Max(an.FilesA, an.FilesB);
             int del = an.CountDeletes;
             if (del > 0 && (an.FilesA == 0 || an.FilesB == 0))
-                return "Eine Seite ist leer, trotzdem sollen " + del.ToString("N0") + " Dateien gelöscht werden (falsches Laufwerk?)";
+                return Ui.Get(TextId.SafetyOneSideEmpty, del.ToString("N0"));
             if (del >= 20 && del > files * 0.3)
-                return del.ToString("N0") + " Dateien sollen gelöscht werden – das sind mehr als 30 % des Bestands";
+                return Ui.Get(TextId.SafetyTooMany, del.ToString("N0"));
             return null;
         }
 
@@ -1270,14 +1287,14 @@ namespace SyncPilot
         {
             switch (k)
             {
-                case ActionKind.NachB: return isDir ? "→ Ordner in B" : "→ Nach B";
-                case ActionKind.NachA: return isDir ? "← Ordner in A" : "← Nach A";
-                case ActionKind.LoeschenA: return "Löschen in A";
-                case ActionKind.LoeschenB: return "Löschen in B";
-                case ActionKind.Konflikt: return "Konflikt";
-                case ActionKind.UmbenennenA: return isDir ? "Ordner umbenennen in A" : "Umbenennen in A";
-                case ActionKind.UmbenennenB: return isDir ? "Ordner umbenennen in B" : "Umbenennen in B";
-                default: return "Überspringen";
+                case ActionKind.NachB: return "→ " + Ui.Get(isDir ? TextId.ActFolderInB : TextId.ToB);
+                case ActionKind.NachA: return "← " + Ui.Get(isDir ? TextId.ActFolderInA : TextId.ToA);
+                case ActionKind.LoeschenA: return Ui.Get(TextId.ActDeleteInA);
+                case ActionKind.LoeschenB: return Ui.Get(TextId.ActDeleteInB);
+                case ActionKind.Konflikt: return Ui.Get(TextId.Conflict);
+                case ActionKind.UmbenennenA: return Ui.Get(isDir ? TextId.ActRenameFolderInA : TextId.ActRenameInA);
+                case ActionKind.UmbenennenB: return Ui.Get(isDir ? TextId.ActRenameFolderInB : TextId.ActRenameInB);
+                default: return Ui.Get(TextId.Skip);
             }
         }
 
@@ -1321,7 +1338,7 @@ namespace SyncPilot
                     else if (x.Chosen == ActionKind.Konflikt)
                     {
                         r.Conflicts++;
-                        log.Line("Konflikt, \u00fcbersprungen (" + job.Sides(x.Reason) + "): " + x.Rel);
+                        log.Line("Konflikt, übersprungen (" + job.Sides(x.ReasonDe) + "): " + x.Rel);
                     }
                 }
 
@@ -1603,7 +1620,7 @@ namespace SyncPilot
                     mtx = Ipc.Mutex(false, "Local\\SyncPilot_Job_" + job.Id);
                     try { own = mtx.WaitOne(0); }
                     catch (AbandonedMutexException) { own = true; }
-                    if (!own) throw new SyncException("Diese Aufgabe läuft bereits.");
+                    if (!own) throw new SyncException(Ui.Get(TextId.JobAlreadyRunning));
 
                     // Sperrdatei (gegen gleichzeitigen Abgleich von einem anderen PC); bei Run() schon vor der Analyse geholt
                     using (LockFiles lk = LockFiles.Acquire(job, false, 0, cancel, null, log))
@@ -1615,10 +1632,10 @@ namespace SyncPilot
                         {
                             scriptsRan = true;
                             int rc = Scripts.Run(job.ScriptBefore, job, "vor dem Kopieren", "", cancel, log,
-                                delegate (string l) { if (progress != null) progress(0, 0, "Skript vor dem Kopieren: " + l); });
+                                delegate (string l) { if (progress != null) progress(0, 0, Ui.Get(TextId.ScriptBeforeTitle) + ": " + l); });
                             if (cancel()) throw new OperationCanceledException();
                             if (rc != 0 && job.ScriptAbortOnError)
-                                throw new SyncException("Das Skript vor dem Kopieren meldet einen Fehler (Rückgabewert " + rc + ") – nicht synchronisiert.");
+                                throw new SyncException(Ui.Get(TextId.ScriptBeforeFailed, rc));
                             if (rc != 0) scriptError = "Skript vor dem Kopieren: Rückgabewert " + rc;
                         }
                         string afterResult = "Fehler";
@@ -1654,10 +1671,10 @@ namespace SyncPilot
                                 scriptsRan = true;
                                 // läuft auch nach einem Abbruch; "Abbrechen" während des Skripts beendet es aber
                                 bool cancelledBefore = cancel();
-                                if (progress != null) progress(0, 0, "Skript nach dem Kopieren läuft …");
+                                if (progress != null) progress(0, 0, Ui.Get(TextId.ScriptAfterRunning));
                                 int rc2 = Scripts.Run(job.ScriptAfter, job, "nach dem Kopieren", afterResult,
                                     delegate { return !cancelledBefore && cancel(); }, log,
-                                    delegate (string l) { if (progress != null) progress(0, 0, "Skript nach dem Kopieren: " + l); });
+                                    delegate (string l) { if (progress != null) progress(0, 0, Ui.Get(TextId.ScriptAfterTitle) + ": " + l); });
                                 if (rc2 != 0) scriptError = (scriptError != null ? scriptError + " · " : "") + "Skript nach dem Kopieren: Rückgabewert " + rc2;
                             }
                             // Ein Skriptfehler ist ein Fehler des Laufs: roter Status, Hinweis im Infobereich, Protokoll bleibt
@@ -1812,7 +1829,7 @@ namespace SyncPilot
         /// </summary>
         static void Reanalyze(Analysis an, Func<bool> cancel, Action<int, int, string> progress, Logger log)
         {
-            if (progress != null) progress(0, 0, "Lese nach dem Skript neu ein \u2026");
+            if (progress != null) progress(0, 0, Ui.Get(TextId.RereadAfterScript));
             Analysis fresh = Engine.Analyze(an.Job, cancel, delegate (string st) { if (progress != null) progress(0, 0, st); });
             Dictionary<string, PlanItem> manual = new Dictionary<string, PlanItem>(StringComparer.OrdinalIgnoreCase);
             foreach (PlanItem o in an.All) if (o.Chosen != o.Proposed) manual[o.Rel] = o;
@@ -1832,11 +1849,12 @@ namespace SyncPilot
             an.BytesA = fresh.BytesA; an.BytesB = fresh.BytesB;
             an.StateLost = fresh.StateLost;
             an.StateNote = fresh.StateNote;
+            an.StateNoteDe = fresh.StateNoteDe;
             an.Seconds += fresh.Seconds;
             log.Line("Nach dem Skript neu eingelesen: " + after + (after == 1 ? " Aktion" : " Aktionen") +
                      (after != before ? " (vorher " + before + ")" : ""));
             string warn = Engine.SafetyCheck(an);
-            if (warn != null && wasSafe) throw new SyncException("Sicherheitsstopp nach dem Skript: " + warn);
+            if (warn != null && wasSafe) throw new SyncException(Ui.Get(TextId.SafetyStopAfterScript) + " " + warn);
         }
 
         /// <summary>
@@ -1876,7 +1894,7 @@ namespace SyncPilot
             log.Line("Sync Pilot " + Version + " – Aufgabe: " + job.Name);
             log.Line(job.SideName(true) + ": " + job.FolderA + "  (" + an.FilesA.ToString("N0") + " Dateien, " + Fmt.Size(an.BytesA) + ")");
             log.Line(job.SideName(false) + ": " + job.FolderB + "  (" + an.FilesB.ToString("N0") + " Dateien, " + Fmt.Size(an.BytesB) + ")");
-            log.Line("Modus: " + job.ModeText + (job.IncludeSubdirs ? "" : ", ohne Unterordner") +
+            log.Line("Modus: " + job.ModeTextDe + (job.IncludeSubdirs ? "" : ", ohne Unterordner") +
                      (job.UseRecycleBin ? ", Löschen in den Papierkorb" : ", endgültig löschen"));
             foreach (string e in an.ScanErrors) log.Line("Warnung: " + e);
             if (an.LongPaths.Count > 0)
@@ -1886,7 +1904,7 @@ namespace SyncPilot
                 foreach (string rel in an.LongPaths.Take(20)) log.Line("Hinweis: langer Pfad: " + rel);
                 if (an.LongPaths.Count > 20) log.Line("Hinweis: … und " + (an.LongPaths.Count - 20) + " weitere");
             }
-            if (an.StateNote != null) log.Line("Hinweis: " + an.StateNote + (an.StateLost ? " Nur auf einer Seite vorhandene Einträge werden nicht kopiert, sondern als Frage gezeigt." : ""));
+            if (an.StateNote != null) log.Line("Hinweis: " + (an.StateNoteDe ?? an.StateNote) + (an.StateLost ? " Nur auf einer Seite vorhandene Einträge werden nicht kopiert, sondern als Frage gezeigt." : ""));
         }
 
         static string ResultText(HistoryEntry h)

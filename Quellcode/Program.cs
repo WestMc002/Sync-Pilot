@@ -45,7 +45,10 @@ namespace SyncPilot
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             // Laufzeitdaten einmalig von %APPDATA% nach %LOCALAPPDATA% übernehmen (gilt auch für Läufe ohne Fenster)
-            if (!args.Any(x => x.Equals("--screenshots", StringComparison.OrdinalIgnoreCase))) Store.Migrate();
+            bool shots = args.Any(x => x.Equals("--screenshots", StringComparison.OrdinalIgnoreCase));
+            if (!shots) Store.Migrate();
+            // Sprache der Oberfläche (Screenshots für GitHub immer deutsch)
+            Ui.Language = shots ? UiLanguage.DE : Ui.ParseLanguage(AppSettings.Current.Language);
             bool explorer = false, startSync = false;
             if (args.Length > 0)
             {

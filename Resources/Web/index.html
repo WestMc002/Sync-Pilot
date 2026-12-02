@@ -16,9 +16,9 @@
 <header class="top">
   <img class="appicon" src="/icon.png" alt="">
   <span class="title">Sync Pilot</span>
-  <button class="pill" id="version" type="button" aria-label="Info über Sync Pilot"></button>
+  <button class="pill" id="version" type="button" aria-label="Info über Sync Pilot" data-t-aria="aboutApp"></button>
   <span class="grow"></span>
-  <button class="icon-btn" id="logout" type="button" aria-label="Abmelden" hidden>
+  <button class="icon-btn" id="logout" type="button" aria-label="Abmelden" data-t-aria="logout" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></svg>
   </button>
 </header>
@@ -26,82 +26,82 @@
 <main id="app">
   <section id="view-login" class="view" hidden>
     <div class="card login">
-      <h1>Anmelden</h1>
-      <p class="muted">Am einfachsten: in Sync Pilot unter „Einstellungen“ den QR-Code anzeigen und mit dem Handy scannen. Oder hier das Kennwort für den Handy-Zugriff eingeben.</p>
+      <h1 data-t="signIn">Anmelden</h1>
+      <p class="muted" data-t="loginHint">Am einfachsten: in Sync Pilot unter „Einstellungen“ den QR-Code anzeigen und mit dem Handy scannen. Oder hier das Kennwort für den Handy-Zugriff eingeben.</p>
       <form id="login-form">
-        <label for="pw">Kennwort</label>
+        <label for="pw" data-t="password">Kennwort</label>
         <input id="pw" type="password" autocomplete="current-password" required>
         <p class="error" id="login-error" role="alert"></p>
-        <button class="btn primary" type="submit">Anmelden</button>
+        <button class="btn primary" type="submit" data-t="signIn">Anmelden</button>
       </form>
     </div>
   </section>
 
   <section id="view-jobs" class="view" hidden>
     <div class="h1row">
-      <h1>Aufgaben</h1>
-      <button id="auto-refresh" type="button" class="live" aria-pressed="true" title="Automatisch aktualisieren (alle 5 Sekunden)">
+      <h1 data-t="jobs">Aufgaben</h1>
+      <button id="auto-refresh" type="button" class="live" aria-pressed="true" title="Automatisch aktualisieren (alle 5 Sekunden)" data-t-title="autoRefresh">
         <span class="live-dot" aria-hidden="true"></span><span class="live-text">Live</span>
       </button>
-      <button id="refresh-now" type="button" class="icon-btn" aria-label="Jetzt aktualisieren" title="Jetzt aktualisieren" hidden>
+      <button id="refresh-now" type="button" class="icon-btn" aria-label="Jetzt aktualisieren" title="Jetzt aktualisieren" data-t-aria="refreshNow" data-t-title="refreshNow" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5"/></svg>
       </button>
     </div>
-    <div id="job-chips" class="chips" role="toolbar" aria-label="Filter"></div>
+    <div id="job-chips" class="chips" role="toolbar" aria-label="Filter" data-t-aria="filter"></div>
     <div id="group-run" class="card grouprun" role="status" hidden></div>
     <div id="jobs" class="list"></div>
   </section>
 
   <section id="view-analysis" class="view" hidden>
     <button class="back" type="button" data-go="jobs">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg> Aufgaben
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg> <span data-t="jobs">Aufgaben</span>
     </button>
     <h1 id="an-name"></h1>
     <p class="muted" id="an-status" role="status"></p>
     <div class="card sides">
-      <div><div class="label">ORDNER A</div><div class="path" id="an-a"></div><div class="muted small" id="an-sa"></div></div>
+      <div><div class="label" data-t="folderAUp">ORDNER A</div><div class="path" id="an-a"></div><div class="muted small" id="an-sa"></div></div>
       <div class="mode" id="an-mode"></div>
-      <div><div class="label">ORDNER B</div><div class="path" id="an-b"></div><div class="muted small" id="an-sb"></div></div>
+      <div><div class="label" data-t="folderBUp">ORDNER B</div><div class="path" id="an-b"></div><div class="muted small" id="an-sb"></div></div>
     </div>
     <div class="progress" id="an-progress" hidden><div id="an-bar"></div></div>
-    <div class="chips" id="an-filter" role="group" aria-label="Aktionen filtern"></div>
+    <div class="chips" id="an-filter" role="group" aria-label="Aktionen filtern" data-t-aria="filterActions"></div>
     <div id="an-items" class="list compact"></div>
     <p class="muted small" id="an-more"></p>
     <div class="actionbar">
       <div class="sum"><div id="an-sum1" class="strong"></div><div id="an-sum2" class="muted small"></div></div>
-      <button class="btn" type="button" id="an-reanalyze">Neu analysieren</button>
-      <button class="btn primary" type="button" id="an-sync">Synchronisieren</button>
-      <button class="btn" type="button" id="an-cancel" hidden>Abbrechen</button>
+      <button class="btn" type="button" id="an-reanalyze" data-t="reanalyze">Neu analysieren</button>
+      <button class="btn primary" type="button" id="an-sync" data-t="synchronize">Synchronisieren</button>
+      <button class="btn" type="button" id="an-cancel" hidden data-t="cancel">Abbrechen</button>
     </div>
   </section>
 
   <section id="view-history" class="view" hidden>
-    <h1>Verlauf</h1>
+    <h1 data-t="history">Verlauf</h1>
     <div id="history" class="list compact"></div>
   </section>
 
   <section id="view-log" class="view" hidden>
     <button class="back" type="button" data-go="history">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg> Verlauf
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg> <span data-t="history">Verlauf</span>
     </button>
     <h1 id="log-title"></h1>
     <p class="muted logsub" id="log-sub"></p>
     <div class="card logsum" id="log-sum" hidden></div>
     <div class="chips" id="log-chips"></div>
-    <input class="logsearch" id="log-search" type="search" placeholder="Datei oder Meldung suchen" autocomplete="off" hidden>
+    <input class="logsearch" id="log-search" type="search" placeholder="Datei oder Meldung suchen" data-t-ph="searchLog" autocomplete="off" hidden>
     <div class="loglist" id="log-list"></div>
     <button class="btn soft logmore" type="button" id="log-more" hidden></button>
-    <button class="btn soft logmore" type="button" id="log-raw">Als Text anzeigen</button>
+    <button class="btn soft logmore" type="button" id="log-raw" data-t="showAsText">Als Text anzeigen</button>
     <pre class="card log" id="log-text" hidden></pre>
   </section>
 </main>
 
 <nav class="tabs" id="tabs" hidden>
   <button type="button" data-go="jobs" class="active">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 8.55H17.75L14.3 5.1M21.2 15.45H5.75l3.45 3.45"/></svg><span>Aufgaben</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 8.55H17.75L14.3 5.1M21.2 15.45H5.75l3.45 3.45"/></svg><span data-t="jobs">Aufgaben</span>
   </button>
   <button type="button" data-go="history">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span>Verlauf</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span data-t="history">Verlauf</span>
   </button>
 </nav>
 
@@ -112,12 +112,12 @@
     <h3 id="info-title">Sync Pilot</h3>
     <p id="info-version" class="info-version"></p>
     <dl class="info-data">
-      <dt>Entwickler</dt><dd>Günther Schoder</dd>
+      <dt data-t="developer">Entwickler</dt><dd>Günther Schoder</dd>
       <dt>Website</dt><dd><a href="https://www.westmc002.de" target="_blank" rel="noopener">www.westmc002.de</a></dd>
-      <dt>Verbunden mit</dt><dd id="info-pc">–</dd>
+      <dt data-t="connectedTo">Verbunden mit</dt><dd id="info-pc">–</dd>
     </dl>
     <p id="copyright" class="muted small center">© Günther Schoder</p>
-    <button class="btn primary wide" type="button" id="info-close">Schließen</button>
+    <button class="btn primary wide" type="button" id="info-close" data-t="close">Schließen</button>
   </div>
 </div>
 
@@ -126,7 +126,7 @@
     <div class="sheet-title" id="sheet-title"></div>
     <div class="muted small" id="sheet-sub"></div>
     <div id="sheet-buttons"></div>
-    <button class="btn wide" type="button" id="sheet-close">Schließen</button>
+    <button class="btn wide" type="button" id="sheet-close" data-t="close">Schließen</button>
   </div>
 </div>
 

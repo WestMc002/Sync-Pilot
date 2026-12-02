@@ -104,7 +104,7 @@ namespace SyncPilot
                 }
                 catch { }
                 if (OrphanedHere(who, user, pid, start)) return null;
-                return (string.IsNullOrEmpty(who) ? "ein anderes Programm oder ein anderer PC" : who) + " (seit " + since + ")";
+                return Ui.Get(TextId.WhoSince, string.IsNullOrEmpty(who) ? Ui.Get(TextId.OtherProgramOrPc) : who, since);
             }
             catch { return null; }
         }
@@ -162,7 +162,7 @@ namespace SyncPilot
             if (p == null) return;
             string who = Owner(p);
             if (who != null)
-                throw new SyncException("Gesperrt: Diese Ordner werden gerade von " + who + " abgeglichen (Sperrdatei " + p + "). Bitte später erneut versuchen.");
+                throw new SyncException(Ui.Get(TextId.LockedBy, who, p) + " " + Ui.Get(TextId.TryLater));
         }
 
         /// <summary>
@@ -217,16 +217,15 @@ namespace SyncPilot
                     }
                     catch (UnauthorizedAccessException ex)
                     {
-                        throw new SyncException("Sperrdatei kann nicht angelegt werden (" + p + "): " + ex.Message);
+                        throw new SyncException(Ui.Get(TextId.LockCreateFailed, p) + " " + ex.Message);
                     }
-                    who = Owner(p) ?? "einem anderen PC";
+                    who = Owner(p) ?? Ui.Get(TextId.AnotherPc);
                 }
                 if (!wait || DateTime.UtcNow > until)
-                    throw new SyncException("Gesperrt: Diese Ordner werden gerade von " + who + " abgeglichen (Sperrdatei " + p + ")." +
-                        (waited ? " Wartezeit abgelaufen." : ""));
+                    throw new SyncException(Ui.Get(TextId.LockedBy, who, p) + (waited ? " " + Ui.Get(TextId.WaitExpired) : ""));
                 if (!waited && log != null) log.Line("Sperrdatei belegt von " + who + " – warte …");
                 waited = true;
-                if (status != null) status("Warte auf Sperrdatei (" + who + ") …");
+                if (status != null) status(Ui.Get(TextId.WaitingForLock, who));
                 for (int i = 0; i < 15; i++)
                 {
                     if (cancel != null && cancel()) throw new OperationCanceledException();
@@ -409,8 +408,7 @@ namespace SyncPilot
         public static void Offer(System.Windows.Forms.IWin32Window owner, string action)
         {
             if (string.IsNullOrEmpty(action) || action == "Nichts") return;
-            string what = action == "Herunterfahren" ? "Der PC wird heruntergefahren"
-                        : action == "Ruhezustand" ? "Der PC geht in den Ruhezustand" : "Der PC geht in den Energiesparmodus";
+            string what = Ui.Get(action == "Herunterfahren" ? TextId.PcShutsDown : action == "Ruhezustand" ? TextId.PcHibernates : TextId.PcSleeps);
             using (CountdownForm f = new CountdownForm(what, 60))
             {
                 if (f.ShowDialog(owner) != System.Windows.Forms.DialogResult.OK) return;
@@ -430,7 +428,7 @@ namespace SyncPilot
             }
             catch (Exception ex)
             {
-                MessageBox.Show(owner, action + " hat nicht geklappt:\n" + ex.Message, "Sync Pilot",
+                MessageBox.Show(owner, Ui.Get(TextId.XFailed, Ui.Get(action == "Herunterfahren" ? TextId.ShutDown : action == "Ruhezustand" ? TextId.Hibernate : TextId.Sleep)) + "\n" + ex.Message, "Sync Pilot",
                     System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
             }
         }
@@ -456,8 +454,8 @@ namespace SyncPilot
             ClientSize = new System.Drawing.Size(Theme.P(440), Theme.P(150));
             text = Ui.WrapLabel("", Theme.Body, Theme.Text, Theme.Bg);
             text.SetBounds(p, p, ClientSize.Width - 2 * p, Theme.P(48));
-            FlatButton now = new FlatButton("Jetzt", null, BtnKind.Secondary);
-            FlatButton stop = new FlatButton("Abbrechen", null, BtnKind.Primary);
+            FlatButton now = new FlatButton(Ui.Get(TextId.Now), null, BtnKind.Secondary);
+            FlatButton stop = new FlatButton(Ui.Get(TextId.Cancel), null, BtnKind.Primary);
             stop.Location = new System.Drawing.Point(ClientSize.Width - p - stop.Width, ClientSize.Height - p - stop.Height);
             now.Location = new System.Drawing.Point(stop.Left - Theme.P(8) - now.Width, stop.Top);
             now.Click += delegate { DialogResult = System.Windows.Forms.DialogResult.OK; };
@@ -483,7 +481,7 @@ namespace SyncPilot
 
         void Show_()
         {
-            text.Text = "Alle Aufgaben sind fertig. " + what + " in " + left + (left == 1 ? " Sekunde." : " Sekunden.");
+            text.Text = Ui.Get(left == 1 ? TextId.CountdownOne : TextId.CountdownMany, what, left);
         }
 
         protected override void Dispose(bool disposing)

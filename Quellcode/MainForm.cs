@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -111,6 +112,12 @@ namespace SyncPilot
         readonly InputBox search;
         BaseView current;
         bool closeAfterCancel;
+        // Fortschrittsleiste oben, solange Aufgaben im Hintergrund laufen (BatchRun, Zeitplan, Ereignis, Handy)
+        Panel runHost;
+        RunBar runBar;
+        System.Windows.Forms.Timer runTimer;
+        int runTicks;
+        string runBackground;
 
         public MainForm() : this(false) { }
 
@@ -133,7 +140,7 @@ namespace SyncPilot
             try { Jobs = Store.LoadJobs(); }
             catch (Exception ex)
             {
-                MessageBox.Show("Die Aufgaben konnten nicht geladen werden:\n" + ex.Message, "Sync Pilot",
+                MessageBox.Show(Ui.Get(TextId.JobsNotLoaded) + "\n" + ex.Message, "Sync Pilot",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Jobs = new List<SyncJob>();
             }
@@ -169,8 +176,8 @@ namespace SyncPilot
             search = new InputBox(false, false);
             search.BackColor = Theme.Surface2;
             search.Width = Theme.P(300);
-            search.Box.AccessibleName = "Aufgaben suchen";
-            search.Cue = "Aufgaben suchen \u2026";
+            search.Box.AccessibleName = Ui.Get(TextId.SearchJobs);
+            search.Cue = Ui.Get(TextId.SearchJobs) + " …";
             search.Box.TextChanged += delegate { if (current != null) current.ApplySearch(search.Text); };
             header.Controls.Add(search);
             header.Resize += delegate
@@ -194,7 +201,7 @@ namespace SyncPilot
                     using (Pen p = new Pen(Theme.Border)) e.Graphics.DrawLine(p, nav.Width - 1, 0, nav.Width - 1, nav.Height);
             };
             navMenu = NavButton("", "\uE700");
-            navMenu.AccessibleName = "Navigation aus- bzw. einklappen";
+            navMenu.AccessibleName = Ui.Get(TextId.NavToggle);
             navMenu.Click += delegate
             {
                 if (AppSettings.Current.NavPinned) SetNavPinned(false);
@@ -228,13 +235,13 @@ namespace SyncPilot
             nav.ControlAdded += delegate (object s, ControlEventArgs e) { HookNavHover(e.Control); };
             HookNavHover(nav);
             foreach (Control c in nav.Controls) HookNavHover(c); // ☰ und Stecknadel sind schon drin
-            navTasks = NavButton("Aufgaben", Theme.GSwitch);
-            navHistory = NavButton("Verlauf", Theme.GHistory);
-            navSettings = NavButton("Einstellungen", Theme.GSettings);
+            navTasks = NavButton(Ui.Get(TextId.NavJobs), Theme.GSwitch);
+            navHistory = NavButton(Ui.Get(TextId.NavHistory), Theme.GHistory);
+            navSettings = NavButton(Ui.Get(TextId.NavSettings), Theme.GSettings);
             navSettings.Click += delegate { Navigate(new SettingsView(this)); };
             // Komplett beenden (sonst schließt das X nur das Fenster und Sync Pilot läuft im Infobereich weiter)
-            navQuit = NavButton("Beenden", "\uE7E8");
-            navQuit.AccessibleName = "Sync Pilot beenden (Strg+Q)";
+            navQuit = NavButton(Ui.Get(TextId.Quit), "\uE7E8");
+            navQuit.AccessibleName = Ui.Get(TextId.QuitAccessible);
             navQuit.Click += delegate { ExitApp(); };
             navTasks.Click += delegate { ShowTasks(); };
             navHistory.Click += delegate { Navigate(new HistoryView(this)); };
@@ -260,6 +267,26 @@ namespace SyncPilot
             updateHost.Visible = false;
             updateHost.Controls.Add(updateBar);
             host.Controls.Add(updateHost);
+
+            // Fortschrittsleiste: auf allen Seiten außer „Aufgaben“ (dort zeigt der Streifen den Stand)
+            runBar = new RunBar();
+            runBar.Dock = DockStyle.Fill;
+            runBar.Show_.Click += delegate { ShowTasks(); };
+            runBar.Cancel.Click += delegate { BatchRun.RequestCancel(); UpdateRunBar(); };
+            runBar.Click += delegate { ShowTasks(); };
+            runHost = new Panel();
+            runHost.Dock = DockStyle.Top;
+            runHost.BackColor = Theme.Bg;
+            runHost.Padding = new Padding(Theme.P(28), Theme.P(16), Theme.P(28), 0);
+            runHost.Height = Theme.P(16) + runBar.Height;
+            runHost.Visible = false;
+            runHost.Controls.Add(runBar);
+            host.Controls.Add(runHost);
+            runTimer = new System.Windows.Forms.Timer();
+            runTimer.Interval = 50;
+            runTimer.Tick += delegate { UpdateRunBar(); };
+            runTimer.Start();
+            BatchRun.Finished += BatchFinished;
 
             // kurze Meldung oben im Inhalt (z. B. nach dem Speichern der Einstellungen), verschwindet nach einigen Sekunden
             noticeHost = new Panel();
@@ -328,10 +355,13 @@ namespace SyncPilot
             ContextMenuStrip m = mb.CreateMenu();
             trayMenu = m;
             trayBuilder = mb;
-            m.Items.Add(mb.Item("Sync Pilot \u00f6ffnen", MenuHelper.Sync, delegate { ShowFromTray(); }));
-            m.Items.Add(mb.Item("Einstellungen", MenuHelper.Settings, delegate { ShowFromTray(); Navigate(new SettingsView(this)); }));
+            trayOpenItem = mb.Item(Ui.Get(TextId.OpenSyncPilot), MenuHelper.Sync, delegate { ShowFromTray(); });
+            traySettingsItem = mb.Item(Ui.Get(TextId.NavSettings), MenuHelper.Settings, delegate { ShowFromTray(); Navigate(new SettingsView(this)); });
+            trayQuitItem = mb.Item(Ui.Get(TextId.Quit), '\uE711', delegate { ExitApp(); });
+            m.Items.Add(trayOpenItem);
+            m.Items.Add(traySettingsItem);
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(mb.Item("Beenden", '\uE711', delegate { ExitApp(); }));
+            m.Items.Add(trayQuitItem);
             tray.ContextMenuStrip = m;
             tray.MouseClick += delegate (object o, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowFromTray(); };
             // Klick auf den Update-Hinweis startet das Update (Globale Richtlinien, Updates)
@@ -384,7 +414,7 @@ namespace SyncPilot
                 ShowFromTray();
                 if (current != null && current.Busy)
                 {
-                    MessageBox.Show(this, "Es l\u00e4uft gerade noch ein Vorgang. Bitte die beiden Ordner danach erneut im Explorer w\u00e4hlen.",
+                    MessageBox.Show(this, Ui.Get(TextId.BusyPickAgain),
                         "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
@@ -392,8 +422,7 @@ namespace SyncPilot
                 {
                     string ja = Paths.TryResolve(j.FolderA), jb = Paths.TryResolve(j.FolderB);
                     if (!(ExplorerMenu.Same(ja, a) && ExplorerMenu.Same(jb, b)) && !(ExplorerMenu.Same(ja, b) && ExplorerMenu.Same(jb, a))) continue;
-                    DialogResult r = MessageBox.Show(this, "F\u00fcr diese beiden Ordner gibt es schon die Aufgabe \u201e" + j.Name + "\u201c.\n\n" +
-                        "Ja = diese Aufgabe jetzt analysieren\nNein = trotzdem eine neue Aufgabe anlegen",
+                    DialogResult r = MessageBox.Show(this, Ui.Get(TextId.PairExists, Ui.Quote(j.Name)),
                         "Sync Pilot", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                     if (r == DialogResult.Yes) { ShowAnalysis(j, false); return; }
                     if (r != DialogResult.No) return;
@@ -425,12 +454,12 @@ namespace SyncPilot
             SyncJob job = Jobs.Find(j => j.Id == id) ?? Jobs.Find(j => string.Equals(j.Name, id, StringComparison.OrdinalIgnoreCase));
             if (job == null)
             {
-                MessageBox.Show(this, "Die Aufgabe dieser Verknüpfung gibt es nicht mehr.", "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, Ui.Get(TextId.ShortcutJobGone), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             if (job.Disabled)
             {
-                MessageBox.Show(this, "Die Aufgabe \u201e" + job.Name + "\u201c ist deaktiviert.", "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, Ui.Get(TextId.JobDisabledX, Ui.Quote(job.Name)), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             ShowAnalysis(job, !analyzeOnly);
@@ -461,15 +490,15 @@ namespace SyncPilot
         void ExitApp()
         {
             if (RemoteRun.SomeBusy &&
-                MessageBox.Show("Am Handy wurde ein Abgleich gestartet, der noch l\u00e4uft. Trotzdem beenden?", "Sync Pilot",
+                MessageBox.Show(Ui.Get(TextId.PhoneRunBusyQuit), "Sync Pilot",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
             string[] busyNames = Triggers.BusyNames;
             if (busyNames.Length > 0 &&
                 MessageBox.Show((busyNames.Length == 1
-                        ? "Der automatisch gestartete Abgleich \u201e" + busyNames[0] + "\u201c l\u00e4uft noch."
-                        : "Diese automatisch gestarteten Abgleiche laufen noch: " + string.Join(", ", Array.ConvertAll(busyNames, n => "\u201e" + n + "\u201c")) + ".") +
-                    "\n\nAbbrechen und beenden?", "Sync Pilot",
+                        ? Ui.Get(TextId.AutoRunBusyOne, Ui.Quote(busyNames[0]))
+                        : Ui.Get(TextId.AutoRunBusyMany, string.Join(", ", Array.ConvertAll(busyNames, n => Ui.Quote(n))))) +
+                    "\n\n" + Ui.Get(TextId.CancelAndQuit), "Sync Pilot",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
             exitRequested = true;
@@ -518,6 +547,38 @@ namespace SyncPilot
             return b;
         }
 
+        /// <summary>
+        /// Sprache wurde in den Einstellungen geändert: feste Texte des Hauptfensters (Navigation, Suche, Kopf, Infobereich,
+        /// Hinweisleiste) neu setzen. Die Seiten selbst werden beim nächsten Aufruf neu aufgebaut.
+        /// </summary>
+        public void RefreshLanguage()
+        {
+            navTasks.Text = Ui.Get(TextId.NavJobs);
+            navTasks.AccessibleName = navTasks.Text;
+            navHistory.Text = Ui.Get(TextId.NavHistory);
+            navHistory.AccessibleName = navHistory.Text;
+            navSettings.Text = Ui.Get(TextId.NavSettings);
+            navSettings.AccessibleName = navSettings.Text;
+            navQuit.Text = Ui.Get(TextId.Quit);
+            navQuit.AccessibleName = Ui.Get(TextId.QuitAccessible);
+            navMenu.AccessibleName = Ui.Get(TextId.NavToggle);
+            search.Box.AccessibleName = Ui.Get(TextId.SearchJobs);
+            search.Cue = Ui.Get(TextId.SearchJobs) + " …";
+            if (trayOpenItem != null)
+            {
+                trayOpenItem.Text = Ui.Get(TextId.OpenSyncPilot);
+                traySettingsItem.Text = Ui.Get(TextId.NavSettings);
+                trayQuitItem.Text = Ui.Get(TextId.Quit);
+            }
+            updateBar.Install.Text = Ui.Get(TextId.UpdateNow);
+            updateBar.Page.Text = Ui.Get(TextId.ReleasePage);
+            updateBar.Later.Text = Ui.Get(TextId.Later);
+            if (available != null && updateHost.Visible) ShowUpdateBar(true);
+            UpdateTrayMenu();
+            ApplyNav();
+            header.Invalidate();
+        }
+
         void SetNavPinned(bool pinned)
         {
             AppSettings.Current.NavPinned = pinned;
@@ -538,7 +599,7 @@ namespace SyncPilot
             nav.BringToFront();
             navPin.Visible = open;
             navPin.Glyph = pinned ? "\uE77A" : "\uE718";
-            navPin.AccessibleName = pinned ? "Navigation lösen (einklappbar)" : "Navigation anpinnen";
+            navPin.AccessibleName = pinned ? Ui.Get(TextId.NavUnpin) : Ui.Get(TextId.NavPin);
             nav.Invalidate();
             LayoutNav();
         }
@@ -566,7 +627,7 @@ namespace SyncPilot
 
         // Kopf: Programm-Icon, Name, Versions-Plakette (Klick oeffnet das Info-Fenster)
         /// <summary>Kurze Erklärung unter dem Programmnamen (wie in den anderen Programmen).</summary>
-        public const string Subtitle = "Ordner abgleichen, sichern und spiegeln";
+        public static string Subtitle { get { return Ui.Get(TextId.Subtitle); } }
 
         // Einheitlicher Kopf (Globale Richtlinien, Vorlage Wake on LAN): Icon links, daneben Name und Erklärung als Block
         // mittig zum Icon; Versions-Pille 12 × Skalierung rechts neben dem Namen (wie Wake on LAN), senkrecht mittig zum Namen
@@ -598,7 +659,7 @@ namespace SyncPilot
                 // Versions-Plakette nach globaler Vorgabe (Referenz Wake on LAN ab 1.42, HeaderPanel): 12 neben dem Namen
                 // (Textende, NoPadding), Höhe 21, Schrift 10,5 px, Innenabstand je 8, senkrecht mittig zum Namen;
                 // Farben wie die Referenz (14 % bzw. 38 % Akzentfarbe); Klick öffnet das Info-Fenster
-                string v = "Version " + AppInfo.Version;
+                string v = Ui.Get(TextId.VersionX, AppInfo.Version);
                 Size vs = TextRenderer.MeasureText(g, v, fPill, Size.Empty, flags);
                 int ph = (int)Math.Round(21 * k), pw = vs.Width + (int)Math.Round(16 * k);
                 Rectangle r = new Rectangle(tx + ts.Width + (int)Math.Round(12 * k), top + (ts.Height - ph) / 2, pw, ph);
@@ -637,22 +698,21 @@ namespace SyncPilot
             StringBuilder t = new StringBuilder();
             if (changed.Count > 0)
             {
-                t.Append("Diese Aufgaben oder ihre Skriptdateien wurden seit der letzten Bestätigung geändert:\n");
+                t.Append(Ui.Get(TextId.SealChanged) + "\n");
                 foreach (SyncJob j in changed) t.Append("  \u2022 " + j.Name + "\n");
-                t.Append("\nHast du das nicht selbst getan, kann es ein anderes Programm gewesen sein. Mit Administratorrechten laufen sie " +
-                         "erst wieder, wenn du sie bestätigst. Bitte vorher öffnen und Ordner und Skripte prüfen.\n\n");
+                t.Append("\n" + Ui.Get(TextId.SealChangedHint) + "\n\n");
             }
             if (fresh.Count > 0)
             {
                 t.Append(Elevation.IsAdmin && fresh.Count > 1
-                    ? "Sync Pilot läuft als Administrator. Damit Aufgaben so laufen dürfen, müssen sie einmal bestätigt werden – noch nicht bestätigt sind:\n"
-                    : "Diese Aufgaben können mit Administratorrechten laufen und sind dafür noch nicht bestätigt:\n");
+                    ? Ui.Get(TextId.SealFreshAdmin) + "\n"
+                    : Ui.Get(TextId.SealFresh) + "\n");
                 // lange Listen kürzen, sonst wird das Fenster höher als der Bildschirm
                 for (int i = 0; i < fresh.Count && i < 12; i++) t.Append("  \u2022 " + fresh[i].Name + "\n");
-                if (fresh.Count > 12) t.Append("  \u2026 und " + (fresh.Count - 12) + " weitere\n");
+                if (fresh.Count > 12) t.Append("  … " + Ui.Get(TextId.AndMore, fresh.Count - 12) + "\n");
                 t.Append("\n");
             }
-            t.Append("Jetzt bestätigen?");
+            t.Append(Ui.Get(TextId.ConfirmNow));
             bool warn = changed.Count > 0;
             if (MessageBox.Show(this, t.ToString(), "Sync Pilot", MessageBoxButtons.YesNo,
                     warn ? MessageBoxIcon.Warning : MessageBoxIcon.Question,
@@ -660,7 +720,7 @@ namespace SyncPilot
             List<SyncJob> all = new List<SyncJob>(fresh);
             all.AddRange(changed);
             string err = JobSeal.Save(all);
-            if (err != null) MessageBox.Show(this, "Die Bestätigung konnte nicht gespeichert werden:\n\n" + err, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (err != null) MessageBox.Show(this, Ui.Get(TextId.SealSaveFailed) + "\n\n" + err, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         protected override void OnShown(EventArgs e)
@@ -694,7 +754,7 @@ namespace SyncPilot
         {
             if (current != null && current.Busy)
             {
-                MessageBox.Show("Es läuft gerade noch ein Vorgang. Bitte warten oder zuerst abbrechen.",
+                MessageBox.Show(Ui.Get(TextId.BusyWaitOrCancel),
                     "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 v.Dispose();
                 return false;
@@ -710,7 +770,9 @@ namespace SyncPilot
             v.Dock = DockStyle.Fill;
             host.Controls.Add(v);
             if (noticeHost != null) noticeHost.SendToBack();
+            runHost.SendToBack();
             updateHost.SendToBack(); // Update-Hinweis zuerst andocken (oben), die Seite füllt den Rest
+            UpdateRunBar();
             if (old != null)
             {
                 host.Controls.Remove(old);
@@ -736,8 +798,8 @@ namespace SyncPilot
         {
             if (current == null || !current.HasChanges) return true;
             if (!Visible) Show();
-            string page = current.PageTitle.Length > 0 ? " \u201e" + current.PageTitle + "\u201c" : "";
-            if (MessageBox.Show(this, "Die \u00c4nderungen auf der Seite" + page + " sind noch nicht gespeichert.\n\n\u00c4nderungen verwerfen?",
+            string page = current.PageTitle.Length > 0 ? " " + Ui.Quote(current.PageTitle) : "";
+            if (MessageBox.Show(this, Ui.Get(TextId.UnsavedPage, page),
                     "Sync Pilot", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return false;
             current.DropChanges();
@@ -758,13 +820,12 @@ namespace SyncPilot
         {
             if (Demo.Active || Elevation.IsAdmin) return true;
             List<string> names = new List<string>();
-            foreach (SyncJob j in jobs) if (j.RunAsAdmin) names.Add("\u201e" + j.Name + "\u201c");
+            foreach (SyncJob j in jobs) if (j.RunAsAdmin) names.Add(Ui.Quote(j.Name));
             if (names.Count == 0) return true;
             DialogResult r = MessageBox.Show(this,
-                (names.Count == 1 ? "Die Aufgabe " + names[0] + " soll" : "Die Aufgaben " + string.Join(", ", names.ToArray()) + " sollen") +
-                " mit Administratorrechten laufen, Sync Pilot l\u00e4uft aber ohne.\n\n" +
-                "Sync Pilot jetzt als Administrator neu starten?" + (pending == null ? " Danach bitte erneut starten." : "") + "\n\n" +
-                "\u201eNein\u201c f\u00fchrt sie ohne Administratorrechte aus \u2013 Befehle wie net stop schlagen dann fehl.",
+                (names.Count == 1 ? Ui.Get(TextId.AdminJobOne, names[0]) : Ui.Get(TextId.AdminJobMany, string.Join(", ", names.ToArray()))) + "\n\n" +
+                Ui.Get(TextId.AskRestartAdmin) + (pending == null ? " " + Ui.Get(TextId.ThenStartAgain) : "") + "\n\n" +
+                Ui.Get(TextId.NoRunsWithoutAdmin),
                 "Sync Pilot", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (r == DialogResult.No) return true;
             if (r != DialogResult.Yes) return false;
@@ -779,7 +840,7 @@ namespace SyncPilot
             if (!Elevation.Restart(""))
             {
                 if (pending != null) Shortcuts.TakePending();
-                MessageBox.Show(this, "Sync Pilot wurde nicht als Administrator gestartet \u2013 Windows hat nicht best\u00e4tigt.",
+                MessageBox.Show(this, Ui.Get(TextId.AdminNotConfirmed),
                     "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -822,7 +883,7 @@ namespace SyncPilot
         /// <summary>Screenshots: Info-Fenster zeigt einen geprüften Stand, keine Hinweisleiste.</summary>
         public static UpdateStatus DemoUpdateStatus
         {
-            get { return new UpdateStatus(UpdateKind.Current, "Aktuell", "Zuletzt geprüft " + DateTime.Now.ToString("dd.MM.yyyy")); }
+            get { return new UpdateStatus(UpdateKind.Current, Ui.Get(TextId.UpToDate), Ui.Get(TextId.LastChecked, Ui.Date(DateTime.Now))); }
         }
 
         string updateError, updateErrorMore; // Kurzmeldung bzw. technischer Originaltext (für „Details“)
@@ -831,27 +892,27 @@ namespace SyncPilot
         {
             if (Demo.Active) return DemoUpdateStatus;
             DateTime lastCheck = AppSettings.Current.LastUpdateCheck;
-            string last = lastCheck == DateTime.MinValue ? "" : "Zuletzt geprüft " + lastCheck.ToLocalTime().ToString("dd.MM.yyyy");
+            string last = lastCheck == DateTime.MinValue ? "" : Ui.Get(TextId.LastChecked, Ui.Date(lastCheck.ToLocalTime()));
             if (available != null)
             {
                 if (available.Problem != null)
                 {
                     // neue Version da, aber nicht (gültig) signiert bzw. ohne passendes ZIP: wird nicht installiert
-                    UpdateStatus unsigned = new UpdateStatus(UpdateKind.Available, "Version " + available.Version + " verfügbar", available.Problem);
+                    UpdateStatus unsigned = new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, available.Version), available.Problem);
                     unsigned.More = available.ProblemDetail;
                     return unsigned;
                 }
-                return new UpdateStatus(UpdateKind.Available, "Version " + available.Version + " verfügbar", last);
+                return new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, available.Version), last);
             }
-            if (updateError == Updater.NoRelease) return new UpdateStatus(UpdateKind.Unknown, "Nur Vorabversionen", "Noch keine fertige Version.");
+            if (updateError == Updater.NoRelease) return new UpdateStatus(UpdateKind.Unknown, Ui.Get(TextId.OnlyPreviews), Ui.Get(TextId.NoFinalVersion));
             if (updateError != null)
             {
-                UpdateStatus failed = new UpdateStatus(UpdateKind.Failed, "Prüfung nicht möglich", updateError);
+                UpdateStatus failed = new UpdateStatus(UpdateKind.Failed, Ui.Get(TextId.CheckNotPossible), updateError);
                 failed.More = updateErrorMore;
                 return failed;
             }
-            if (lastCheck == DateTime.MinValue) return new UpdateStatus(UpdateKind.Unknown, "Noch nicht geprüft", "");
-            return new UpdateStatus(UpdateKind.Current, "Aktuell", last);
+            if (lastCheck == DateTime.MinValue) return new UpdateStatus(UpdateKind.Unknown, Ui.Get(TextId.NotCheckedYet), "");
+            return new UpdateStatus(UpdateKind.Current, Ui.Get(TextId.UpToDate), last);
         }
 
         // Neueste Version auf GitHub abfragen. Beim Start (manual = false) höchstens alle 20 Stunden und still.
@@ -866,7 +927,7 @@ namespace SyncPilot
         {
             more = ex.Data["Detail"] as string;
             string msg = ex.Message ?? "";
-            if (msg == Updater.NoRelease || msg == "Antwort unlesbar." || more != null) { brief = msg; return; }
+            if (msg == Updater.NoRelease || msg == Ui.Get(TextId.NetUnreadable) || more != null) { brief = msg; return; }
             brief = ""; // unbekannt: kein doppeltes „Prüfung fehlgeschlagen.“, der Text steht unter „Details“
             more = msg.Length > 0 ? msg : ex.GetType().Name;
         }
@@ -902,8 +963,8 @@ namespace SyncPilot
                     {
                         balloonShownFor = release.Version;
                         balloonIsUpdate = true;
-                        tray.ShowBalloonTip(10000, "Sync Pilot " + release.Version + " ist verfügbar",
-                            "Klicken, um das Update zu installieren.", ToolTipIcon.Info);
+                        tray.ShowBalloonTip(10000, Ui.Get(TextId.BalloonAvailable, release.Version),
+                            Ui.Get(TextId.BalloonClickToInstall), ToolTipIcon.Info);
                     }
                 }
                 else
@@ -931,8 +992,8 @@ namespace SyncPilot
                 string blocker = Updater.InstallBlocker();
                 // im Projektordner wird nie ersetzt: "Jetzt aktualisieren" öffnet dort die Release-Seite
                 updateBar.Install.Enabled = true;
-                updateTips.SetToolTip(updateBar.Install, blocker != null ? blocker + " Öffnet die Release-Seite." :
-                    "ZIP herunterladen, Sync Pilot beenden, EXE und Liesmich ersetzen und neu starten.\r\nEinstellungen bleiben erhalten.");
+                updateTips.SetToolTip(updateBar.Install, blocker != null ? blocker + " " + Ui.Get(TextId.OpensReleasePage) :
+                    Ui.Get(TextId.TipUpdateBar));
             }
             bool wasVisible = updateHost.Visible;
             updateHost.Visible = show;
@@ -959,12 +1020,14 @@ namespace SyncPilot
             notice.ForeColor = ok ? Theme.Ok : Theme.Warn;
             noticeHost.Visible = true;
             noticeHost.SendToBack();
+            runHost.SendToBack();
             updateHost.SendToBack();
             noticeTimer.Stop();
             noticeTimer.Start();
         }
         ContextMenuStrip trayMenu;
         ModernMenuBuilder trayBuilder;
+        GlyphMenuItem trayOpenItem, traySettingsItem, trayQuitItem;
         ToolStripItem trayUpdateItem, trayUpdateSep;
         string balloonShownFor;   // Hinweis am Infobereich: einmal je Version und Programmstart
         bool balloonIsUpdate;
@@ -975,7 +1038,7 @@ namespace SyncPilot
             if (trayMenu == null) return;
             if (trayUpdateItem != null) { trayMenu.Items.Remove(trayUpdateItem); trayMenu.Items.Remove(trayUpdateSep); trayUpdateItem = trayUpdateSep = null; }
             if (available == null) return;
-            GlyphMenuItem it = trayBuilder.Item("Update auf " + available.Version + " installieren \u2026", '\uE896', async delegate
+            GlyphMenuItem it = trayBuilder.Item(Ui.Get(TextId.TrayInstallUpdate, available.Version) + " …", '\uE896', async delegate
             {
                 ShowFromTray();
                 await InstallUpdate();
@@ -1002,7 +1065,7 @@ namespace SyncPilot
         void TryAutoUpdate()
         {
             if (available == null || updating || !AppSettings.Current.AutoUpdate) return;
-            bool busy = (current != null && current.Busy) || RemoteRun.SomeBusy || Triggers.SomeBusy ||
+            bool busy = (current != null && current.Busy) || BatchRun.Active || RemoteRun.SomeBusy || Triggers.SomeBusy ||
                         (current != null && current.HasChanges) || DialogOpen();
             if (busy)
             {
@@ -1041,16 +1104,16 @@ namespace SyncPilot
             if (available.Problem != null || string.IsNullOrEmpty(available.ZipUrl))
             {
                 if (automatic) return;
-                if (MessageBox.Show(this, "Sync Pilot installiert dieses Update nicht: " + (available.Problem ?? Updater.NoZip) +
-                        (string.IsNullOrEmpty(available.ProblemDetail) ? "" : "\n\n" + available.ProblemDetail) + "\n\nRelease-Seite auf GitHub öffnen?",
+                if (MessageBox.Show(this, Ui.Get(TextId.UpdateNotInstalledBecause, available.Problem ?? Updater.NoZip) +
+                        (string.IsNullOrEmpty(available.ProblemDetail) ? "" : "\n\n" + available.ProblemDetail) + "\n\n" + Ui.Get(TextId.AskOpenReleasePage),
                         "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                     OpenReleasePage();
                 return;
             }
-            if ((current != null && current.Busy) || RemoteRun.SomeBusy || Triggers.SomeBusy)
+            if ((current != null && current.Busy) || BatchRun.Active || RemoteRun.SomeBusy || Triggers.SomeBusy)
             {
                 if (automatic) { TryAutoUpdate(); return; }
-                MessageBox.Show(this, "Es läuft gerade ein Abgleich. Bitte warten, bis er fertig ist, und dann aktualisieren.", "Update",
+                MessageBox.Show(this, Ui.Get(TextId.SyncRunningUpdateLater), "Update",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -1063,7 +1126,7 @@ namespace SyncPilot
                 return;
             }
             if (blocker != null) { if (!automatic) OpenReleasePage(); return; }
-            if (!automatic && MessageBox.Show(this, "Sync Pilot wird beendet, auf Version " + available.Version + " aktualisiert und neu gestartet. Einstellungen bleiben erhalten.",
+            if (!automatic && MessageBox.Show(this, Ui.Get(TextId.AskUpdateNow, available.Version),
                     "Update", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
                 return;
             updating = true;
@@ -1077,16 +1140,16 @@ namespace SyncPilot
             {
                 while (RunsBusy())
                 {
-                    updateBar.Text = "Update wartet, bis der laufende Abgleich fertig ist …";
+                    updateBar.Text = Ui.Get(TextId.UpdateWaitsForSync);
                     await Task.Delay(1000);
                 }
                 ReleaseInfo rel = available;
                 bool hidden = !Visible; // im Infobereich: nach dem Update wieder dort starten
                 await Updater.Install(rel, delegate (int percent)
                 {
-                    try { BeginInvoke(new Action(delegate { updateBar.Text = "Lade Version " + rel.Version + " … " + percent + " %"; })); } catch { }
+                    try { BeginInvoke(new Action(delegate { updateBar.Text = Ui.Get(TextId.DownloadingVersion, rel.Version, percent); })); } catch { }
                 }, hidden);
-                updateBar.Text = "Update wird installiert – Sync Pilot startet gleich neu.";
+                updateBar.Text = Ui.Get(TextId.UpdateInstalling);
                 exiting = true;
                 ExitForUpdate(automatic);
                 if (!IsDisposed && !exitRequested) exiting = false; // Beenden abgebrochen: Abgleiche wieder zulassen
@@ -1117,7 +1180,7 @@ namespace SyncPilot
         /// <summary>Läuft in diesem Programm gerade ein Abgleich (Oberfläche, Handy, Überwachung)?</summary>
         bool RunsBusy()
         {
-            return Runner.ActiveRuns > 0 || (current != null && current.Busy) || RemoteRun.SomeBusy || Triggers.SomeBusy;
+            return Runner.ActiveRuns > 0 || BatchRun.Active || (current != null && current.Busy) || RemoteRun.SomeBusy || Triggers.SomeBusy;
         }
 
         /// <summary>Ganz beenden (nicht nur in den Infobereich), damit das Hilfsskript die EXE ersetzen kann.</summary>
@@ -1140,16 +1203,16 @@ namespace SyncPilot
             if (result.StartsWith("OK"))
             {
                 string v = result.Substring(2).Trim();
-                if (tray != null) { balloonIsUpdate = false; tray.ShowBalloonTip(6000, "Sync Pilot", "Update auf Version " + v + " installiert.", ToolTipIcon.Info); }
+                if (tray != null) { balloonIsUpdate = false; tray.ShowBalloonTip(6000, "Sync Pilot", Ui.Get(TextId.UpdateInstalledX, v), ToolTipIcon.Info); }
                 return;
             }
             Updater.ErrorLog(result);
             if (result.StartsWith("ZURUECK"))
             {
-                if (tray != null) { balloonIsUpdate = false; tray.ShowBalloonTip(6000, "Sync Pilot", "Vorherige Version wiederhergestellt.", ToolTipIcon.Info); }
+                if (tray != null) { balloonIsUpdate = false; tray.ShowBalloonTip(6000, "Sync Pilot", Ui.Get(TextId.PreviousRestored), ToolTipIcon.Info); }
                 return;
             }
-            MessageBox.Show(this, "Update nicht installiert – die bisherige Version läuft weiter. Einzelheiten stehen im Fehlerprotokoll.",
+            MessageBox.Show(this, Ui.Get(TextId.UpdateNotInstalledLog),
                 "Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
@@ -1169,7 +1232,7 @@ namespace SyncPilot
                     if (tray != null && !h.Cancelled && (!h.IsOk || (h.Result ?? "").StartsWith("Stand fehlte")))
                     {
                         balloonIsUpdate = false;
-                        tray.ShowBalloonTip(5000, "Sync Pilot: " + job.Name, reason + " \u2013 " + (h.Result ?? "Fehler"), ToolTipIcon.Warning);
+                        tray.ShowBalloonTip(5000, "Sync Pilot: " + job.Name, reason + " – " + (h.Result ?? Ui.Get(TextId.Error)), ToolTipIcon.Warning);
                     }
                 }));
             }
@@ -1182,12 +1245,13 @@ namespace SyncPilot
             try { Store.SaveJobs(Jobs); }
             catch (Exception ex)
             {
-                MessageBox.Show("Speichern fehlgeschlagen:\n" + ex.Message, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(Ui.Get(TextId.SaveFailed) + "\n" + ex.Message, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
         public void DeleteJob(SyncJob job)
         {
+            BatchRun.Remove(job.Id);
             Scheduler.Remove(job);
             StateStore.Delete(job.Id);
             Jobs.Remove(job);
@@ -1196,7 +1260,78 @@ namespace SyncPilot
 
         public void ViewIdle()
         {
-            if (closeAfterCancel) BeginInvoke(new Action(Close));
+            if (closeAfterCancel && !BatchRun.Active && (current == null || !current.Busy)) BeginInvoke(new Action(Close));
+        }
+
+        /// <summary>
+        /// Fortschrittsleiste oben: Stand von „Alle synchronisieren“ usw. (mit Abbrechen) bzw. Läufe von Zeitplan,
+        /// Ereignis oder Handy. Auf der Seite „Aufgaben“ ausgeblendet – dort zeigt der Streifen den Stand.
+        /// </summary>
+        void UpdateRunBar()
+        {
+            if (runHost == null || IsDisposed) return;
+            bool viewBusy = current != null && current.Busy;
+            string l1 = null, l2 = "";
+            double frac = -1;
+            bool batch = BatchRun.Active;
+            if (batch)
+            {
+                int d, t;
+                BatchRun.Progress(out d, out t);
+                l1 = BatchRun.Cancelling ? Ui.Get(TextId.Cancelling) : BatchRun.Status;
+                if (t > 1)
+                {
+                    l2 = Ui.Get(TextId.RunBarJobXofY, Math.Min(d + 1, t), t);
+                    frac = (double)d / t;
+                }
+            }
+            else if (!viewBusy)
+            {
+                // Läufe ohne eigene Anzeige: etwa alle halbe Sekunde nachsehen
+                if (runTicks++ % 10 == 0)
+                {
+                    string[] names = Jobs.Where(j => Runner.IsRunning(j.Id)).Select(j => j.Name).ToArray();
+                    runBackground = names.Length == 0 ? null : string.Join(", ", names);
+                }
+                if (runBackground != null)
+                {
+                    l1 = Ui.Get(TextId.RunningX, runBackground);
+                    l2 = Ui.Get(TextId.RunBarBackground);
+                }
+            }
+            bool show = l1 != null && current != null && current.NavKey != "tasks";
+            if (show)
+            {
+                runBar.Cancel.Visible = batch;
+                runBar.Cancel.Enabled = batch && !BatchRun.Cancelling;
+                runBar.SetState(l1, l2, frac);
+                runBar.Step();
+            }
+            if (show != runHost.Visible)
+            {
+                runHost.Visible = show;
+                if (show)
+                {
+                    runBar.PerformLayout();
+                    if (noticeHost != null) noticeHost.SendToBack();
+                    runHost.SendToBack();
+                    if (updateHost.Visible) updateHost.SendToBack();
+                }
+            }
+        }
+
+        /// <summary>„Alle synchronisieren“ usw. ist fertig: Ergebnis zeigen, ggf. herunterfahren bzw. Fenster schließen.</summary>
+        void BatchFinished(string text, bool cancelled, bool all)
+        {
+            if (IsDisposed) return;
+            UpdateRunBar();
+            TasksView tv = current as TasksView;
+            if (tv != null) tv.BatchEnded(text);
+            else ShowNotice(text, BatchRun.LastOk);
+            UpdateTray();
+            if (closeAfterCancel) { ViewIdle(); return; }
+            // Einstellung "Nach „Alle synchronisieren“": herunterfahren bzw. schlafen legen (mit Countdown)
+            if (!cancelled && all) PowerAfter.Offer(this, AppSettings.Current.AfterAll);
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -1224,19 +1359,20 @@ namespace SyncPilot
                 {
                     trayHintShown = true;
                     balloonIsUpdate = false;
-                    tray.ShowBalloonTip(3000, "Sync Pilot", "L\u00e4uft im Infobereich weiter. Beenden \u00fcber das Symbol (Rechtsklick).", ToolTipIcon.Info);
+                    tray.ShowBalloonTip(3000, "Sync Pilot", Ui.Get(TextId.RunsInTray), ToolTipIcon.Info);
                 }
                 return;
             }
-            if (current != null && current.Busy)
+            if ((current != null && current.Busy) || BatchRun.Active)
             {
-                DialogResult r = MessageBox.Show("Es läuft noch ein Vorgang. Abbrechen und beenden?", "Sync Pilot",
+                DialogResult r = MessageBox.Show(Ui.Get(TextId.BusyCancelQuit), "Sync Pilot",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 e.Cancel = true;
                 if (r == DialogResult.Yes)
                 {
                     closeAfterCancel = true;
-                    current.RequestCancel();
+                    if (current != null && current.Busy) current.RequestCancel();
+                    BatchRun.RequestCancel();
                 }
                 return;
             }

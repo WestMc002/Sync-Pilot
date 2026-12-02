@@ -308,7 +308,7 @@ namespace SyncPilot
 
         private AboutDialog(Form owner, UpdateHooks updates)
         {
-            Text = "Info über Sync Pilot";
+            Text = Ui.Get(TextId.AboutTitle);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             // Normaler Rahmen wie bei den Hauptfenstern (Icon mit gleichem Abstand), Größe bleibt fest
             FormBorderStyle = FormBorderStyle.Sizable;
@@ -335,7 +335,7 @@ namespace SyncPilot
 
             Controls.Add(CenterLabel("Sync Pilot", new Font("Segoe UI Semibold", 15f), Theme.Text, y, S(36), W));
             y += S(38);
-            Controls.Add(CenterLabel("Version " + AppInfo.Version, new Font("Segoe UI", 10.5f), Theme.AccentSoftText, y, S(26), W));
+            Controls.Add(CenterLabel(Ui.Get(TextId.VersionX, AppInfo.Version), new Font("Segoe UI", 10.5f), Theme.AccentSoftText, y, S(26), W));
             y += S(40);
 
             // ---------- Karte mit Eckdaten ----------
@@ -351,12 +351,12 @@ namespace SyncPilot
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             ModernToolTip tip = new ModernToolTip();
             string built;
-            try { built = File.GetLastWriteTime(Application.ExecutablePath).ToString("dd.MM.yyyy"); }
+            try { built = Ui.Date(File.GetLastWriteTime(Application.ExecutablePath)); }
             catch { built = "-"; }
-            AddRow(table, tip, "Entwickler", "Günther Schoder");
-            AddRow(table, tip, "Erstellt", built);
-            AddRow(table, tip, "Farbschema", (Theme.Dark ? "dunkel" : "hell") + " (folgt Windows)");
-            AddRow(table, tip, "Programm", Demo.Active ? @"C:\Tools\Sync Pilot" : Application.StartupPath); // Screenshots: kein privater Pfad
+            AddRow(table, tip, Ui.Get(TextId.Developer), "Günther Schoder");
+            AddRow(table, tip, Ui.Get(TextId.Built), built);
+            AddRow(table, tip, Ui.Get(TextId.ColorScheme), Ui.Get(Theme.Dark ? TextId.SchemeDark : TextId.SchemeLight));
+            AddRow(table, tip, Ui.Get(TextId.ProgramFolder), Demo.Active ? @"C:\Tools\Sync Pilot" : Application.StartupPath); // Screenshots: kein privater Pfad
             card.Controls.Add(table);
             if (updates != null)
             {
@@ -368,15 +368,15 @@ namespace SyncPilot
             y += card.Height + S(24);
 
             // ---------- Knöpfe ----------
-            ModernButton manual = new ModernButton("Anleitung", MenuHelper.Document, false);
-            manual.Click += delegate { Open(Path.Combine(Application.StartupPath, "Liesmich.txt"), true); };
-            ModernButton logs = new ModernButton("Protokolle", MenuHelper.Folder, false);
+            ModernButton manual = new ModernButton(Ui.Get(TextId.Manual), MenuHelper.Document, false);
+            manual.Click += delegate { Open(AppInfo.ManualPath, true); };
+            ModernButton logs = new ModernButton(Ui.Get(TextId.Logs), MenuHelper.Folder, false);
             logs.Click += delegate
             {
                 try { Directory.CreateDirectory(Store.LogDir); } catch { }
                 Open(Store.LogDir, false);
             };
-            ModernButton close = new ModernButton("Schließen", '\0', true);
+            ModernButton close = new ModernButton(Ui.Get(TextId.Close), '\0', true);
             close.DialogResult = DialogResult.Cancel;
             int gap = S(14);
             int total = manual.Width + logs.Width + close.Width + 2 * gap;
@@ -495,7 +495,7 @@ namespace SyncPilot
 
             // „Details“ hinter der Kurzmeldung: klappt den Originaltext auf und zu
             Label more = new Label();
-            more.Text = "Details";
+            more.Text = Ui.Get(TextId.Details);
             more.ForeColor = Theme.AccentSoftText;
             more.BackColor = Theme.Surface;
             more.UseMnemonic = false;
@@ -506,11 +506,11 @@ namespace SyncPilot
             more.Click += delegate { if (expand != null) expand(!moreFrame.Visible); };
             card.Controls.Add(more);
 
-            ModernButton check = new ModernButton("Jetzt prüfen", '\uE72C', false);
-            ModernButton install = new ModernButton("Aktualisieren", '\uE896', true);
-            ModernButton page = new ModernButton("Release-Seite", '\uE71B', false);
+            ModernButton check = new ModernButton(Ui.Get(TextId.CheckNow), '\uE72C', false);
+            ModernButton install = new ModernButton(Ui.Get(TextId.UpdateButton), '\uE896', true);
+            ModernButton page = new ModernButton(Ui.Get(TextId.ReleasePage), '\uE71B', false);
             ModernToolTip tip = new ModernToolTip();
-            tip.SetToolTip(install, "Sync Pilot beenden, auf die neue Version aktualisieren und neu starten");
+            tip.SetToolTip(install, Ui.Get(TextId.TipInstall));
             foreach (ModernButton b in new ModernButton[] { check, install, page })
             {
                 b.Font = new Font("Segoe UI Semibold", 9f);
@@ -573,14 +573,14 @@ namespace SyncPilot
 
             check.Click += async delegate
             {
-                show(new UpdateStatus(UpdateKind.Checking, "Prüfe auf GitHub \u2026", ""));
+                show(new UpdateStatus(UpdateKind.Checking, Ui.Get(TextId.CheckingGitHub), ""));
                 UpdateStatus st;
                 try { st = await updates.CheckNow(); }
                 catch (Exception ex)
                 {
                     string brief, detailText;
                     MainForm.UpdateCheckError(ex, out brief, out detailText);
-                    st = new UpdateStatus(UpdateKind.Failed, "Prüfung nicht möglich", brief);
+                    st = new UpdateStatus(UpdateKind.Failed, Ui.Get(TextId.CheckNotPossible), brief);
                     st.More = detailText;
                 }
                 if (!IsDisposed) show(st);
@@ -597,13 +597,13 @@ namespace SyncPilot
             int ay = uy + S(49);
             ToggleSwitch auto = new ToggleSwitch();
             auto.Checked = updates.Auto();
-            auto.AccessibleName = "Automatisch prüfen";
+            auto.AccessibleName = Ui.Get(TextId.AutoCheck);
             auto.BackColor = Theme.Surface;
             auto.Location = new Point(right - S(2) - auto.Width, ay + (S(32) - auto.Height) / 2);
             auto.CheckedChanged += delegate { updates.SetAuto(auto.Checked); };
             card.Controls.Add(auto);
             Label autoText = new Label();
-            autoText.Text = "Automatisch prüfen";
+            autoText.Text = Ui.Get(TextId.AutoCheck);
             autoText.ForeColor = Theme.Text;
             autoText.BackColor = Theme.Surface;
             autoText.TextAlign = ContentAlignment.MiddleLeft;
@@ -621,13 +621,13 @@ namespace SyncPilot
                 int iy = ay + S(32);
                 autoInst = new ToggleSwitch();
                 autoInst.Checked = updates.AutoInstall();
-                autoInst.AccessibleName = "Automatisch aktualisieren";
+                autoInst.AccessibleName = Ui.Get(TextId.AutoInstall);
                 autoInst.BackColor = Theme.Surface;
                 autoInst.Location = new Point(right - S(2) - autoInst.Width, iy + (S(32) - autoInst.Height) / 2);
                 autoInst.CheckedChanged += delegate { if (updates.SetAutoInstall != null) updates.SetAutoInstall(autoInst.Checked); };
                 card.Controls.Add(autoInst);
                 autoInstText = new Label();
-                autoInstText.Text = "Automatisch aktualisieren";
+                autoInstText.Text = Ui.Get(TextId.AutoInstall);
                 autoInstText.BackColor = Theme.Surface;
                 autoInstText.TextAlign = ContentAlignment.MiddleLeft;
                 autoInstText.AutoEllipsis = true;
@@ -635,8 +635,7 @@ namespace SyncPilot
                 autoInstText.Bounds = new Rectangle(x0, iy, Math.Max(10, autoInst.Left - S(8) - x0), S(32));
                 autoInstText.Click += delegate { if (autoInst.Enabled) autoInst.Checked = !autoInst.Checked; };
                 card.Controls.Add(autoInstText);
-                const string instTip = "Eine neue Version ohne Rückfrage installieren, sobald kein Abgleich läuft. " +
-                    "Sync Pilot startet danach von selbst neu (im Infobereich, wenn das Fenster vorher zu war).";
+                string instTip = Ui.Get(TextId.TipAutoInstall);
                 tip.SetToolTip(autoInst, instTip);
                 tip.SetToolTip(autoInstText, instTip);
                 ToggleSwitch ai = autoInst; Label at = autoInstText;
@@ -668,7 +667,7 @@ namespace SyncPilot
                 }
                 int d = open ? grown : -grown;
                 moreFrame.Visible = open;
-                more.Text = open ? "Weniger" : "Details";
+                more.Text = open ? Ui.Get(TextId.Less) : Ui.Get(TextId.Details);
                 more.Width = TextRenderer.MeasureText(more.Text, more.Font).Width + S(2);
                 auto.Top += d;
                 autoText.Top += d;

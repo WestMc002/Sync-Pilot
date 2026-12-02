@@ -16,7 +16,7 @@ namespace SyncPilot
     {
         readonly SyncJob original;
         readonly bool isNew;
-        public override string PageTitle { get { return isNew ? "Neue Aufgabe" : "Aufgabe bearbeiten"; } }
+        public override string PageTitle { get { return isNew ? Ui.Get(TextId.NewJob) : Ui.Get(TextId.EditJob); } }
         protected override string ExtraState()
         {
             return string.Join(";", times.Select(t => t.Days + "@" + t.At).ToArray()) + "|" + customInterval + "|" +
@@ -93,16 +93,16 @@ namespace SyncPilot
             {
                 using (Pen p = new Pen(Theme.Border)) e.Graphics.DrawLine(p, 0, 0, footer.Width, 0);
             };
-            btnCancel = new FlatButton("Abbrechen", null, BtnKind.Secondary);
-            btnSaveAnalyze = new FlatButton("Speichern & analysieren", null, BtnKind.Secondary);
-            btnSave = new FlatButton("Speichern", Theme.GCheck, BtnKind.Primary);
+            btnCancel = new FlatButton(Ui.Get(TextId.Cancel), null, BtnKind.Secondary);
+            btnSaveAnalyze = new FlatButton(Ui.Get(TextId.SaveAnalyze), null, BtnKind.Secondary);
+            btnSave = new FlatButton(Ui.Get(TextId.Save), Theme.GCheck, BtnKind.Primary);
             btnCancel.Click += delegate { DropChanges(); Main.ShowTasks(); }; // Abbrechen verwirft ohne Rückfrage
             btnSaveAnalyze.Click += delegate { SyncJob saved = Save(); if (saved != null) { RememberState(); Main.ShowAnalysis(saved, false); } };
             btnSave.Click += delegate { if (Save() != null) { RememberState(); Main.ShowTasks(); } };
             footer.Controls.AddRange(new Control[] { btnCancel, btnSaveAnalyze, btnSave });
             footer.Resize += delegate
             {
-                // Globale Richtlinien: "Abbrechen" links, "Speichern" (primär) ganz rechts, 10 Abstand
+                // Globale Richtlinien: Ui.Get(TextId.Cancel) links, Ui.Get(TextId.Save) (primär) ganz rechts, 10 Abstand
                 int y = (footer.Height - btnSave.Height) / 2, x = footer.Width - Theme.P(28) - btnSave.Width;
                 btnSave.Location = new Point(x, y);
                 x -= Theme.P(10) + btnSaveAnalyze.Width;
@@ -111,74 +111,73 @@ namespace SyncPilot
                 btnCancel.Location = new Point(x, y);
             };
 
-            title = Ui.Label(isNew ? "Neue Aufgabe" : "Aufgabe bearbeiten", Theme.H1, Theme.Text, Theme.Bg);
+            title = Ui.Label(isNew ? Ui.Get(TextId.NewJob) : Ui.Get(TextId.EditJob), Theme.H1, Theme.Text, Theme.Bg);
             content.Controls.Add(title);
 
             // --- Ordner ---
-            cFolders = Section("Ordner");
+            cFolders = Section(Ui.Get(TextId.SecFolders));
             name = new InputBox(false, false);
             name.Text = j.Name;
             folderA = new InputBox(true, false);
             folderA.Text = j.FolderA;
             folderB = new InputBox(true, false);
             folderB.Text = j.FolderB;
-            browseA = new FlatButton("Durchsuchen \u2026", Theme.GFolder, BtnKind.Secondary);
-            browseB = new FlatButton("Durchsuchen \u2026", Theme.GFolder, BtnKind.Secondary);
-            browseA.Click += delegate { Browse(folderA, SideTitle(true) + " ausw\u00e4hlen"); };
-            browseB.Click += delegate { Browse(folderB, SideTitle(false) + " ausw\u00e4hlen"); };
+            browseA = new FlatButton(Ui.Get(TextId.BrowseDots), Theme.GFolder, BtnKind.Secondary);
+            browseB = new FlatButton(Ui.Get(TextId.BrowseDots), Theme.GFolder, BtnKind.Secondary);
+            browseA.Click += delegate { Browse(folderA, Ui.Get(TextId.SelectX, SideTitle(true))); };
+            browseB.Click += delegate { Browse(folderB, Ui.Get(TextId.SelectX, SideTitle(false))); };
             userA = j.UserA; passA = j.PassA; userB = j.UserB; passB = j.PassB; certA = j.CertA; certB = j.CertB;
-            credA = new FlatButton("Anmeldung", "\uE72E", BtnKind.Secondary);
-            credB = new FlatButton("Anmeldung", "\uE72E", BtnKind.Secondary);
+            credA = new FlatButton(Ui.Get(TextId.SignIn), "\uE72E", BtnKind.Secondary);
+            credB = new FlatButton(Ui.Get(TextId.SignIn), "\uE72E", BtnKind.Secondary);
             credA.Click += delegate { EditCredentials(true); };
             credB.Click += delegate { EditCredentials(false); };
             devA = new DeviceCombo();
             devB = new DeviceCombo();
             devA.Key = j.DeviceA;
             devB.Key = j.DeviceB;
-            devA.AccessibleName = "Ger\u00e4t f\u00fcr Ordner A";
-            devB.AccessibleName = "Ger\u00e4t f\u00fcr Ordner B";
+            devA.AccessibleName = Ui.Get(TextId.DeviceFolderA);
+            devB.AccessibleName = Ui.Get(TextId.DeviceFolderB);
             devA.PathForAuto = delegate { return folderA.Text; };
             devB.PathForAuto = delegate { return folderB.Text; };
             folderA.Box.TextChanged += delegate { devA.Invalidate(); };
             folderB.Box.TextChanged += delegate { devB.Invalidate(); };
             UpdateCredButtons();
-            Label lName = FieldLabel("Name der Aufgabe", name);
+            Label lName = FieldLabel(Ui.Get(TextId.JobName), name);
             // Gruppe: ordnet die Aufgabenliste (z. B. nach Rechner oder NAS); Vorschläge aus vorhandenen Gruppen
             groupBox = new InputBox(false, false);
             groupBox.Text = j.Group ?? "";
-            groupBox.Cue = "z. B. NAS";
+            groupBox.Cue = Ui.Get(TextId.CueNas);
             AutoCompleteStringCollection groups = new AutoCompleteStringCollection();
             groups.AddRange(Main.Jobs.Where(x => !string.IsNullOrWhiteSpace(x.Group)).Select(x => x.Group.Trim())
                 .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x).ToArray());
             groupBox.Box.AutoCompleteCustomSource = groups;
             groupBox.Box.AutoCompleteSource = AutoCompleteSource.CustomSource;
             groupBox.Box.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            Label lGroup = FieldLabel("Gruppe (optional)", groupBox);
+            Label lGroup = FieldLabel(Ui.Get(TextId.GroupOptional), groupBox);
             // Pfeil rechts neben dem Feld: vorhandene Gruppen zum Auswählen (Eintippen bleibt möglich)
             groupPick = new FlatButton("", "\uE70D", BtnKind.Secondary);
-            groupPick.AccessibleName = "Vorhandene Gruppe auswählen";
+            groupPick.AccessibleName = Ui.Get(TextId.PickExistingGroup);
             groupPick.Click += delegate { PickGroup(); };
-            Label lA = FieldLabel("Ordner A (Quelle)", folderA);
-            Label lB = FieldLabel("Ordner B (Ziel bzw. Gegenst\u00fcck)", folderB);
+            Label lA = FieldLabel(Ui.Get(TextId.FolderASource), folderA);
+            Label lB = FieldLabel(Ui.Get(TextId.FolderBTarget), folderB);
             nameA = new InputBox(false, false);
             nameB = new InputBox(false, false);
             nameA.Text = j.NameA ?? "";
             nameB.Text = j.NameB ?? "";
             nameA.Cue = "z. B. PC";
-            nameB.Cue = "z. B. NAS";
-            Label lNA = FieldLabel("Bezeichnung für A", nameA);
-            Label lNB = FieldLabel("Bezeichnung für B", nameB);
-            Label lNamesHint = Ui.WrapLabel("Erscheint statt „A“ und „B“ in der Analyse, im Protokoll und auf dem Handy – z. B. „Nach NAS“.",
+            nameB.Cue = Ui.Get(TextId.CueNas);
+            Label lNA = FieldLabel(Ui.Get(TextId.LabelForA), nameA);
+            Label lNB = FieldLabel(Ui.Get(TextId.LabelForB), nameB);
+            Label lNamesHint = Ui.WrapLabel(Ui.Get(TextId.NamesHint),
                 Theme.Small, Theme.TextDim, Theme.Surface);
-            nameA.Box.TextChanged += delegate { lA.Text = "Ordner A (Quelle)" + (nameA.Text.Trim().Length > 0 ? " · " + nameA.Text.Trim() : ""); };
-            nameB.Box.TextChanged += delegate { lB.Text = "Ordner B (Ziel bzw. Gegenst\u00fcck)" + (nameB.Text.Trim().Length > 0 ? " · " + nameB.Text.Trim() : ""); };
+            nameA.Box.TextChanged += delegate { lA.Text = Ui.Get(TextId.FolderASource) + (nameA.Text.Trim().Length > 0 ? " · " + nameA.Text.Trim() : ""); };
+            nameB.Box.TextChanged += delegate { lB.Text = Ui.Get(TextId.FolderBTarget) + (nameB.Text.Trim().Length > 0 ? " · " + nameB.Text.Trim() : ""); };
             if (nameA.Text.Trim().Length > 0) lA.Text += " · " + nameA.Text.Trim();
             if (nameB.Text.Trim().Length > 0) lB.Text += " · " + nameB.Text.Trim();
-            Label pathHint = Ui.WrapLabel("Auch m\u00f6glich:  \\\\Server\\Freigabe  \u00b7  %USERPROFILE%\\Dokumente  \u00b7  " +
-                "%DRIVELETTER:MeinUsbStick%:\\Sicherung  \u00b7  ftp://server/pfad  \u00b7  ftps://\u2026 (FTPS explizit)  \u00b7  ftpsim://\u2026 (implizit)  \u00b7  sftp://\u2026",
+            Label pathHint = Ui.WrapLabel(Ui.Get(TextId.PathHint),
                 Theme.Small, Theme.TextDim, Theme.Surface);
             // Quelle und Ziel tauschen (mit allem, was zu einer Seite gehört)
-            btnSwap = new FlatButton("A und B tauschen", "\uE8AB", BtnKind.Subtle);
+            btnSwap = new FlatButton(Ui.Get(TextId.SwapAB), "\uE8AB", BtnKind.Subtle);
             btnSwap.Height = Theme.P(26);
             btnSwap.FitWidth();
             btnSwap.Click += delegate { SwapForm(); };
@@ -221,10 +220,10 @@ namespace SyncPilot
             };
 
             // --- Richtung ---
-            cMode = Section("Richtung");
-            mSync = new ModeCard(Theme.GSwitch, "Abgleichen", "Änderungen in beide Richtungen übernehmen");
-            mBackup = new ModeCard(Theme.GForward, "Sichern", "Neue und geänderte Dateien von A nach B");
-            mMirror = new ModeCard(Theme.GForward, "Spiegeln", "B wird exakt wie A, auch Löschungen");
+            cMode = Section(Ui.Get(TextId.SecDirection));
+            mSync = new ModeCard(Theme.GSwitch, Ui.Get(TextId.ModeSync), Ui.Get(TextId.ModeSyncDesc));
+            mBackup = new ModeCard(Theme.GForward, Ui.Get(TextId.ModeBackup), Ui.Get(TextId.ModeBackupDesc));
+            mMirror = new ModeCard(Theme.GForward, Ui.Get(TextId.ModeMirror), Ui.Get(TextId.ModeMirrorDesc));
             mSync.Checked = j.Mode == SyncMode.Abgleichen;
             mBackup.Checked = j.Mode == SyncMode.Sichern;
             mMirror.Checked = j.Mode == SyncMode.Spiegeln;
@@ -237,36 +236,35 @@ namespace SyncPilot
             cMode.Resize += delegate { LayoutModeCards(); };
 
             // --- Filter (Negativ- und Positivliste wie bei Easy2Sync) ---
-            cExcl = Section("Filter");
-            Label hint = Ui.WrapLabel("Ein Muster pro Zeile: Name (Thumbs.db, *.tmp, .well-known) oder fester Pfad ab dem Startordner " +
-                "(\\writable\\cache). * und ? sind Platzhalter.", Theme.Small, Theme.TextDim, Theme.Surface);
-            Label hEx = Ui.Label("Nicht abgleichen (Negativliste)", Theme.Bold, Theme.Text, Theme.Surface);
-            Label hIn = Ui.Label("Nur diese abgleichen (Positivliste)", Theme.Bold, Theme.Text, Theme.Surface);
-            Label hInHint = Ui.WrapLabel("Leer = alles. Sonst werden NUR passende Dateien bzw. Ordner (mit allem darin) abgeglichen.",
+            cExcl = Section(Ui.Get(TextId.SecFilter));
+            Label hint = Ui.WrapLabel(Ui.Get(TextId.FilterHint), Theme.Small, Theme.TextDim, Theme.Surface);
+            Label hEx = Ui.Label(Ui.Get(TextId.ExcludeList), Theme.Bold, Theme.Text, Theme.Surface);
+            Label hIn = Ui.Label(Ui.Get(TextId.IncludeList), Theme.Bold, Theme.Text, Theme.Surface);
+            Label hInHint = Ui.WrapLabel(Ui.Get(TextId.IncludeHint),
                 Theme.Small, Theme.TextDim, Theme.Surface);
-            Label lExF = Ui.Label("Dateien, die so heißen", Theme.Small, Theme.TextDim, Theme.Surface);
-            Label lExD = Ui.Label("Ordner, die so heißen", Theme.Small, Theme.TextDim, Theme.Surface);
-            Label lInF = Ui.Label("Dateien, die so heißen", Theme.Small, Theme.TextDim, Theme.Surface);
-            Label lInD = Ui.Label("Ordner, die so heißen", Theme.Small, Theme.TextDim, Theme.Surface);
-            exFiles = ListBox_(j.ExcludeFiles, "Nicht abgleichen: Dateien");
-            exDirs = ListBox_(j.ExcludeDirs, "Nicht abgleichen: Ordner");
-            inFiles = ListBox_(j.IncludeFiles, "Nur diese abgleichen: Dateien");
-            inDirs = ListBox_(j.IncludeDirs, "Nur diese abgleichen: Ordner");
+            Label lExF = Ui.Label(Ui.Get(TextId.FilesNamed), Theme.Small, Theme.TextDim, Theme.Surface);
+            Label lExD = Ui.Label(Ui.Get(TextId.FoldersNamed), Theme.Small, Theme.TextDim, Theme.Surface);
+            Label lInF = Ui.Label(Ui.Get(TextId.FilesNamed), Theme.Small, Theme.TextDim, Theme.Surface);
+            Label lInD = Ui.Label(Ui.Get(TextId.FoldersNamed), Theme.Small, Theme.TextDim, Theme.Surface);
+            exFiles = ListBox_(j.ExcludeFiles, Ui.Get(TextId.ExFiles));
+            exDirs = ListBox_(j.ExcludeDirs, Ui.Get(TextId.ExDirs));
+            inFiles = ListBox_(j.IncludeFiles, Ui.Get(TextId.InFiles));
+            inDirs = ListBox_(j.IncludeDirs, Ui.Get(TextId.InDirs));
             FlatButton[] picks =
             {
-                PickButton(exFiles, false, "Nicht abgleichen: Dateien"), PickButton(exDirs, true, "Nicht abgleichen: Ordner"),
-                PickButton(inFiles, false, "Nur diese abgleichen: Dateien"), PickButton(inDirs, true, "Nur diese abgleichen: Ordner")
+                PickButton(exFiles, false, Ui.Get(TextId.ExFiles)), PickButton(exDirs, true, Ui.Get(TextId.ExDirs)),
+                PickButton(inFiles, false, Ui.Get(TextId.InFiles)), PickButton(inDirs, true, Ui.Get(TextId.InDirs))
             };
-            Label hSize = Ui.Label("Dateigröße", Theme.Bold, Theme.Text, Theme.Surface);
-            Label lMin = Ui.Label("Nicht abgleichen, wenn kleiner als", Theme.Small, Theme.TextDim, Theme.Surface);
-            Label lMax = Ui.Label("oder größer als", Theme.Small, Theme.TextDim, Theme.Surface);
+            Label hSize = Ui.Label(Ui.Get(TextId.FileSize), Theme.Bold, Theme.Text, Theme.Surface);
+            Label lMin = Ui.Label(Ui.Get(TextId.SkipSmaller), Theme.Small, Theme.TextDim, Theme.Surface);
+            Label lMax = Ui.Label(Ui.Get(TextId.OrLarger), Theme.Small, Theme.TextDim, Theme.Surface);
             minSize = new InputBox(false, false);
             maxSize = new InputBox(false, false);
-            minSize.Box.AccessibleName = "Nicht abgleichen, wenn kleiner als";
-            maxSize.Box.AccessibleName = "Nicht abgleichen, wenn größer als";
+            minSize.Box.AccessibleName = Ui.Get(TextId.SkipSmaller);
+            maxSize.Box.AccessibleName = Ui.Get(TextId.SkipLarger);
             minSize.Text = j.MinSize > 0 ? Fmt.SizeInput(j.MinSize) : "";
             maxSize.Text = j.MaxSize > 0 ? Fmt.SizeInput(j.MaxSize) : "";
-            Label lSizeHint = Ui.Label("Leer = keine Grenze. Z. B. 500 KB, 2 MB, 1,5 GB oder Bytes.", Theme.Small, Theme.TextDim, Theme.Surface);
+            Label lSizeHint = Ui.Label(Ui.Get(TextId.SizeHint), Theme.Small, Theme.TextDim, Theme.Surface);
             cExcl.Controls.AddRange(new Control[] { hint, hEx, lExF, lExD, exFiles, exDirs, hIn, hInHint, lInF, lInD, inFiles, inDirs,
                 hSize, lMin, lMax, minSize, maxSize, lSizeHint });
             cExcl.Controls.AddRange(picks);
@@ -311,7 +309,7 @@ namespace SyncPilot
             };
 
             // --- Optionen ---
-            cOpts = Section("Optionen");
+            cOpts = Section(Ui.Get(TextId.SecOptions));
             tDeletes = new ToggleSwitch();
             tRecycle = new ToggleSwitch();
             tHidden = new ToggleSwitch();
@@ -337,20 +335,20 @@ namespace SyncPilot
             Label[] rowsTitle = new Label[Rows];
             Label[] rowsDesc = new Label[Rows];
             ToggleSwitch[] toggles = { tActive, tSubdirs, tDeletes, tRecycle, tVersions, tHidden, tContent, tContentConflict, tDst, tRights };
-            string[] titles = { "Aufgabe aktiv", "Unterordner einbeziehen", "Löschungen übernehmen", "In den Papierkorb", "Ältere Versionen aufbewahren", "Versteckte Dateien",
-                "Inhalt immer vergleichen", "Inhalt nur bei Konflikten vergleichen", "Sommerzeit-Versatz ignorieren", "NTFS-Rechte übertragen" };
+            string[] titles = { Ui.Get(TextId.OptActive), Ui.Get(TextId.OptSubdirs), Ui.Get(TextId.OptDeletes), Ui.Get(TextId.OptRecycle), Ui.Get(TextId.OptVersions), Ui.Get(TextId.OptHidden),
+                Ui.Get(TextId.OptContent), Ui.Get(TextId.OptContentConflict), Ui.Get(TextId.OptDst), Ui.Get(TextId.OptRights) };
             string[] descs =
             {
-                "Aus: läuft nicht nach Zeitplan und nicht bei „Alle synchronisieren“",
-                "Aus: nur die Dateien direkt im gewählten Ordner abgleichen, ohne Unterordner",
-                "Was auf einer Seite gelöscht wurde, wird auch auf der anderen entfernt",
-                "Gelöschte Dateien landen im Papierkorb statt endgültig weg zu sein",
-                "Überschriebene und gelöschte Dateien kommen vorher in den Ordner „" + Engine.VersionsDir + "“ derselben Seite",
-                "Auch versteckte und Systemdateien abgleichen",
-                "Bei gleicher Größe, aber anderem Datum immer den Inhalt prüfen (langsam: liest beide Seiten)",
-                "Nur wenn beide Seiten geändert wurden und gleich groß sind: gleicher Inhalt ist dann kein Konflikt",
-                "Gleiche Größe und genau 1 Stunde Zeitunterschied gilt als gleich (FAT-Laufwerke, USB-Sticks, manche NAS)",
-                "Zugriffsrechte von Dateien und Ordnern mitkopieren – nur zwischen Windows-Laufwerken und -Freigaben"
+                Ui.Get(TextId.DescActive),
+                Ui.Get(TextId.DescSubdirs),
+                Ui.Get(TextId.DescDeletes),
+                Ui.Get(TextId.DescRecycle),
+                Ui.Get(TextId.DescVersions, Engine.VersionsDir),
+                Ui.Get(TextId.DescHidden),
+                Ui.Get(TextId.DescContent),
+                Ui.Get(TextId.DescContentConflict),
+                Ui.Get(TextId.DescDst),
+                Ui.Get(TextId.DescRights)
             };
             for (int i = 0; i < Rows; i++)
             {
@@ -394,12 +392,12 @@ namespace SyncPilot
             };
 
             // --- Zeitplan (Windows-Aufgabenplanung bzw. Autostart, läuft auch ohne geöffnetes Programm) ---
-            cSched = Section("Zeitplan");
-            lWhen = Ui.Label("Automatisch ausführen", Theme.Body, Theme.Text, Theme.Surface);
+            cSched = Section(Ui.Get(TextId.SecSchedule));
+            lWhen = Ui.Label(Ui.Get(TextId.RunAutomatically), Theme.Body, Theme.Text, Theme.Surface);
             cbSchedule = Ui.Combo();
-            cbSchedule.Items.AddRange(new object[] { "Nur manuell", "Zu festen Uhrzeiten", "Alle x Minuten bzw. Stunden", "Bei der Windows-Anmeldung" });
+            cbSchedule.Items.AddRange(new object[] { Ui.Get(TextId.SchedManual), Ui.Get(TextId.SchedTimes), Ui.Get(TextId.SchedInterval), Ui.Get(TextId.SchedLogon) });
             cbSchedule.SelectedIndex = Math.Max(0, Array.IndexOf(SchedKinds, j.Schedule));
-            cbSchedule.AccessibleName = "Automatisch ausführen";
+            cbSchedule.AccessibleName = Ui.Get(TextId.RunAutomatically);
             cbSchedule.SelectedIndexChanged += delegate
             {
                 // erste Uhrzeit gleich vorschlagen
@@ -408,7 +406,7 @@ namespace SyncPilot
             };
 
             times = (j.Times ?? new List<TimeSlot>()).Select(t => new TimeSlot(t.Days, t.At)).ToList();
-            lTimes = Ui.Label("Uhrzeiten", Theme.Body, Theme.Text, Theme.Surface);
+            lTimes = Ui.Label(Ui.Get(TextId.Times), Theme.Body, Theme.Text, Theme.Surface);
             timesFrame = new Panel();
             timesFrame.BackColor = Theme.Surface;
             timesFrame.Paint += delegate (object o, PaintEventArgs e)
@@ -426,7 +424,7 @@ namespace SyncPilot
             lbTimes.IntegralHeight = false;
             lbTimes.DrawMode = DrawMode.OwnerDrawFixed;
             lbTimes.ItemHeight = Theme.P(24);
-            lbTimes.AccessibleName = "Uhrzeiten";
+            lbTimes.AccessibleName = Ui.Get(TextId.Times);
             lbTimes.DrawItem += delegate (object o, DrawItemEventArgs e)
             {
                 if (e.Index < 0) return;
@@ -446,17 +444,17 @@ namespace SyncPilot
             };
             timesFrame.Controls.Add(lbTimes);
             timesFrame.Resize += delegate { lbTimes.SetBounds(Theme.P(4), Theme.P(4), timesFrame.Width - Theme.P(8), timesFrame.Height - Theme.P(8)); };
-            btnTimeAdd = new FlatButton("Hinzufügen \u2026", null, BtnKind.Secondary);
-            btnTimeEdit = new FlatButton("Bearbeiten \u2026", null, BtnKind.Secondary);
-            btnTimeDel = new FlatButton("Löschen", null, BtnKind.Secondary);
+            btnTimeAdd = new FlatButton(Ui.Get(TextId.AddDots), null, BtnKind.Secondary);
+            btnTimeEdit = new FlatButton(Ui.Get(TextId.EditDots), null, BtnKind.Secondary);
+            btnTimeDel = new FlatButton(Ui.Get(TextId.Delete), null, BtnKind.Secondary);
             btnTimeAdd.Click += delegate { AddTime(); };
             btnTimeEdit.Click += delegate { EditTime(); };
             btnTimeDel.Click += delegate { DeleteTime(); };
             FillTimes(-1);
 
-            lInterval = Ui.Label("Intervall", Theme.Body, Theme.Text, Theme.Surface);
+            lInterval = Ui.Label(Ui.Get(TextId.Interval), Theme.Body, Theme.Text, Theme.Surface);
             cbInterval = Ui.Combo();
-            cbInterval.AccessibleName = "Intervall";
+            cbInterval.AccessibleName = Ui.Get(TextId.Interval);
             foreach (int m in Intervals) cbInterval.Items.Add(SyncJob.IntervalText(m));
             int iv = Array.IndexOf(Intervals, j.IntervalMinutes);
             if (iv < 0) { cbInterval.Items.Add(SyncJob.IntervalText(j.IntervalMinutes)); iv = cbInterval.Items.Count - 1; }
@@ -465,114 +463,113 @@ namespace SyncPilot
 
             tCatchUp = new ToggleSwitch();
             tCatchUp.Checked = j.CatchUp;
-            tCatchUp.AccessibleName = "Verpassten Termin nachholen";
-            lCatchUp = Ui.Label("Verpassten Termin nachholen", Theme.Body, Theme.Text, Theme.Surface);
-            lCatchUpDesc = Ui.WrapLabel("War der PC zur geplanten Zeit aus, läuft die Aufgabe, sobald er wieder an ist", Theme.Small, Theme.TextDim, Theme.Surface);
+            tCatchUp.AccessibleName = Ui.Get(TextId.CatchUp);
+            lCatchUp = Ui.Label(Ui.Get(TextId.CatchUp), Theme.Body, Theme.Text, Theme.Surface);
+            lCatchUpDesc = Ui.WrapLabel(Ui.Get(TextId.CatchUpDesc), Theme.Small, Theme.TextDim, Theme.Surface);
             tOffline = new ToggleSwitch();
             tOffline.Checked = j.SkipOffline;
-            tOffline.AccessibleName = "Ohne Verbindung still auslassen";
-            lOffline = Ui.Label("Ohne Verbindung still auslassen", Theme.Body, Theme.Text, Theme.Surface);
-            lOfflineDesc = Ui.WrapLabel("Fehlt Laufwerk, Freigabe oder Server, fällt ein automatischer Lauf ohne Fehlermeldung aus", Theme.Small, Theme.TextDim, Theme.Surface);
+            tOffline.AccessibleName = Ui.Get(TextId.OfflineSkip);
+            lOffline = Ui.Label(Ui.Get(TextId.OfflineSkip), Theme.Body, Theme.Text, Theme.Surface);
+            lOfflineDesc = Ui.WrapLabel(Ui.Get(TextId.OfflineSkipDesc), Theme.Small, Theme.TextDim, Theme.Surface);
             lCatchUp.Click += delegate { tCatchUp.Checked = !tCatchUp.Checked; };
             lOffline.Click += delegate { tOffline.Checked = !tOffline.Checked; };
-            lSchedInfo = Ui.WrapLabel("Läuft ohne Fenster über die Windows-Aufgabenplanung bzw. den Autostart, auch wenn Sync Pilot geschlossen ist. " +
-                "Konflikte werden dabei übersprungen, das Ergebnis steht im Verlauf.", Theme.Small, Theme.TextDim, Theme.Surface);
+            lSchedInfo = Ui.WrapLabel(Ui.Get(TextId.SchedInfo), Theme.Small, Theme.TextDim, Theme.Surface);
             cSched.Controls.AddRange(new Control[] { lWhen, cbSchedule, lTimes, timesFrame, btnTimeAdd, btnTimeEdit, btnTimeDel,
                 lInterval, cbInterval, tCatchUp, lCatchUp, lCatchUpDesc, tOffline, lOffline, lOfflineDesc, lSchedInfo });
             cSched.Resize += delegate { LayoutSched(); };
 
             // --- Bei Ereignissen starten (nur solange Sync Pilot läuft, auch im Infobereich) ---
-            cEvt = Section("Bei Ereignissen starten");
-            Label lEvtHint = Ui.WrapLabel("Funktioniert, solange Sync Pilot läuft – auch nur im Infobereich.", Theme.Small, Theme.TextDim, Theme.Surface);
-            Label lGap = Ui.Label("Höchstens alle", Theme.Body, Theme.Text, Theme.Surface);
+            cEvt = Section(Ui.Get(TextId.SecEvents));
+            Label lEvtHint = Ui.WrapLabel(Ui.Get(TextId.EventsHint), Theme.Small, Theme.TextDim, Theme.Surface);
+            Label lGap = Ui.Label(Ui.Get(TextId.AtMostEvery), Theme.Body, Theme.Text, Theme.Surface);
             cbEvtGap = Ui.Combo();
-            cbEvtGap.AccessibleName = "Durch Ereignisse höchstens alle";
+            cbEvtGap.AccessibleName = Ui.Get(TextId.EventsAtMostEvery);
             foreach (int m in EvtGaps) cbEvtGap.Items.Add(SyncJob.GapText(m));
             int gi = Array.IndexOf(EvtGaps, j.EventMinGap);
             if (gi < 0) { cbEvtGap.Items.Add(SyncJob.GapText(j.EventMinGap)); gi = cbEvtGap.Items.Count - 1; }
             cbEvtGap.SelectedIndex = gi;
-            Label lGapHint = Ui.WrapLabel("Kommt ein Ereignis früher (seit dem letzten Lauf), wird es gesammelt und danach nachgeholt.",
+            Label lGapHint = Ui.WrapLabel(Ui.Get(TextId.GapHint),
                 Theme.Small, Theme.TextDim, Theme.Surface);
             tEvtChanges = new ToggleSwitch();
             tEvtChanges.Checked = j.EventOnlyChanges;
-            tEvtChanges.AccessibleName = "Nur wenn sich etwas geändert hat";
-            Label lEvtChanges = Ui.Label("Nur wenn sich etwas geändert hat", Theme.Body, Theme.Text, Theme.Surface);
+            tEvtChanges.AccessibleName = Ui.Get(TextId.OnlyIfChanged);
+            Label lEvtChanges = Ui.Label(Ui.Get(TextId.OnlyIfChanged), Theme.Body, Theme.Text, Theme.Surface);
             lEvtChanges.Click += delegate { tEvtChanges.Checked = !tEvtChanges.Checked; };
-            Label lEvtChangesDesc = Ui.WrapLabel("Erst prüfen; ist auf keiner Seite etwas zu tun, still auslassen – kein Eintrag im Verlauf, keine Skripte.",
+            Label lEvtChangesDesc = Ui.WrapLabel(Ui.Get(TextId.OnlyIfChangedDesc),
                 Theme.Small, Theme.TextDim, Theme.Surface);
-            Label hWatch = Ui.Label("Änderungen im Ordner", Theme.Bold, Theme.Text, Theme.Surface);
+            Label hWatch = Ui.Label(Ui.Get(TextId.ChangesInFolder), Theme.Bold, Theme.Text, Theme.Surface);
             tWatchA = new ToggleSwitch();
             tWatchB = new ToggleSwitch();
             tWatchA.Checked = j.WatchA;
             tWatchB.Checked = j.WatchB;
-            tWatchA.AccessibleName = "Ordner A überwachen";
-            tWatchB.AccessibleName = "Ordner B überwachen";
-            lWatchA = Ui.Label("Ordner A überwachen", Theme.Body, Theme.Text, Theme.Surface);
-            lWatchB = Ui.Label("Ordner B überwachen", Theme.Body, Theme.Text, Theme.Surface);
+            tWatchA.AccessibleName = Ui.Get(TextId.WatchFolderA);
+            tWatchB.AccessibleName = Ui.Get(TextId.WatchFolderB);
+            lWatchA = Ui.Label(Ui.Get(TextId.WatchFolderA), Theme.Body, Theme.Text, Theme.Surface);
+            lWatchB = Ui.Label(Ui.Get(TextId.WatchFolderB), Theme.Body, Theme.Text, Theme.Surface);
             lWatchA.Click += delegate { if (tWatchA.Enabled) tWatchA.Checked = !tWatchA.Checked; };
             lWatchB.Click += delegate { if (tWatchB.Enabled) tWatchB.Checked = !tWatchB.Checked; };
-            Label lDelay = Ui.Label("Starten nach", Theme.Body, Theme.Text, Theme.Surface);
-            watchDelay = NumberBox(j.WatchDelay, "Starten nach Sekunden ohne Änderung");
-            Label lDelayUnit = Ui.Label("Sekunden ohne weitere Änderung", Theme.Small, Theme.TextDim, Theme.Surface);
-            Label lWatchHint = Ui.WrapLabel("Nicht für FTP/SFTP. Bei Netzwerkfreigaben weniger zuverlässig als bei lokalen Ordnern.",
+            Label lDelay = Ui.Label(Ui.Get(TextId.StartAfter), Theme.Body, Theme.Text, Theme.Surface);
+            watchDelay = NumberBox(j.WatchDelay, Ui.Get(TextId.StartAfterSeconds));
+            Label lDelayUnit = Ui.Label(Ui.Get(TextId.SecondsNoChange), Theme.Small, Theme.TextDim, Theme.Surface);
+            Label lWatchHint = Ui.WrapLabel(Ui.Get(TextId.WatchHint),
                 Theme.Small, Theme.TextDim, Theme.Surface);
 
-            Label hFile = Ui.Label("Trigger-Datei", Theme.Bold, Theme.Text, Theme.Surface);
-            Label lFileHint = Ui.WrapLabel("Existiert diese Datei, wird sie gelöscht und die Aufgabe gestartet – z. B. von einem anderen PC aus angelegt.",
+            Label hFile = Ui.Label(Ui.Get(TextId.TriggerFile), Theme.Bold, Theme.Text, Theme.Surface);
+            Label lFileHint = Ui.WrapLabel(Ui.Get(TextId.TriggerFileHint),
                 Theme.Small, Theme.TextDim, Theme.Surface);
             trigFile = new InputBox(true, false);
             trigFile.Text = j.TriggerFile ?? "";
-            trigFile.Box.AccessibleName = "Trigger-Datei";
-            trigFile.Cue = "z. B. \\\\NAS\\Daten\\jetzt-sichern.txt";
-            FlatButton btnFile = SmallBrowse("Trigger-Datei auswählen");
+            trigFile.Box.AccessibleName = Ui.Get(TextId.TriggerFile);
+            trigFile.Cue = Ui.Get(TextId.CueTriggerFile);
+            FlatButton btnFile = SmallBrowse(Ui.Get(TextId.PickTriggerFile));
             btnFile.Click += delegate
             {
                 using (SaveFileDialog d = new SaveFileDialog())
                 {
-                    d.Title = "Trigger-Datei (muss noch nicht existieren)";
+                    d.Title = Ui.Get(TextId.TriggerFileTitle);
                     d.OverwritePrompt = false;
                     d.CheckFileExists = false;
                     d.CheckPathExists = true;
-                    d.Filter = "Alle Dateien (*.*)|*.*";
+                    d.Filter = Ui.Get(TextId.AllFilesFilter);
                     d.FileName = trigFile.Text.Trim().Length > 0 ? Path.GetFileName(trigFile.Text.Trim()) : "sync-starten.txt";
                     try { string dir = Path.GetDirectoryName(Paths.TryResolve(trigFile.Text.Trim())); if (Directory.Exists(dir)) d.InitialDirectory = dir; } catch { }
                     if (d.ShowDialog(this) == DialogResult.OK) trigFile.Text = d.FileName;
                 }
             };
 
-            Label hAvail = Ui.Label("Wenn etwas verfügbar wird", Theme.Bold, Theme.Text, Theme.Surface);
-            Label lAvailHint = Ui.WrapLabel("Starten, sobald einer davon (wieder) erreichbar ist – z. B. wenn der NAS hochfährt oder der USB-Stick eingesteckt wird.",
+            Label hAvail = Ui.Label(Ui.Get(TextId.WhenAvailable), Theme.Bold, Theme.Text, Theme.Surface);
+            Label lAvailHint = Ui.WrapLabel(Ui.Get(TextId.AvailHint),
                 Theme.Small, Theme.TextDim, Theme.Surface);
-            Label lAvF = Ui.Label("Ordner", Theme.Body, Theme.Text, Theme.Surface);
-            Label lAvH = Ui.Label("Computer / IP", Theme.Body, Theme.Text, Theme.Surface);
-            Label lAvD = Ui.Label("Laufwerksname", Theme.Body, Theme.Text, Theme.Surface);
+            Label lAvF = Ui.Label(Ui.Get(TextId.FolderWord), Theme.Body, Theme.Text, Theme.Surface);
+            Label lAvH = Ui.Label(Ui.Get(TextId.ComputerIp), Theme.Body, Theme.Text, Theme.Surface);
+            Label lAvD = Ui.Label(Ui.Get(TextId.DriveName), Theme.Body, Theme.Text, Theme.Surface);
             availFolder = new InputBox(true, false);
             availFolder.Text = j.AvailFolder ?? "";
-            availFolder.Box.AccessibleName = "Verfügbar wird: Ordner";
-            availFolder.Cue = "z. B. \\\\Laptop\\Freigabe";
+            availFolder.Box.AccessibleName = Ui.Get(TextId.AvailFolder);
+            availFolder.Cue = Ui.Get(TextId.CueAvailFolder);
             availHost = new InputBox(false, false);
             availHost.Text = j.AvailHost ?? "";
-            availHost.Box.AccessibleName = "Verfügbar wird: Computername oder IP";
-            availHost.Cue = "z. B. Laptop oder 192.168.1.20";
+            availHost.Box.AccessibleName = Ui.Get(TextId.AvailHost);
+            availHost.Cue = Ui.Get(TextId.CueAvailHost);
             availDrive = new InputBox(false, false);
             availDrive.Text = j.AvailDrive ?? "";
-            availDrive.Box.AccessibleName = "Verfügbar wird: Laufwerksname";
-            availDrive.Cue = "Name, kein Laufwerksbuchstabe";
-            FlatButton btnAvF = SmallBrowse("Ordner auswählen");
+            availDrive.Box.AccessibleName = Ui.Get(TextId.AvailDrive);
+            availDrive.Cue = Ui.Get(TextId.CueAvailDrive);
+            FlatButton btnAvF = SmallBrowse(Ui.Get(TextId.PickFolder));
             btnAvF.Click += delegate
             {
                 string avStart = Paths.TryResolve(availFolder.Text.Trim());
-                string avPicked = FolderPicker.Pick(this, "Ordner, dessen Verfügbarkeit die Aufgabe startet", Directory.Exists(avStart) ? avStart : null);
+                string avPicked = FolderPicker.Pick(this, Ui.Get(TextId.AvailFolderPick), Directory.Exists(avStart) ? avStart : null);
                 if (avPicked != null) availFolder.Text = avPicked;
             };
-            FlatButton btnAvD = SmallBrowse("Laufwerk auswählen");
+            FlatButton btnAvD = SmallBrowse(Ui.Get(TextId.PickDrive));
             btnAvD.Click += delegate { PickDrive(btnAvD); };
-            Label lCheck = Ui.Label("Prüfen alle", Theme.Body, Theme.Text, Theme.Surface);
-            availInterval = NumberBox(j.AvailInterval, "Prüfen alle Sekunden");
-            Label lCheckUnit = Ui.Label("Sekunden", Theme.Small, Theme.TextDim, Theme.Surface);
-            Label lWait = Ui.Label("Dann warten", Theme.Body, Theme.Text, Theme.Surface);
-            availDelay = NumberBox(j.AvailDelay, "Wartezeit vor dem Abgleich in Sekunden");
-            Label lWaitUnit = Ui.Label("Sekunden bis zum Start", Theme.Small, Theme.TextDim, Theme.Surface);
+            Label lCheck = Ui.Label(Ui.Get(TextId.CheckEvery), Theme.Body, Theme.Text, Theme.Surface);
+            availInterval = NumberBox(j.AvailInterval, Ui.Get(TextId.CheckEverySeconds));
+            Label lCheckUnit = Ui.Label(Ui.Get(TextId.Seconds), Theme.Small, Theme.TextDim, Theme.Surface);
+            Label lWait = Ui.Label(Ui.Get(TextId.ThenWait), Theme.Body, Theme.Text, Theme.Surface);
+            availDelay = NumberBox(j.AvailDelay, Ui.Get(TextId.WaitSeconds));
+            Label lWaitUnit = Ui.Label(Ui.Get(TextId.SecondsToStart), Theme.Small, Theme.TextDim, Theme.Surface);
 
             cEvt.Controls.AddRange(new Control[] { lEvtHint, lGap, cbEvtGap, lGapHint, tEvtChanges, lEvtChanges, lEvtChangesDesc, hWatch, tWatchA, lWatchA, tWatchB, lWatchB, lDelay, watchDelay, lDelayUnit, lWatchHint,
                 hFile, lFileHint, trigFile, btnFile, hAvail, lAvailHint, lAvF, availFolder, btnAvF, lAvH, availHost, lAvD, availDrive, btnAvD,
@@ -648,97 +645,90 @@ namespace SyncPilot
             UpdateWatchEnabled();
 
             // --- Für Profis: Konflikte, nie löschen, Sperrdatei, Skripte ---
-            cPro = Section("Für Profis");
-            Label hConf = Ui.Label("Datei auf beiden Seiten geändert", Theme.Bold, Theme.Text, Theme.Surface);
-            Label lConfHint = Ui.WrapLabel("Mit einer Regel wird nicht mehr nachgefragt. Wurde eine Datei auf einer Seite gelöscht und auf der anderen geändert, bleibt dabei immer die geänderte Datei erhalten.",
+            cPro = Section(Ui.Get(TextId.SecPro));
+            Label hConf = Ui.Label(Ui.Get(TextId.ChangedBothSides), Theme.Bold, Theme.Text, Theme.Surface);
+            Label lConfHint = Ui.WrapLabel(Ui.Get(TextId.ConflictRuleHint),
                 Theme.Small, Theme.TextDim, Theme.Surface);
             cbConflict = Ui.Combo();
-            cbConflict.Items.AddRange(new object[] { "Immer nachfragen (Konflikt)", "Neuere Datei gewinnt", "A gewinnt", "B gewinnt" });
+            cbConflict.Items.AddRange(new object[] { Ui.Get(TextId.ConflictAsk), Ui.Get(TextId.NewerWins), Ui.Get(TextId.XWins, "A"), Ui.Get(TextId.XWins, "B") });
             cbConflict.SelectedIndex = Math.Max(0, Array.IndexOf(Rules, j.Conflicts));
-            cbConflict.AccessibleName = "Datei auf beiden Seiten geändert";
+            cbConflict.AccessibleName = Ui.Get(TextId.ChangedBothSides);
 
-            Label hNoDel = Ui.Label("Niemals löschen", Theme.Bold, Theme.Text, Theme.Surface);
+            Label hNoDel = Ui.Label(Ui.Get(TextId.NeverDelete), Theme.Bold, Theme.Text, Theme.Surface);
             tNoDelA = new ToggleSwitch();
             tNoDelB = new ToggleSwitch();
             tNoDelA.Checked = j.NeverDeleteA;
             tNoDelB.Checked = j.NeverDeleteB;
-            lNoDelA = Ui.Label("In A nie etwas löschen", Theme.Body, Theme.Text, Theme.Surface);
-            lNoDelB = Ui.Label("In B nie etwas löschen", Theme.Body, Theme.Text, Theme.Surface);
+            lNoDelA = Ui.Label(Ui.Get(TextId.NeverDeleteIn, "A"), Theme.Body, Theme.Text, Theme.Surface);
+            lNoDelB = Ui.Label(Ui.Get(TextId.NeverDeleteIn, "B"), Theme.Body, Theme.Text, Theme.Surface);
             tNoDelA.AccessibleName = lNoDelA.Text;
             tNoDelB.AccessibleName = lNoDelB.Text;
             lNoDelA.Click += delegate { tNoDelA.Checked = !tNoDelA.Checked; };
             lNoDelB.Click += delegate { tNoDelB.Checked = !tNoDelB.Checked; };
 
-            Label hLock = Ui.Label("Sperrdatei", Theme.Bold, Theme.Text, Theme.Surface);
-            Label lLockHint = Ui.WrapLabel("Gegen gleichzeitigen Abgleich derselben Ordner von mehreren PCs: Solange die Datei existiert, wartet ein " +
-                "automatischer Lauf (bis 30 Minuten), ein manueller bricht ab. Älter als " + LockFiles.StaleHours + " Stunden gilt sie als verwaist, " +
-                "eine Sperre von diesem PC sofort, wenn Sync Pilot sie nicht mehr hält.",
+            Label hLock = Ui.Label(Ui.Get(TextId.LockFile), Theme.Bold, Theme.Text, Theme.Surface);
+            Label lLockHint = Ui.WrapLabel(Ui.Get(TextId.LockHint, LockFiles.StaleHours),
                 Theme.Small, Theme.TextDim, Theme.Surface);
             lockFile = new InputBox(true, false);
             lockFile.Text = j.LockFile ?? "";
-            lockFile.Box.AccessibleName = "Sperrdatei";
-            lockFile.Cue = "z. B. \\\\NAS\\Temp\\Sync Bilder.ini";
-            FlatButton btnLock = SmallBrowse("Sperrdatei auswählen");
-            btnLock.Click += delegate { PickFile(lockFile, "Sperrdatei (muss noch nicht existieren)", "Sync " + name.Text.Trim() + ".ini", false); };
+            lockFile.Box.AccessibleName = Ui.Get(TextId.LockFile);
+            lockFile.Cue = Ui.Get(TextId.CueLockFile);
+            FlatButton btnLock = SmallBrowse(Ui.Get(TextId.PickLockFile));
+            btnLock.Click += delegate { PickFile(lockFile, Ui.Get(TextId.LockFileTitle), "Sync " + name.Text.Trim() + ".ini", false); };
 
-            Label hScript = Ui.Label("Befehl vor und nach dem Kopieren", Theme.Bold, Theme.Text, Theme.Surface);
-            Label lScriptHint = Ui.WrapLabel("Wird mit cmd.exe ausgeführt, die Ausgabe steht im Protokoll – z. B. net stop mysql oder ein Skript (.bat, .cmd). " +
-                "Variablen: %SYNCPILOT_A%, %SYNCPILOT_B%, %SYNCPILOT_AUFGABE%, danach %SYNCPILOT_ERGEBNIS%.",
+            Label hScript = Ui.Label(Ui.Get(TextId.ScriptsTitle), Theme.Bold, Theme.Text, Theme.Surface);
+            Label lScriptHint = Ui.WrapLabel(Ui.Get(TextId.ScriptHint),
                 Theme.Small, Theme.TextDim, Theme.Surface);
-            Label lBefore = Ui.Label("Vorher", Theme.Body, Theme.Text, Theme.Surface);
-            Label lAfter = Ui.Label("Nachher", Theme.Body, Theme.Text, Theme.Surface);
+            Label lBefore = Ui.Label(Ui.Get(TextId.Before), Theme.Body, Theme.Text, Theme.Surface);
+            Label lAfter = Ui.Label(Ui.Get(TextId.After), Theme.Body, Theme.Text, Theme.Surface);
             scriptBefore = new InputBox(true, false);
             scriptAfter = new InputBox(true, false);
             scriptBefore.Text = j.ScriptBefore ?? "";
             scriptAfter.Text = j.ScriptAfter ?? "";
-            scriptBefore.Box.AccessibleName = "Befehl vor dem Kopieren";
-            scriptAfter.Box.AccessibleName = "Befehl nach dem Kopieren";
-            scriptBefore.Cue = "z. B. net stop mysql";
-            scriptAfter.Cue = "z. B. \"C:\\Skripte\\Fertig.bat\"";
-            FlatButton btnBefore = SmallBrowse("Skript für vorher auswählen");
-            FlatButton btnAfter = SmallBrowse("Skript für nachher auswählen");
-            btnBefore.Click += delegate { PickFile(scriptBefore, "Skript vor dem Kopieren", null, true); };
-            btnAfter.Click += delegate { PickFile(scriptAfter, "Skript nach dem Kopieren", null, true); };
+            scriptBefore.Box.AccessibleName = Ui.Get(TextId.ScriptBefore);
+            scriptAfter.Box.AccessibleName = Ui.Get(TextId.ScriptAfter);
+            scriptBefore.Cue = Ui.Get(TextId.CueScriptBefore);
+            scriptAfter.Cue = Ui.Get(TextId.CueScriptAfter);
+            FlatButton btnBefore = SmallBrowse(Ui.Get(TextId.PickScriptBefore));
+            FlatButton btnAfter = SmallBrowse(Ui.Get(TextId.PickScriptAfter));
+            btnBefore.Click += delegate { PickFile(scriptBefore, Ui.Get(TextId.ScriptBeforeTitle), null, true); };
+            btnAfter.Click += delegate { PickFile(scriptAfter, Ui.Get(TextId.ScriptAfterTitle), null, true); };
             tScriptsChanged = new ToggleSwitch();
             tScriptAbort = new ToggleSwitch();
             tAdmin = new ToggleSwitch();
             tAdmin.Checked = j.RunAsAdmin;
-            Label lAdmin = Ui.Label("Mit Administratorrechten ausf\u00fchren", Theme.Body, Theme.Text, Theme.Surface);
+            Label lAdmin = Ui.Label(Ui.Get(TextId.RunAsAdmin), Theme.Body, Theme.Text, Theme.Surface);
             tAdmin.AccessibleName = lAdmin.Text;
             lAdmin.Click += delegate { tAdmin.Checked = !tAdmin.Checked; };
             tScriptsChanged.Checked = j.ScriptsOnlyWithChanges;
             tScriptAbort.Checked = j.ScriptAbortOnError;
-            Label lScriptsChanged = Ui.Label("Nur, wenn es etwas zu tun gibt", Theme.Body, Theme.Text, Theme.Surface);
-            Label lScriptAbort = Ui.Label("Nicht synchronisieren, wenn „Vorher“ einen Fehler meldet", Theme.Body, Theme.Text, Theme.Surface);
+            Label lScriptsChanged = Ui.Label(Ui.Get(TextId.ScriptsOnlyChanges), Theme.Body, Theme.Text, Theme.Surface);
+            Label lScriptAbort = Ui.Label(Ui.Get(TextId.ScriptAbort), Theme.Body, Theme.Text, Theme.Surface);
             tScriptsChanged.AccessibleName = lScriptsChanged.Text;
             tScriptAbort.AccessibleName = lScriptAbort.Text;
             lScriptsChanged.Click += delegate { tScriptsChanged.Checked = !tScriptsChanged.Checked; };
             lScriptAbort.Click += delegate { tScriptAbort.Checked = !tScriptAbort.Checked; };
-            Label lAfterHint = Ui.WrapLabel("„Nachher“ läuft auch nach Fehlern oder einem Abbruch – z. B. um einen vorher beendeten Dienst wieder zu starten. " +
-                "Befehle, die Administratorrechte brauchen (net stop), funktionieren nur mit „Mit Administratorrechten ausführen“: " +
-                "Der Zeitplan läuft dann ohne Nachfrage mit höchsten Rechten (Windows fragt einmal beim Speichern), " +
-                "manuell startet Sync Pilot als Administrator neu. Als Administrator sind verbundene Netzlaufwerke (z. B. Z:) oft nicht sichtbar – dann \\\\Server\\Freigabe verwenden.",
+            Label lAfterHint = Ui.WrapLabel(Ui.Get(TextId.AfterHint),
                 Theme.Small, Theme.TextDim, Theme.Surface);
 
             // Aufruf über die Kommandozeile (z. B. aus einem eigenen Skript): mit ID, eindeutig und unabhängig vom Namen
-            Label hCmd = Ui.Label("Aufruf über die Kommandozeile", Theme.Bold, Theme.Text, Theme.Surface);
+            Label hCmd = Ui.Label(Ui.Get(TextId.CmdLine), Theme.Bold, Theme.Text, Theme.Surface);
             Label lCmdHint = Ui.WrapLabel(original != null
-                ? "Startet die Aufgabe ohne Fenster und wartet, bis sie fertig ist. Die ID (" + original.Id + ") bleibt auch beim Umbenennen gleich; " +
-                  "statt der ID gehen auch der Name oder „Gruppe\\Name“. Rückgabewert 0 = OK, 1 = Fehler, 4 = deaktiviert, 5 = offline ausgelassen."
-                : "Die ID wird beim Speichern vergeben. Danach steht hier der Aufruf zum Kopieren.",
+                ? Ui.Get(TextId.CmdHint, original.Id)
+                : Ui.Get(TextId.CmdHintNew),
                 Theme.Small, Theme.TextDim, Theme.Surface);
             InputBox cmdBox = new InputBox(true, false);
             cmdBox.Box.ReadOnly = true;
             cmdBox.Box.BackColor = Theme.Input;
             cmdBox.Text = original != null ? Scheduler.Command(original) : "";
-            cmdBox.Box.AccessibleName = "Aufruf über die Kommandozeile";
+            cmdBox.Box.AccessibleName = Ui.Get(TextId.CmdLine);
             FlatButton btnCmd = new FlatButton("", "\uE8C8", BtnKind.Secondary);
             btnCmd.Width = Theme.P(36);
-            btnCmd.AccessibleName = "Aufruf kopieren";
+            btnCmd.AccessibleName = Ui.Get(TextId.CopyCall);
             btnCmd.Enabled = original != null;
             btnCmd.Click += delegate { try { Clipboard.SetText(cmdBox.Text); } catch { } };
             ModernToolTip cmdTip = new ModernToolTip();
-            cmdTip.SetToolTip(btnCmd, "Aufruf in die Zwischenablage kopieren");
+            cmdTip.SetToolTip(btnCmd, Ui.Get(TextId.CopyCallTip));
 
             nameA.Box.TextChanged += delegate { UpdateSideLabels(); };
             nameB.Box.TextChanged += delegate { UpdateSideLabels(); };
@@ -899,9 +889,9 @@ namespace SyncPilot
             tDeletes.Enabled = !mirror;
             if (mirror) tDeletes.Checked = true;
             if (lDeletesDesc != null)
-                lDeletesDesc.Text = mirror ? Sd("Beim Spiegeln wird in B immer gelöscht, was in A fehlt")
-                    : mBackup.Checked ? Sd("In A gelöschte Dateien auch in der Sicherung B entfernen")
-                    : "Was auf einer Seite gelöscht wurde, wird auch auf der anderen entfernt";
+                lDeletesDesc.Text = mirror ? Sd(Ui.Get(TextId.DescMirrorDeletes))
+                    : mBackup.Checked ? Sd(Ui.Get(TextId.DescBackupDeletes))
+                    : Ui.Get(TextId.DescDeletes);
             LayoutSched();
         }
 
@@ -975,7 +965,7 @@ namespace SyncPilot
 
         void AddTime()
         {
-            using (TimeSlotDialog d = new TimeSlotDialog("Uhrzeit hinzufügen", new TimeSlot(127, "22:00")))
+            using (TimeSlotDialog d = new TimeSlotDialog(Ui.Get(TextId.AddTime), new TimeSlot(127, "22:00")))
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 times.Add(d.Slot);
@@ -988,7 +978,7 @@ namespace SyncPilot
         {
             int i = lbTimes.SelectedIndex;
             if (i < 0) return;
-            using (TimeSlotDialog d = new TimeSlotDialog("Uhrzeit bearbeiten", times[i]))
+            using (TimeSlotDialog d = new TimeSlotDialog(Ui.Get(TextId.EditTime), times[i]))
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 times[i] = d.Slot;
@@ -1010,31 +1000,31 @@ namespace SyncPilot
         {
             if (cbConflict == null) return;
             string na = nameA.Text.Trim().Length > 0 ? nameA.Text.Trim() : "A", nb = nameB.Text.Trim().Length > 0 ? nameB.Text.Trim() : "B";
-            lNoDelA.Text = "In " + na + " nie etwas löschen";
-            lNoDelB.Text = "In " + nb + " nie etwas löschen";
+            lNoDelA.Text = Ui.Get(TextId.NeverDeleteIn, na);
+            lNoDelB.Text = Ui.Get(TextId.NeverDeleteIn, nb);
             int sel = cbConflict.SelectedIndex;
-            cbConflict.Items[2] = na + " gewinnt";
-            cbConflict.Items[3] = nb + " gewinnt";
+            cbConflict.Items[2] = Ui.Get(TextId.XWins, na);
+            cbConflict.Items[3] = Ui.Get(TextId.XWins, nb);
             cbConflict.SelectedIndex = sel;
             cbConflict.Invalidate();
             // Überwachung, Richtungen und Löschen ebenfalls mit den Bezeichnungen
-            lWatchA.Text = SideTitle(true) + " überwachen";
-            lWatchB.Text = SideTitle(false) + " überwachen";
+            lWatchA.Text = Ui.Get(TextId.WatchX, SideTitle(true));
+            lWatchB.Text = Ui.Get(TextId.WatchX, SideTitle(false));
             tWatchA.AccessibleName = lWatchA.Text;
             tWatchB.AccessibleName = lWatchB.Text;
-            mBackup.Desc = Sd("Neue und geänderte Dateien von A nach B");
-            mMirror.Desc = Sd("B wird exakt wie A, auch Löschungen");
+            mBackup.Desc = Sd(Ui.Get(TextId.ModeBackupDesc));
+            mMirror.Desc = Sd(Ui.Get(TextId.ModeMirrorDesc));
             mBackup.Invalidate(); mMirror.Invalidate();
             LayoutModeCards();
             UpdateModeDependent();
             if (cEvt != null) cEvt.PerformLayout();
         }
 
-        /// <summary>Eigene Bezeichnung der Seite, sonst "Ordner A" bzw. "Ordner B".</summary>
+        /// <summary>Eigene Bezeichnung der Seite, sonst Ui.Get(TextId.FolderA) bzw. Ui.Get(TextId.FolderB).</summary>
         string SideTitle(bool a)
         {
             string n = (a ? nameA : nameB).Text.Trim();
-            return n.Length > 0 ? n : (a ? "Ordner A" : "Ordner B");
+            return n.Length > 0 ? n : (a ? Ui.Get(TextId.FolderA) : Ui.Get(TextId.FolderB));
         }
 
         /// <summary>A und B im Text durch die eingetragenen Bezeichnungen ersetzen (wie in Analyse und Protokoll).</summary>
@@ -1055,12 +1045,12 @@ namespace SyncPilot
                 d.CheckPathExists = true;
                 if (script)
                 {
-                    d.Filter = "Skripte (*.bat;*.cmd;*.exe;*.ps1)|*.bat;*.cmd;*.exe;*.ps1|Alle Dateien (*.*)|*.*";
+                    d.Filter = Ui.Get(TextId.ScriptFilter);
                     d.CheckFileExists = true;
                 }
                 else
                 {
-                    d.Filter = "Alle Dateien (*.*)|*.*";
+                    d.Filter = Ui.Get(TextId.AllFilesFilter);
                     d.CheckFileExists = false;
                     ((SaveFileDialog)d).OverwritePrompt = false;
                     d.FileName = Fmt.SafeFileName(suggest ?? "Sync.ini");
@@ -1106,11 +1096,11 @@ namespace SyncPilot
                 bool on = string.Equals(gname, cur, StringComparison.OrdinalIgnoreCase);
                 m.Items.Add(mb.Item(gname, on ? '\uE73E' : MenuHelper.Folder, delegate { groupBox.Text = gname; groupBox.Box.Focus(); }));
             }
-            if (all.Count == 0) m.Items.Add(mb.Info("Noch keine Gruppen – einfach einen Namen eintippen"));
+            if (all.Count == 0) m.Items.Add(mb.Info(Ui.Get(TextId.NoGroupsTypeName)));
             else
             {
                 m.Items.Add(new ToolStripSeparator());
-                m.Items.Add(mb.Item("Keine Gruppe", '\uE711', delegate { groupBox.Text = ""; groupBox.Box.Focus(); }));
+                m.Items.Add(mb.Item(Ui.Get(TextId.NoGroupItem), '\uE711', delegate { groupBox.Text = ""; groupBox.Box.Focus(); }));
             }
             m.Show(groupPick, new Point(groupPick.Width - m.PreferredSize.Width, groupPick.Height));
         }
@@ -1128,7 +1118,7 @@ namespace SyncPilot
                 m.Items.Add(mb.Item(label + "  (" + d.Name.TrimEnd('\\') + ")", d.DriveType == DriveType.Removable ? '\uE88E' : '\uEDA2',
                     delegate { availDrive.Text = l; }));
             }
-            if (m.Items.Count == 0) m.Items.Add(mb.Info("Kein Laufwerk mit Namen gefunden"));
+            if (m.Items.Count == 0) m.Items.Add(mb.Info(Ui.Get(TextId.NoNamedDrive)));
             m.Show(anchor, new Point(0, anchor.Height));
         }
 
@@ -1146,8 +1136,7 @@ namespace SyncPilot
         {
             if (FtpUrl.IsRemote(box.Text))
             {
-                MessageBox.Show("FTP- und SFTP-Ziele bitte direkt als Adresse eintragen, z. B. ftps://server.de/httpdocs oder sftp://nas//volume1/backup.\n" +
-                    "Benutzer und Kennwort stehen unter \u201eAnmeldung\u201c.", "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(Ui.Get(TextId.FtpBrowseHint), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             using (FolderPicker d = new FolderPicker())
@@ -1204,7 +1193,7 @@ namespace SyncPilot
             else if (ci == 3) cbConflict.SelectedIndex = 2;
             devA.Invalidate(); devB.Invalidate();
             UpdateCredButtons();
-            Main.ShowNotice("A und B getauscht \u2013 wird beim Speichern übernommen", true);
+            Main.ShowNotice(Ui.Get(TextId.SwappedAB), true);
         }
 
         static void RowLayout(Label l, DeviceCombo dev, InputBox box, FlatButton browse, FlatButton cred, int p, int w, int y, int g)
@@ -1230,7 +1219,7 @@ namespace SyncPilot
         void EditCredentials(bool sideA)
         {
             InputBox box = sideA ? folderA : folderB;
-            using (CredentialDialog d = new CredentialDialog("Anmeldung f\u00fcr " + SideTitle(sideA),
+            using (CredentialDialog d = new CredentialDialog(Ui.Get(TextId.SignInFor, SideTitle(sideA)),
                 sideA ? userA : userB, sideA ? passA : passB, sideA ? certA : certB, delegate { return box.Text; }))
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
@@ -1298,20 +1287,19 @@ namespace SyncPilot
             FlatButton b = new FlatButton("\u2026", null, BtnKind.Secondary);
             b.Height = Theme.P(24);
             b.FitWidth();
-            b.AccessibleName = what + " – aus Ordner A oder B auswählen";
+            b.AccessibleName = what + " – " + Ui.Get(TextId.PickFromAorB);
             b.Click += delegate
             {
                 ModernMenuBuilder mb = new ModernMenuBuilder(this);
                 ContextMenuStrip m = mb.CreateMenu();
-                string kind = dirs ? "Ordner" : "Datei";
                 foreach (bool withPath in new bool[] { false, true })
                 {
-                    GlyphMenuItem head = mb.Item(withPath ? kind + "name + Pfad hinzufügen" : "Nur " + kind + "namen hinzufügen", '\0', null);
+                    GlyphMenuItem head = mb.Item(Ui.Get(withPath ? (dirs ? TextId.AddFolderNamePath : TextId.AddFileNamePath) : (dirs ? TextId.AddFolderNameOnly : TextId.AddFileNameOnly)), '\0', null);
                     foreach (bool sideA in new bool[] { true, false })
                     {
                         bool wp = withPath, sa = sideA;
                         string folder = (sideA ? folderA : folderB).Text.Trim();
-                        ToolStripMenuItem it = mb.Item("In " + SideTitle(sideA) + " suchen …", MenuHelper.Folder,
+                        ToolStripMenuItem it = mb.Item(Ui.Get(TextId.SearchInX, SideTitle(sideA)) + " …", MenuHelper.Folder,
                             delegate { PickInto(box, dirs, wp, sa); });
                         // Auswählen geht nur in Windows-Ordnern, nicht auf FTP/SFTP-Servern
                         it.Enabled = folder.Length > 0 && !FtpUrl.IsRemote(folder);
@@ -1321,11 +1309,9 @@ namespace SyncPilot
                     m.Items.Add(head);
                 }
                 m.Items.Add(new ToolStripSeparator());
-                m.Items.Add(mb.Item("Was ist der Unterschied?", '\uE897', delegate
+                m.Items.Add(mb.Item(Ui.Get(TextId.WhatsTheDifference), '\uE897', delegate
                 {
-                    MessageBox.Show("Nur Name: gilt für " + (dirs ? "jeden Ordner" : "jede Datei") + " mit diesem Namen, egal in welchem Unterordner " +
-                        "(z. B. " + (dirs ? ".well-known" : "Thumbs.db") + ").\n\nName + Pfad: gilt nur für " + (dirs ? "genau diesen Ordner" : "genau diese Datei") +
-                        " ab dem Startordner der Aufgabe (z. B. " + (dirs ? "\\writable\\cache" : "\\config\\local.php") + ").",
+                    MessageBox.Show(Ui.Get(dirs ? TextId.FilterDiffDirs : TextId.FilterDiffFiles),
                         "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }));
                 m.Show(b, new Point(0, b.Height));
@@ -1340,13 +1326,13 @@ namespace SyncPilot
             catch (Exception ex) { MessageBox.Show(ex.Message, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
             if (!Directory.Exists(root))
             {
-                MessageBox.Show(SideTitle(sideA) + " ist nicht erreichbar:\n" + root, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(Ui.Get(TextId.XNotReachable, SideTitle(sideA)) + "\n" + root, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             List<string> picked = new List<string>();
             if (dirs)
             {
-                string dir = FolderPicker.Pick(this, "Ordner innerhalb von " + root + " auswählen", root);
+                string dir = FolderPicker.Pick(this, Ui.Get(TextId.PickFolderIn, root), root);
                 if (dir == null) return;
                 picked.Add(dir);
             }
@@ -1354,10 +1340,10 @@ namespace SyncPilot
             {
                 using (OpenFileDialog d = new OpenFileDialog())
                 {
-                    d.Title = "Dateien innerhalb von " + root + " auswählen";
+                    d.Title = Ui.Get(TextId.PickFilesIn, root);
                     d.InitialDirectory = root;
                     d.Multiselect = true;
-                    d.Filter = "Alle Dateien (*.*)|*.*";
+                    d.Filter = Ui.Get(TextId.AllFilesFilter);
                     if (d.ShowDialog(this) != DialogResult.OK) return;
                     picked.AddRange(d.FileNames);
                 }
@@ -1369,7 +1355,7 @@ namespace SyncPilot
                 bool inside = f.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase);
                 if (withPath && !inside)
                 {
-                    MessageBox.Show("Liegt nicht in Ordner " + (sideA ? "A" : "B") + ":\n" + f, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(Ui.Get(TextId.NotInFolderX, sideA ? "A" : "B") + "\n" + f, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     continue;
                 }
                 string entry = withPath ? f.Substring(root.Length) : Path.GetFileName(f);
@@ -1407,8 +1393,7 @@ namespace SyncPilot
 
         static string SftpKeyHint(string side)
         {
-            return "Ordner " + side + " liegt auf einem SFTP-Server. Bitte einmal unter \u201eAnmeldung\u201c Benutzer und Kennwort eintragen und " +
-                "\u201eVerbindung pr\u00fcfen\u201c klicken, um den Schl\u00fcssel des Servers zu best\u00e4tigen.";
+            return Ui.Get(TextId.SftpKeyHint, side);
         }
 
         static bool Inside(string inner, string outer)
@@ -1426,12 +1411,12 @@ namespace SyncPilot
         SyncJob Save()
         {
             string n = name.Text.Trim();
-            if (n.Length == 0) { Fail("Bitte einen Namen für die Aufgabe eingeben.", name.Box); return null; }
+            if (n.Length == 0) { Fail(Ui.Get(TextId.EnterJobName), name.Box); return null; }
             foreach (SyncJob other in Main.Jobs)
                 if (other != original && string.Equals(other.Name, n, StringComparison.OrdinalIgnoreCase) &&
                     string.Equals((other.Group ?? "").Trim(), groupBox.Text.Trim(), StringComparison.OrdinalIgnoreCase))
-                { Fail(groupBox.Text.Trim().Length > 0 ? "In dieser Gruppe gibt es schon eine Aufgabe mit diesem Namen."
-                       : "Es gibt schon eine Aufgabe mit diesem Namen.", name.Box); return null; }
+                { Fail(groupBox.Text.Trim().Length > 0 ? Ui.Get(TextId.NameExistsInGroup)
+                       : Ui.Get(TextId.NameExists), name.Box); return null; }
 
             string a, b;
             try
@@ -1439,31 +1424,31 @@ namespace SyncPilot
                 a = Normalize(folderA.Text);
                 b = Normalize(folderB.Text);
             }
-            catch (Exception ex) { Fail("Ungültiger Pfad: " + ex.Message, folderA.Box); return null; }
-            if (a.Length == 0 || b.Length == 0) { Fail("Bitte beide Ordner angeben.", a.Length == 0 ? folderA.Box : folderB.Box); return null; }
+            catch (Exception ex) { Fail(Ui.Get(TextId.InvalidPath) + " " + ex.Message, folderA.Box); return null; }
+            if (a.Length == 0 || b.Length == 0) { Fail(Ui.Get(TextId.EnterBothFolders), a.Length == 0 ? folderA.Box : folderB.Box); return null; }
             string ra = Paths.TryResolve(a), rb = Paths.TryResolve(b);
-            if (string.Equals(ra, rb, StringComparison.OrdinalIgnoreCase)) { Fail("Ordner A und Ordner B dürfen nicht gleich sein.", folderB.Box); return null; }
+            if (string.Equals(ra, rb, StringComparison.OrdinalIgnoreCase)) { Fail(Ui.Get(TextId.FoldersSame), folderB.Box); return null; }
             if (FtpUrl.IsRemote(a)) { try { FtpUrl.Parse(a); } catch (Exception ex) { Fail(ex.Message, folderA.Box); return null; } }
             if (FtpUrl.IsRemote(b)) { try { FtpUrl.Parse(b); } catch (Exception ex) { Fail(ex.Message, folderB.Box); return null; } }
-            if (!FtpUrl.IsRemote(a) && !FtpUrl.IsRemote(b) && (Inside(ra, rb) || Inside(rb, ra))) { Fail("Ein Ordner darf nicht im anderen liegen.", folderB.Box); return null; }
+            if (!FtpUrl.IsRemote(a) && !FtpUrl.IsRemote(b) && (Inside(ra, rb) || Inside(rb, ra))) { Fail(Ui.Get(TextId.FolderInsideOther), folderB.Box); return null; }
             if (FtpUrl.IsSftp(a) && string.IsNullOrEmpty(certA)) { Fail(SftpKeyHint("A"), credA); return null; }
             if (FtpUrl.IsSftp(b) && string.IsNullOrEmpty(certB)) { Fail(SftpKeyHint("B"), credB); return null; }
             long minS, maxS;
-            if (!Fmt.TryParseSize(minSize.Text, out minS)) { Fail("Dateigröße „kleiner als“: bitte z. B. 500 KB oder 2 MB eingeben.", minSize.Box); return null; }
-            if (!Fmt.TryParseSize(maxSize.Text, out maxS)) { Fail("Dateigröße „größer als“: bitte z. B. 500 KB oder 2 MB eingeben.", maxSize.Box); return null; }
-            if (maxS > 0 && minS > maxS) { Fail("Die untere Dateigröße ist größer als die obere.", minSize.Box); return null; }
+            if (!Fmt.TryParseSize(minSize.Text, out minS)) { Fail(Ui.Get(TextId.MinSizeInvalid), minSize.Box); return null; }
+            if (!Fmt.TryParseSize(maxSize.Text, out maxS)) { Fail(Ui.Get(TextId.MaxSizeInvalid), maxSize.Box); return null; }
+            if (maxS > 0 && minS > maxS) { Fail(Ui.Get(TextId.SizeOrder), minSize.Box); return null; }
             ScheduleKind kind = SelectedKind;
-            if (kind == ScheduleKind.Uhrzeiten && times.Count == 0) { Fail("Bitte mindestens eine Uhrzeit hinzufügen.", btnTimeAdd); return null; }
+            if (kind == ScheduleKind.Uhrzeiten && times.Count == 0) { Fail(Ui.Get(TextId.AddOneTime), btnTimeAdd); return null; }
             int wDelay, aInterval, aDelay;
             if (!int.TryParse(watchDelay.Text.Trim(), out wDelay) || wDelay < 0 || wDelay > 86400)
-            { Fail("„Starten nach“: bitte eine Zahl von 0 bis 86400 Sekunden eingeben.", watchDelay.Box); return null; }
+            { Fail(Ui.Get(TextId.WatchDelayInvalid), watchDelay.Box); return null; }
             if (!int.TryParse(availInterval.Text.Trim(), out aInterval) || aInterval < 1 || aInterval > 3600)
-            { Fail("„Prüfen alle“: bitte eine Zahl von 1 bis 3600 Sekunden eingeben.", availInterval.Box); return null; }
+            { Fail(Ui.Get(TextId.AvailIntervalInvalid), availInterval.Box); return null; }
             if (!int.TryParse(availDelay.Text.Trim(), out aDelay) || aDelay < 0 || aDelay > 3600)
-            { Fail("Wartezeit: bitte eine Zahl von 0 bis 3600 Sekunden eingeben.", availDelay.Box); return null; }
+            { Fail(Ui.Get(TextId.AvailDelayInvalid), availDelay.Box); return null; }
             string drv = availDrive.Text.Trim().TrimEnd(':', '\\');
             if (drv.Length == 1 && char.IsLetter(drv[0]))
-            { Fail("Beim Laufwerk bitte den Namen (z. B. MeinUsbStick) statt des Buchstabens eingeben – der Buchstabe kann sich ändern.", availDrive.Box); return null; }
+            { Fail(Ui.Get(TextId.DriveLetterNotName), availDrive.Box); return null; }
 
             List<string> missing = new List<string>();
             // Ziel erreichbar, nur der Ordner selbst fehlt noch: anbieten, ihn anzulegen
@@ -1488,9 +1473,8 @@ namespace SyncPilot
             if (create.Count > 0)
             {
                 bool one = create.Count == 1;
-                DialogResult r = MessageBox.Show((one ? "Diesen Ordner gibt es noch nicht:\n" : "Diese Ordner gibt es noch nicht:\n") +
-                    string.Join("\n", createText) + "\n\n" + "Jetzt anlegen?" +
-                    " (Bei „Nein“ wird die Aufgabe trotzdem gespeichert; der Ordner muss dann vor dem ersten Lauf da sein.)",
+                DialogResult r = MessageBox.Show(Ui.Get(one ? TextId.FolderMissingOne : TextId.FolderMissingMany) + "\n" +
+                    string.Join("\n", createText) + "\n\n" + Ui.Get(TextId.CreateNowAsk),
                     "Sync Pilot", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                 if (r == DialogResult.Cancel) return null;
                 if (r == DialogResult.Yes)
@@ -1500,7 +1484,7 @@ namespace SyncPilot
                         try { Directory.CreateDirectory(dir); }
                         catch (Exception ex)
                         {
-                            MessageBox.Show("Der Ordner ließ sich nicht anlegen:\n" + dir + "\n\n" + ex.Message, "Sync Pilot",
+                            MessageBox.Show(Ui.Get(TextId.FolderNotCreated) + "\n" + dir + "\n\n" + ex.Message, "Sync Pilot",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
                             return null;
                         }
@@ -1509,8 +1493,8 @@ namespace SyncPilot
             }
             if (missing.Count > 0)
             {
-                DialogResult r = MessageBox.Show("Folgende Ordner sind gerade nicht erreichbar:\n" + string.Join("\n", missing) +
-                    "\n\nTrotzdem speichern? (Sinnvoll z. B. bei USB-Laufwerken, die nicht immer angeschlossen sind.)",
+                DialogResult r = MessageBox.Show(Ui.Get(TextId.FoldersUnreachable) + "\n" + string.Join("\n", missing) +
+                    "\n\n" + Ui.Get(TextId.SaveAnywayAsk),
                     "Sync Pilot", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (r != DialogResult.Yes) return null;
             }
@@ -1600,7 +1584,7 @@ namespace SyncPilot
             string err = Scheduler.Apply(j, true);
             Main.SaveJobs();
             if (err != null)
-                MessageBox.Show("Die Aufgabe wurde gespeichert, aber der Zeitplan konnte nicht eingerichtet werden:\n\n" + err,
+                MessageBox.Show(Ui.Get(TextId.SavedScheduleFailed) + "\n\n" + err,
                     "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             else
             {
@@ -1608,17 +1592,16 @@ namespace SyncPilot
                 string unprotectedFile = null;
                 try { unprotectedFile = JobSeal.Needed(j) ? JobSeal.UnprotectedScript(j) : null; } catch (System.Text.RegularExpressions.RegexMatchTimeoutException) { }
                 if (unprotectedFile != null)
-                    MessageBox.Show(JobSeal.UnprotectedMessage(unprotectedFile) + "\n\nBis dahin bricht die Aufgabe mit Administratorrechten mit diesem Hinweis ab.",
+                    MessageBox.Show(JobSeal.UnprotectedMessage(unprotectedFile) + "\n\n" + Ui.Get(TextId.UntilThenAborts),
                         "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 // ebenso die Skriptprüfung: weitere Shell-Aufrufe nur mit -NoProfile bzw. /d, Mehrdeutiges nicht mit Adminrechten
                 string scriptProblem = JobSeal.Needed(j) ? JobSeal.ScriptProblem(j) : null;
                 if (unprotectedFile == null && scriptProblem != null)
-                    MessageBox.Show("Mit Administratorrechten läuft diese Aufgabe nicht:\n\n" + scriptProblem + ".",
+                    MessageBox.Show(Ui.Get(TextId.NotRunAsAdmin) + "\n\n" + scriptProblem + ".",
                         "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 string sealErr = JobSeal.Ensure(j);
                 if (sealErr != null)
-                    MessageBox.Show("Die Aufgabe wurde gespeichert, aber nicht für Administratorrechte bestätigt:\n\n" + sealErr +
-                        "\n\nMit Administratorrechten läuft sie erst, wenn sie noch einmal gespeichert und bestätigt wurde.",
+                    MessageBox.Show(Ui.Get(TextId.SavedNotSealed) + "\n\n" + sealErr + "\n\n" + Ui.Get(TextId.SealLater),
                         "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             // Ereignisse brauchen das laufende Programm: anbieten, im Infobereich weiterzulaufen und mit Windows zu starten
@@ -1626,9 +1609,8 @@ namespace SyncPilot
             if (j.HasEvents && !j.Disabled && !Demo.Active && !st.NoAskBackground && (!st.Background || !st.Autostart))
             {
                 DialogResult r;
-                using (MsgDialog d = new MsgDialog("Starten bei Ereignissen funktioniert nur, solange Sync Pilot läuft.\n\n" +
-                    "Soll Sync Pilot mit Windows starten und beim Schließen des Fensters im Infobereich weiterlaufen?",
-                    "Sync Pilot", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1, "Nicht mehr fragen"))
+                using (MsgDialog d = new MsgDialog(Ui.Get(TextId.EventsNeedRunning),
+                    "Sync Pilot", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1, Ui.Get(TextId.DontAskAgain)))
                 {
                     r = d.Map(d.ShowDialog(FindForm()));
                     if (d.Checked) { st.NoAskBackground = true; st.Save(); }
