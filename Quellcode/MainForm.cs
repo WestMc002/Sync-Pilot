@@ -997,15 +997,24 @@ namespace SyncPilot
             }
             bool wasVisible = updateHost.Visible;
             updateHost.Visible = show;
-            // Fenster um die Leiste vergrößern, soweit der Bildschirm reicht
+            // Fenster um die Leiste vergrößern, soweit der Bildschirm reicht – und beim Ausblenden um genau diesen Betrag
+            // wieder verkleinern (sonst wächst das Fenster mit jedem neuen Hinweis; Regel vom 03.12.2026)
             if (show && !wasVisible && WindowState == FormWindowState.Normal)
             {
                 Rectangle area = Screen.FromControl(this).WorkingArea;
                 int grow = Math.Min(updateHost.Height, Math.Max(0, area.Bottom - Bottom));
-                if (grow > 0) Height += grow;
+                if (grow > 0) { Height += grow; barGrow = grow; }
+            }
+            else if (!show && wasVisible && barGrow > 0)
+            {
+                if (WindowState == FormWindowState.Normal) Height = Math.Max(MinimumSize.Height, Height - barGrow);
+                barGrow = 0;
             }
             updateHost.SendToBack(); // zuerst andocken: oben über der Seite
         }
+
+        /// <summary>Um so viel ist das Fenster für die Hinweisleiste gewachsen (0 = nicht vergrößert).</summary>
+        int barGrow;
 
         readonly ModernToolTip updateTips = new ModernToolTip();
         Panel noticeHost;

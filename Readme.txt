@@ -170,6 +170,15 @@ Options
   both sides and has the same size, Sync Pilot checks the content. If it
   is the same (only the date differs), it is not a conflict. Reads only
   these few files and is therefore hardly slower.
+  Content comparison on the first run (default 10 MB): as long as there is
+  no saved state yet (first run, newly created job), Sync Pilot reads only
+  files up to this size for both content comparisons. Larger files are
+  judged by size and modification date only; with the same size but a
+  different date they remain a conflict or are decided by the conflict
+  rule. This saves a lot of time with large folders and FTP. Limitation:
+  files with the same size and the same date count as equal, as always,
+  even if their content differs. 0 = no limit. From the second run on the
+  limit no longer applies.
   Include subfolders (default): off = only sync the files directly in the
   selected folder (like Easy2Sync without "including subdirectories"). A
   "*" entered with the folders in earlier versions is converted into this

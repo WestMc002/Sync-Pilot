@@ -173,6 +173,15 @@ Optionen
   beiden Seiten geändert und ist gleich groß, prüft Sync Pilot den Inhalt.
   Ist er gleich (nur das Datum weicht ab), ist es kein Konflikt. Liest nur
   diese wenigen Dateien und ist deshalb kaum langsamer.
+  Inhaltsvergleich beim ersten Lauf (Standard 10 MB): Solange es noch keinen
+  gespeicherten Stand gibt (erster Lauf, neu angelegte Aufgabe), liest Sync
+  Pilot für beide Inhaltsvergleiche nur Dateien bis zu dieser Größe. Größere
+  Dateien werden nur nach Größe und Änderungsdatum beurteilt; bei gleicher
+  Größe und anderem Datum bleiben sie ein Konflikt bzw. werden nach der
+  Konfliktregel entschieden. Das spart bei großen Ordnern und FTP viel Zeit.
+  Grenze: Dateien mit gleicher Größe und gleichem Datum gelten wie immer als
+  gleich, auch wenn sich der Inhalt unterscheidet. 0 = ohne Grenze. Ab dem
+  zweiten Lauf gilt die Grenze nicht mehr.
   Unterordner einbeziehen (Standard): aus = nur die Dateien direkt im
   gewählten Ordner abgleichen (wie Easy2Sync ohne "inklusive Unterver-
   zeichnisse"). Ein früher bei den Ordnern eingetragenes "*" wird in diese

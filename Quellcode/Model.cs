@@ -104,6 +104,11 @@ namespace SyncPilot
         /// Schneller als CompareContent, weil nur die wenigen Konflikt-Dateien gelesen werden. Standard: an.
         /// </summary>
         public bool CompareOnConflict = true;
+        /// <summary>
+        /// Ohne gespeicherten Stand (erster Lauf) den Inhalt nur bis zu dieser Größe in MB lesen; größere Dateien nur nach
+        /// Größe und Änderungsdatum beurteilen. 0 = ohne Grenze. Gilt für beide Inhaltsvergleiche.
+        /// </summary>
+        public int FirstCompareMaxMb = 10;
         /// <summary>Gleiche Größe und genau 1 Stunde Zeitunterschied gilt als gleich (Sommerzeit auf FAT-Laufwerken, NAS).</summary>
         public bool IgnoreDstOffset = true;
         /// <summary>Unterordner einbeziehen (aus: nur die Dateien direkt im gewählten Ordner, wie Easy2Sync ohne „inklusive Unterverzeichnisse“).</summary>

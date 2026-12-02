@@ -503,6 +503,9 @@ namespace SyncPilot
         OptHidden,
         OptContent,
         OptContentConflict,
+        OptFirstCompareMax,
+        DescFirstCompareMax,
+        FirstCompareMaxInvalid,
         OptDst,
         OptRights,
         DescActive,
@@ -2217,6 +2220,13 @@ namespace SyncPilot
             { TextId.OptHidden, new Translation("Versteckte Dateien", "Hidden files") },
             { TextId.OptContent, new Translation("Inhalt immer vergleichen", "Always compare content") },
             { TextId.OptContentConflict, new Translation("Inhalt nur bei Konflikten vergleichen", "Compare content only on conflicts") },
+            { TextId.OptFirstCompareMax, new Translation("Inhaltsvergleich beim ersten Lauf", "Content comparison on the first run") },
+            { TextId.DescFirstCompareMax, new Translation(
+                "Ohne gespeicherten Stand nur bis zu dieser Größe; größere Dateien nur nach Größe und Datum. 0 = ohne Grenze.",
+                "Without a saved state only up to this size; larger files only by size and date. 0 = no limit.") },
+            { TextId.FirstCompareMaxInvalid, new Translation(
+                "Bitte für den Inhaltsvergleich beim ersten Lauf eine Größe von 0 bis 100000 MB eingeben.",
+                "Please enter a size from 0 to 100000 MB for the content comparison on the first run.") },
             { TextId.OptDst, new Translation("Sommerzeit-Versatz ignorieren", "Ignore daylight saving offset") },
             { TextId.OptRights, new Translation("NTFS-Rechte übertragen", "Copy NTFS permissions") },
             { TextId.DescActive, new Translation(

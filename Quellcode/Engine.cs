@@ -1029,7 +1029,7 @@ namespace SyncPilot
             int tol = Math.Max(2, Math.Max(a.Precision, b.Precision));
             double d = (a.Mtime - b.Mtime).TotalSeconds;
             if (Math.Abs(d) <= tol || DstOffset(d, tol)) return true;
-            if (job.CompareContent)
+            if (job.CompareContent && MayReadContent(job, it))
             {
                 try { return ContentEqual(sa, sb, it.Rel); }
                 catch { return false; }
@@ -1038,6 +1038,17 @@ namespace SyncPilot
             if (it.LastA != null && it.LastB != null && Changed(a, it.LastA) != Changed(b, it.LastB)) return false;
             // FTP-Server ohne genaue Zeitangabe (kein MLSD): gleiche Größe gilt als gleich
             return a.Precision > 0 || b.Precision > 0;
+        }
+
+        /// <summary>
+        /// Inhalt lesen erlaubt? Ohne gespeicherten Stand (erster Lauf) nur bis zur Grenze der Aufgabe; größere Dateien werden
+        /// dann nur nach Größe und Änderungsdatum beurteilt. Mit gespeichertem Stand immer.
+        /// </summary>
+        static bool MayReadContent(SyncJob job, PlanItem it)
+        {
+            if (it.LastA != null || it.LastB != null || job.FirstCompareMaxMb <= 0) return true;
+            long max = job.FirstCompareMaxMb * 1024L * 1024L;
+            return Math.Max(it.A != null ? it.A.Size : 0, it.B != null ? it.B.Size : 0) <= max;
         }
 
         static bool ContentEqual(IFileSide sa, IFileSide sb, string rel)
@@ -1229,6 +1240,7 @@ namespace SyncPilot
             {
                 if (it.Proposed != ActionKind.Konflikt || it.Unreadable || it.A == null || it.B == null) continue;
                 if (it.A.IsDir || it.B.IsDir || it.A.Size != it.B.Size) continue;
+                if (!MayReadContent(job, it)) continue; // erster Lauf, große Datei: Konflikt bleibt (nur Größe und Datum)
                 bool same;
                 try { same = ContentEqual(sa, sb, it.Rel); }
                 catch { continue; } // nicht lesbar: Konflikt bleibt

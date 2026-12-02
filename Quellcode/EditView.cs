@@ -40,6 +40,7 @@ namespace SyncPilot
         string userA, passA, userB, passB, certA, certB;
         readonly ModeCard mSync, mBackup, mMirror;
         readonly ToggleSwitch tDeletes, tRecycle, tHidden, tContent, tContentConflict, tActive, tDst, tRights, tVersions, tSubdirs;
+        readonly InputBox firstMax;
         readonly InputBox minSize, maxSize;
         readonly Label lDeletesDesc;
         readonly ChoiceBox cbSchedule, cbInterval, cbEvtGap;
@@ -331,12 +332,24 @@ namespace SyncPilot
             tSubdirs = new ToggleSwitch();
             tSubdirs.Checked = j.IncludeSubdirs;
             lDeletesDesc = null;
-            const int Rows = 10, RowH = 74;
+            // Grenze für den Inhaltsvergleich beim ersten Lauf: Eingabefeld mit „MB“ statt Schalter
+            firstMax = NumberBox(j.FirstCompareMaxMb, Ui.Get(TextId.OptFirstCompareMax));
+            firstMax.Width = Theme.P(80);
+            Label lMb = Ui.Label("MB", Theme.Body, Theme.TextDim, Theme.Surface);
+            Panel firstMaxRow = new Panel();
+            firstMaxRow.BackColor = Theme.Surface;
+            firstMaxRow.Controls.Add(firstMax);
+            firstMaxRow.Controls.Add(lMb);
+            firstMax.Location = new Point(0, 0);
+            Size mb = lMb.PreferredSize;
+            lMb.Location = new Point(firstMax.Right + Theme.P(8), Math.Max(0, (firstMax.Height - mb.Height) / 2));
+            firstMaxRow.Size = new Size(lMb.Left + mb.Width, Math.Max(firstMax.Height, mb.Height));
+            const int Rows = 11, RowH = 74;
             Label[] rowsTitle = new Label[Rows];
             Label[] rowsDesc = new Label[Rows];
-            ToggleSwitch[] toggles = { tActive, tSubdirs, tDeletes, tRecycle, tVersions, tHidden, tContent, tContentConflict, tDst, tRights };
+            Control[] toggles = { tActive, tSubdirs, tDeletes, tRecycle, tVersions, tHidden, tContent, tContentConflict, firstMaxRow, tDst, tRights };
             string[] titles = { Ui.Get(TextId.OptActive), Ui.Get(TextId.OptSubdirs), Ui.Get(TextId.OptDeletes), Ui.Get(TextId.OptRecycle), Ui.Get(TextId.OptVersions), Ui.Get(TextId.OptHidden),
-                Ui.Get(TextId.OptContent), Ui.Get(TextId.OptContentConflict), Ui.Get(TextId.OptDst), Ui.Get(TextId.OptRights) };
+                Ui.Get(TextId.OptContent), Ui.Get(TextId.OptContentConflict), Ui.Get(TextId.OptFirstCompareMax), Ui.Get(TextId.OptDst), Ui.Get(TextId.OptRights) };
             string[] descs =
             {
                 Ui.Get(TextId.DescActive),
@@ -347,6 +360,7 @@ namespace SyncPilot
                 Ui.Get(TextId.DescHidden),
                 Ui.Get(TextId.DescContent),
                 Ui.Get(TextId.DescContentConflict),
+                Ui.Get(TextId.DescFirstCompareMax),
                 Ui.Get(TextId.DescDst),
                 Ui.Get(TextId.DescRights)
             };
@@ -354,13 +368,14 @@ namespace SyncPilot
             {
                 rowsTitle[i] = Ui.Label(titles[i], Theme.Body, Theme.Text, Theme.Surface);
                 rowsDesc[i] = Ui.WrapLabel(descs[i], Theme.Small, Theme.TextDim, Theme.Surface);
-                toggles[i].AccessibleName = titles[i];
+                if (toggles[i] is ToggleSwitch) toggles[i].AccessibleName = titles[i];
                 cOpts.Controls.Add(rowsTitle[i]);
                 cOpts.Controls.Add(rowsDesc[i]);
                 cOpts.Controls.Add(toggles[i]);
                 Label lt = rowsTitle[i];
-                ToggleSwitch tg = toggles[i];
-                lt.Click += delegate { if (tg.Enabled) tg.Checked = !tg.Checked; };
+                ToggleSwitch tg = toggles[i] as ToggleSwitch;
+                if (tg != null) lt.Click += delegate { if (tg.Enabled) tg.Checked = !tg.Checked; };
+                else lt.Click += delegate { firstMax.Box.Focus(); };
             }
             lDeletesDesc = rowsDesc[2];
             // „immer vergleichen“ deckt Konflikte schon mit ab
@@ -1440,6 +1455,9 @@ namespace SyncPilot
             ScheduleKind kind = SelectedKind;
             if (kind == ScheduleKind.Uhrzeiten && times.Count == 0) { Fail(Ui.Get(TextId.AddOneTime), btnTimeAdd); return null; }
             int wDelay, aInterval, aDelay;
+            int fMax;
+            if (!int.TryParse(firstMax.Text.Trim(), out fMax) || fMax < 0 || fMax > 100000)
+            { Fail(Ui.Get(TextId.FirstCompareMaxInvalid), firstMax.Box); return null; }
             if (!int.TryParse(watchDelay.Text.Trim(), out wDelay) || wDelay < 0 || wDelay > 86400)
             { Fail(Ui.Get(TextId.WatchDelayInvalid), watchDelay.Box); return null; }
             if (!int.TryParse(availInterval.Text.Trim(), out aInterval) || aInterval < 1 || aInterval > 3600)
@@ -1526,6 +1544,7 @@ namespace SyncPilot
             j.IncludeHidden = tHidden.Checked;
             j.CompareContent = tContent.Checked;
             j.CompareOnConflict = tContentConflict.Checked;
+            j.FirstCompareMaxMb = fMax;
             j.IgnoreDstOffset = tDst.Checked;
             j.IncludeSubdirs = tSubdirs.Checked;
             j.CopyRights = tRights.Checked;

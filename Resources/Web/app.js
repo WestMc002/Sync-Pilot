@@ -321,9 +321,9 @@
   state.collapsed = stored('sp-collapsed', []);
 
   function base(p) {
-    var t = String(p || '').replace(/[\\\/]+$/, '');
-    var i = Math.max(t.lastIndexOf('\\'), t.lastIndexOf('/'));
-    return i >= 0 && i < t.length - 1 ? t.substring(i + 1) : t;
+    var s = String(p || '').replace(/[\\\/]+$/, '');
+    var i = Math.max(s.lastIndexOf('\\'), s.lastIndexOf('/'));
+    return i >= 0 && i < s.length - 1 ? s.substring(i + 1) : s;
   }
 
   function renderJobChips() {
@@ -350,10 +350,10 @@
     if (!gr || !gr.status) { box.hidden = true; return; }
     box.hidden = false;
     box.innerHTML = '';
-    var t = el('div', 'grtext');
-    t.appendChild(el('div', 'name', t('groupX', quote(gr.group))));
-    t.appendChild(el('div', 'meta' + (!gr.busy && gr.bad ? ' bad' : ''), gr.status));
-    box.appendChild(t);
+    var gt = el('div', 'grtext');
+    gt.appendChild(el('div', 'name', t('groupX', quote(gr.group))));
+    gt.appendChild(el('div', 'meta' + (!gr.busy && gr.bad ? ' bad' : ''), gr.status));
+    box.appendChild(gt);
     if (gr.busy) {
       var c = el('button', 'btn', t('cancel'));
       c.type = 'button';
@@ -428,9 +428,9 @@
   function renderJobs() {
     var frag = document.createDocumentFragment();
     buildJobs(frag);
-    var t = $('jobs');
-    t.textContent = '';
-    t.appendChild(frag);
+    var list = $('jobs');
+    list.textContent = '';
+    list.appendChild(frag);
   }
 
   function buildJobs(box) {
@@ -468,23 +468,23 @@
       var closed = state.collapsed.indexOf(label) >= 0;
       var card = el('section', 'card group' + (closed ? ' closed' : ''));
       var head = el('div', 'ghead');
-      var t = el('button', 'gtoggle');
-      t.type = 'button';
-      t.setAttribute('aria-expanded', closed ? 'false' : 'true');
+      var tog = el('button', 'gtoggle');
+      tog.type = 'button';
+      tog.setAttribute('aria-expanded', closed ? 'false' : 'true');
       var chev = el('span', 'chev');
       chev.innerHTML = SVG_CHEV;
-      t.appendChild(chev);
+      tog.appendChild(chev);
       var tt = el('span', 'jtext');
       tt.appendChild(el('span', 'name', label));
       tt.appendChild(el('span', 'sub', groupInfo(state.jobs.filter(function (j) { return j.group === g; }))));
-      t.appendChild(tt);
-      t.addEventListener('click', function () {
+      tog.appendChild(tt);
+      tog.addEventListener('click', function () {
         var i = state.collapsed.indexOf(label);
         if (i >= 0) state.collapsed.splice(i, 1); else state.collapsed.push(label);
         store('sp-collapsed', state.collapsed);
         renderJobs();
       });
-      head.appendChild(t);
+      head.appendChild(tog);
       var active = state.jobs.filter(function (j) { return j.group === g && !j.disabled; }).length;
       var s = el('button', 'icon-btn gsync');
       s.type = 'button';
@@ -515,9 +515,9 @@
   // ---------- Analyse ----------
 
   // eigene Bezeichnungen der Ordner (z. B. "PC" und "NAS") statt A und B
-  function sd(t) {
+  function sd(text) {
     var na = state.nameA || 'A', nb = state.nameB || 'B';
-    return String(t).replace(/(^|[^\w\\:])([AB])(?![\w:])/g, function (m, pre, x) { return pre + (x === 'A' ? na : nb); });
+    return String(text).replace(/(^|[^\w\\:])([AB])(?![\w:])/g, function (m, pre, x) { return pre + (x === 'A' ? na : nb); });
   }
 
   var FILTERS = [
@@ -776,14 +776,14 @@
     [[t('copied'), d.copied, d.size, '', 1 + 0],
      [t('deleted'), d.deleted, d.moved ? t('renamedX', d.moved) : '', '', 3],
      [t('conflicts'), d.conflicts, d.skipped ? t('skippedX', d.skipped) : '', d.conflicts ? 'warn' : '', 5],
-     [t('errors'), d.errors, '', d.errors ? 'err' : '', 6]].forEach(function (t) {
-      var b = el('button', 'tile' + (t[3] ? ' ' + t[3] : ''));
+     [t('errors'), d.errors, '', d.errors ? 'err' : '', 6]].forEach(function (tl) {
+      var b = el('button', 'tile' + (tl[3] ? ' ' + tl[3] : ''));
       b.type = 'button';
-      b.appendChild(el('div', 'l', t[0]));
-      b.appendChild(el('div', 'v', String(t[1])));
-      if (t[2]) b.appendChild(el('div', 's', t[2]));
+      b.appendChild(el('div', 'l', tl[0]));
+      b.appendChild(el('div', 'v', String(tl[1])));
+      if (tl[2]) b.appendChild(el('div', 's', tl[2]));
       b.addEventListener('click', function () {
-        var f = t[4];
+        var f = tl[4];
         // "Kopiert": die Richtung mit Einträgen wählen
         if (f === 1 && !state.log.entries.some(function (e) { return logIn(e, 1); })) f = 2;
         if (!state.log.entries.some(function (e) { return logIn(e, f); }) && f !== 6) f = 0;
