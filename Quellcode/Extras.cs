@@ -49,7 +49,7 @@ namespace SyncPilot
             }
             catch (Exception ex)
             {
-                log.Line("Warnung: Rechte nicht übernommen (" + rel + "): " + ex.Message);
+                log.Line("Warnung: " + Ui.German(TextId.LgRightsNotCopied, rel, ex.Message));
             }
         }
     }
@@ -190,7 +190,7 @@ namespace SyncPilot
                         string dir = Path.GetDirectoryName(p);
                         if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
                         // verwaiste Sperre ersetzen
-                        if (File.Exists(p)) { File.Delete(p); if (log != null) log.Line("Verwaiste Sperrdatei ersetzt: " + p); }
+                        if (File.Exists(p)) { File.Delete(p); if (log != null) log.Line(Ui.German(TextId.LgLockReplaced, p)); }
                         using (FileStream fs = new FileStream(p, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
                         using (StreamWriter w = new StreamWriter(fs, new UTF8Encoding(false)))
                         {
@@ -207,7 +207,7 @@ namespace SyncPilot
                             }
                         }
                         lock (held) held[p] = 1;
-                        if (log != null) log.Line("Sperrdatei angelegt: " + p);
+                        if (log != null) log.Line(Ui.German(TextId.LgLockCreated, p));
                         return new LockFiles(p);
                     }
                     catch (IOException)
@@ -223,7 +223,7 @@ namespace SyncPilot
                 }
                 if (!wait || DateTime.UtcNow > until)
                     throw new SyncException(Ui.Get(TextId.LockedBy, who, p) + (waited ? " " + Ui.Get(TextId.WaitExpired) : ""));
-                if (!waited && log != null) log.Line("Sperrdatei belegt von " + who + " – warte …");
+                if (!waited && log != null) log.Line(Ui.German(TextId.LgLockBusy, who));
                 waited = true;
                 if (status != null) status(Ui.Get(TextId.WaitingForLock, who));
                 for (int i = 0; i < 15; i++)
@@ -261,9 +261,9 @@ namespace SyncPilot
         {
             string cmd = (command ?? "").Trim();
             if (cmd.Length == 0) return 0;
-            log.Line("Skript " + when + ": " + cmd);
+            log.Line(Ui.German(TextId.LgScriptCmd, when, cmd));
             if (job != null && job.RunAsAdmin && !Elevation.IsAdmin)
-                log.Line("Hinweis: Die Aufgabe soll mit Administratorrechten laufen, Sync Pilot l\u00e4uft aber ohne.");
+                log.Line("Hinweis: " + Ui.German(TextId.LgAdminWanted));
             cmd = QuotePaths(cmd);
             try
             {
@@ -303,18 +303,18 @@ namespace SyncPilot
                         {
                             KillTree(p.Id);
                             try { p.Kill(); } catch { }
-                            log.Line("Skript abgebrochen.");
+                            log.Line(Ui.German(TextId.LgScriptAborted));
                             return -1;
                         }
                     }
                     p.WaitForExit(); // restliche Ausgabe abholen
-                    log.Line("Skript beendet, Rückgabewert " + p.ExitCode);
+                    log.Line(Ui.German(TextId.LgScriptEnded, p.ExitCode));
                     return p.ExitCode;
                 }
             }
             catch (Exception ex)
             {
-                log.Line("Skript konnte nicht gestartet werden: " + ex.Message);
+                log.Line(Ui.German(TextId.LgScriptNotStarted, ex.Message));
                 return -1;
             }
         }

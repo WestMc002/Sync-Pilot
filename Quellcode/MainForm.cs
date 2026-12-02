@@ -1232,7 +1232,7 @@ namespace SyncPilot
                     if (tray != null && !h.Cancelled && (!h.IsOk || (h.Result ?? "").StartsWith("Stand fehlte")))
                     {
                         balloonIsUpdate = false;
-                        tray.ShowBalloonTip(5000, "Sync Pilot: " + job.Name, reason + " – " + (h.Result ?? Ui.Get(TextId.Error)), ToolTipIcon.Warning);
+                        tray.ShowBalloonTip(5000, "Sync Pilot: " + job.Name, reason + " – " + (h.Result != null ? LogText.T(h.Result) : Ui.Get(TextId.Error)), ToolTipIcon.Warning);
                     }
                 }));
             }

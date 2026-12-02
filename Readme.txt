@@ -561,9 +561,13 @@ Language
   German, otherwise English), the phone page follows the browser
   language. A fixed choice applies to both; the window switches right
   after saving. "Manual" in the About window opens Readme.txt (English) or
-  Liesmich.txt (German). History, logs, error log and technical details
-  stay in German, as do saved names (e.g. "(Kopie)" for a duplicated
-  job).
+  Liesmich.txt (German). History and logs are shown in the chosen
+  language as well, older entries included: they are stored in German and
+  translated when displayed. Output of scripts and messages from Windows
+  and servers stay as they are; error messages from Sync Pilot appear in
+  the language that was set during the run. "Open as text" shows the
+  German log file. The error log and technical details stay in German, as
+  do saved names (e.g. "(Kopie)" for a duplicated job).
 
 Navigation
   ☰ at the top left collapses the navigation (icons only) or expands it.

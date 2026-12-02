@@ -4,12 +4,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Vorgabe „Sprachen (Deutsch und Englisch)“ vom 01.12.2026, Vorbild WindowGrid 1.82.2026.1201 und Dock Pilot 1.92.
-// Verlauf, Protokolle der Abgleiche, Fehlerdetails, Skripte und Einstellungsdateien bleiben deutsch.
+// Gespeichert bleiben Verlauf, Protokolle der Abgleiche, Fehlerdetails, Skripte und Einstellungsdateien deutsch;
+// Verlauf und Protokoll werden bei der Anzeige übersetzt (FromGerman, Regel vom 02.12.2026).
 
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -1167,6 +1170,52 @@ namespace SyncPilot
         ConnDescSftp,
         ConnDescFtp,
         ConnTip,
+        HrUpToDate,
+        HrError1,
+        HrErrors,
+        HrOkConflict1,
+        HrOkConflicts,
+        HrStateMissing1,
+        HrStateMissingN,
+        HrError,
+        HrErrorWith,
+        HrSafetyStop,
+        HrUpdating,
+        LgScriptBeforeRc,
+        LgScriptAfterRc,
+        LgFilesSize,
+        LgNoSubdirs,
+        LgDeleteToRecycle,
+        LgDeletePermanent,
+        LgRightsNotCopied,
+        LgLongPaths1,
+        LgLongPathsN,
+        LgLongPath,
+        LgMoreN,
+        LgStateLost,
+        LgAdminWanted,
+        LgUserCancelled,
+        LgScriptCmd,
+        LgBeforeCopy,
+        LgAfterCopy,
+        LgScriptEnded,
+        LgScriptAborted,
+        LgScriptNotStarted,
+        LgRescan1,
+        LgRescanN,
+        LgRescan1Before,
+        LgRescanNBefore,
+        LgLockReplaced,
+        LgLockCreated,
+        LgLockBusy,
+        LgHowRecycle,
+        LgHowPermanent,
+        LgHowNetNoRecycle,
+        LgHowFtpNoRecycle,
+        LgHowSftpNoRecycle,
+        LgHowKept,
+        LgResultLine,
+        LgResultLineMoved,
     }
 
     public static partial class AppInfo
@@ -1303,6 +1352,158 @@ namespace SyncPilot
             return string.Format(CultureInfo.InvariantCulture, Get(id), args);
         }
 
+        // ---------- Gespeicherte deutsche Texte (Verlauf, Protokoll) bei der Anzeige übersetzen ----------
+        // Muster entstehen einmal aus den deutschen Texten des Katalogs: feste Texte per Tabelle (alle Katalogtexte), Texte
+        // mit {0} … als verankerter Regex (Platzhalter = beliebiger Text). Muster nur aus den Texten, die Verlauf und
+        // Protokoll wirklich schreiben (Hr…, Lg… und PatternIds) – allgemeine Muster wie „{0} gewinnt“ würden sonst
+        // fremden Text halb übersetzen. Geprüft werden nur Muster mit demselben ersten Wort.
+
+        /// <summary>Weitere Texte mit Platzhaltern, die im Verlauf bzw. Protokoll stehen (Gründe, Sicherheitsstopp).</summary>
+        private static readonly HashSet<TextId> PatternIds = new HashSet<TextId>
+        {
+            TextId.RenamedInSide, TextId.MovedInSide, TextId.WillBeRenamedTo, TextId.WillBeMovedTo,
+            TextId.SafetyOneSideEmpty, TextId.SafetyTooMany
+        };
+
+        private sealed class GermanPattern
+        {
+            internal TextId Id;
+            internal Regex Rx;
+            internal int[] Slots;   // Gruppe k gehört zu Platzhalter Slots[k]
+            internal int Args;      // Anzahl Argumente (höchster Index + 1)
+            internal int Literal;   // Länge des festen Textes – längere Muster zuerst
+            internal bool Stored;   // Text für Verlauf/Protokoll (Hr…, Lg…): bei gleichem deutschem Text zuerst
+        }
+
+        private static int ComparePatterns(GermanPattern a, GermanPattern b)
+        {
+            int c = b.Literal.CompareTo(a.Literal);
+            return c != 0 ? c : b.Stored.CompareTo(a.Stored);
+        }
+
+        private static bool IsStored(TextId id)
+        {
+            string n = id.ToString();
+            return n.StartsWith("Hr", StringComparison.Ordinal) || n.StartsWith("Lg", StringComparison.Ordinal);
+        }
+
+        private static readonly object GermanLock = new object();
+        private static Dictionary<string, TextId> _germanExact;
+        private static Dictionary<string, List<GermanPattern>> _germanByWord;
+        private static readonly Regex PlaceholderRx = new Regex(@"\{(\d+)(?:[,:][^}]*)?\}", RegexOptions.CultureInvariant);
+        private static readonly TimeSpan GermanTimeout = TimeSpan.FromMilliseconds(250);
+
+        private static string FirstWord(string s)
+        {
+            int i = s.IndexOf(' ');
+            return i < 0 ? s : s.Substring(0, i);
+        }
+
+        private static void BuildGerman()
+        {
+            if (_germanExact != null) return;
+            lock (GermanLock)
+            {
+                if (_germanExact != null) return;
+                Dictionary<string, TextId> exact = new Dictionary<string, TextId>(StringComparer.Ordinal);
+                Dictionary<string, List<GermanPattern>> byWord = new Dictionary<string, List<GermanPattern>>(StringComparer.Ordinal);
+                foreach (KeyValuePair<TextId, Translation> kv in Catalog)
+                {
+                    string de = kv.Value.De;
+                    if (string.IsNullOrEmpty(de) || de.Contains("{{") || de.Contains("}}")) continue;
+                    MatchCollection ph = PlaceholderRx.Matches(de);
+                    if (ph.Count == 0)
+                    {
+                        if (!exact.ContainsKey(de)) exact.Add(de, kv.Key);
+                        else if (IsStored(kv.Key) && !IsStored(exact[de])) exact[de] = kv.Key;
+                        continue;
+                    }
+                    if (!IsStored(kv.Key) && !PatternIds.Contains(kv.Key)) continue;
+                    StringBuilder rx = new StringBuilder("^");
+                    List<int> slots = new List<int>();
+                    int pos = 0, literal = 0, max = 0;
+                    foreach (Match m in ph)
+                    {
+                        rx.Append(Regex.Escape(de.Substring(pos, m.Index - pos)));
+                        literal += m.Index - pos;
+                        rx.Append("(.*?)");
+                        int n = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+                        slots.Add(n);
+                        max = Math.Max(max, n + 1);
+                        pos = m.Index + m.Length;
+                    }
+                    rx.Append(Regex.Escape(de.Substring(pos))).Append("$");
+                    literal += de.Length - pos;
+                    if (literal == 0) continue; // nur Platzhalter („{0}“, „{0} {1}“): passt auf alles
+                    GermanPattern gp = new GermanPattern
+                    {
+                        Id = kv.Key,
+                        Rx = new Regex(rx.ToString(), RegexOptions.Singleline | RegexOptions.CultureInvariant, GermanTimeout),
+                        Slots = slots.ToArray(),
+                        Args = max,
+                        Literal = literal,
+                        Stored = IsStored(kv.Key)
+                    };
+                    string key = de.StartsWith("{") ? "" : FirstWord(de);
+                    if (key.Contains("{")) key = "";
+                    List<GermanPattern> list;
+                    if (!byWord.TryGetValue(key, out list)) byWord.Add(key, list = new List<GermanPattern>());
+                    list.Add(gp);
+                }
+                foreach (List<GermanPattern> list in byWord.Values) list.Sort(ComparePatterns);
+                _germanByWord = byWord;
+                _germanExact = exact;
+            }
+        }
+
+        /// <summary>
+        /// Gespeicherten deutschen Text (Verlauf, Protokoll) in die Sprache der Anzeige übersetzen. Erkannt werden Texte aus
+        /// dem Katalog, auch mit Platzhaltern; deren Werte werden, wenn sie selbst Katalogtexte sind, mit übersetzt.
+        /// Liefert null, wenn der Text kein Katalogtext ist (dann bleibt er, wie er ist).
+        /// </summary>
+        internal static string FromGerman(string de)
+        {
+            return FromGerman(de, 0);
+        }
+
+        private static string FromGerman(string de, int depth)
+        {
+            if (string.IsNullOrEmpty(de)) return null;
+            if (Language == UiLanguage.DE) return de;
+            BuildGerman();
+            TextId id;
+            if (_germanExact.TryGetValue(de, out id)) return Get(id);
+            List<GermanPattern> found = new List<GermanPattern>();
+            List<GermanPattern> list;
+            if (_germanByWord.TryGetValue(FirstWord(de), out list)) found.AddRange(list);
+            // Werte innerhalb eines Textes nur mit Mustern, die mit festem Text beginnen („zu viele Löschungen“ ist kein „{0} Löschungen“)
+            if (depth == 0 && _germanByWord.TryGetValue("", out list)) found.AddRange(list);
+            found.Sort(ComparePatterns);
+            foreach (GermanPattern gp in found)
+            {
+                Match m;
+                try { m = gp.Rx.Match(de); }
+                catch (RegexMatchTimeoutException) { continue; }
+                if (!m.Success) continue;
+                object[] args = new object[gp.Args];
+                for (int k = 0; k < gp.Args; k++) args[k] = "";
+                for (int k = 0; k < gp.Slots.Length; k++)
+                {
+                    string v = m.Groups[k + 1].Value;
+                    // Werte, die selbst Katalogtexte sind („vor dem Kopieren“), mit übersetzen – Pfade und Zahlen nicht
+                    if (depth < 2 && v.Length > 0 && v.IndexOf('\\') < 0 && v.IndexOf('/') < 0)
+                    {
+                        string t = FromGerman(v, depth + 1);
+                        if (t != null) v = t;
+                    }
+                    args[gp.Slots[k]] = v;
+                }
+                try { return Get(gp.Id, args); }
+                catch (FormatException) { return null; }
+            }
+            return null;
+        }
+
         private static readonly Dictionary<TextId, Translation> Catalog = new Dictionary<TextId, Translation>
         {
             { TextId.Ok, new Translation("OK", "OK") },
@@ -1315,8 +1516,8 @@ namespace SyncPilot
             { TextId.LanguageAuto, new Translation("Automatisch ({0})", "Automatic ({0})") },
             { TextId.LanguageLabel, new Translation("Sprache", "Language") },
             { TextId.LanguageHint, new Translation(
-                "Sprache der Oberfläche und der Handy-Seite. Automatisch: Fenster nach der Windows-Anzeigesprache, Handy-Seite nach der Sprache des Browsers. Verlauf und Protokolle bleiben deutsch.",
-                "Language of the interface and the phone page. Automatic: window follows the Windows display language, the phone page follows the browser language. History and logs stay in German.") },
+                "Sprache der Oberfläche und der Handy-Seite. Automatisch: Fenster nach der Windows-Anzeigesprache, Handy-Seite nach der Sprache des Browsers. Verlauf und Protokolle erscheinen ebenfalls in dieser Sprache.",
+                "Language of the interface and the phone page. Automatic: window follows the Windows display language, the phone page follows the browser language. History and logs are shown in this language too.") },
             { TextId.AboutTitle, new Translation("Info über Sync Pilot", "About Sync Pilot") },
             { TextId.Developer, new Translation("Entwickler", "Developer") },
             { TextId.Built, new Translation("Erstellt", "Built") },
@@ -2927,6 +3128,53 @@ namespace SyncPilot
                 "FTP unverschlüsselt – Kennwort und Daten gehen im Klartext übers Netz",
                 "FTP unencrypted – password and data travel over the network in plain text") },
             { TextId.ConnTip, new Translation("Verbindung – {0}: {1} · {2}: {3}", "Connection – {0}: {1} · {2}: {3}") },
+            // Verlauf und Protokoll: deutsch gespeichert, bei der Anzeige über Ui.FromGerman übersetzt (Texte genau wie gespeichert)
+            { TextId.HrUpToDate, new Translation("Alles aktuell", "All up to date") },
+            { TextId.HrError1, new Translation("1 Fehler", "1 error") },
+            { TextId.HrErrors, new Translation("{0} Fehler", "{0} errors") },
+            { TextId.HrOkConflict1, new Translation("OK, 1 Konflikt offen", "OK, 1 conflict open") },
+            { TextId.HrOkConflicts, new Translation("OK, {0} Konflikte offen", "OK, {0} conflicts open") },
+            { TextId.HrStateMissing1, new Translation("Stand fehlte – 1 Eintrag wartet auf Entscheidung", "State was missing – 1 entry awaits a decision") },
+            { TextId.HrStateMissingN, new Translation("Stand fehlte – {0} Einträge warten auf Entscheidung", "State was missing – {0} entries await a decision") },
+            { TextId.HrError, new Translation("Fehler: {0}", "Error: {0}") },
+            { TextId.HrErrorWith, new Translation("Fehler: {0} ({1})", "Error: {0} ({1})") },
+            { TextId.HrSafetyStop, new Translation("Sicherheitsstopp: {0}", "Safety stop: {0}") },
+            { TextId.HrUpdating, new Translation("Sync Pilot wird gerade aktualisiert – der Abgleich wurde nicht gestartet.", "Sync Pilot is being updated – the sync was not started.") },
+            { TextId.LgScriptBeforeRc, new Translation("Skript vor dem Kopieren: Rückgabewert {0}", "Script before copying: return code {0}") },
+            { TextId.LgScriptAfterRc, new Translation("Skript nach dem Kopieren: Rückgabewert {0}", "Script after copying: return code {0}") },
+            { TextId.LgFilesSize, new Translation("{0} Dateien, {1}", "{0} files, {1}") },
+            { TextId.LgNoSubdirs, new Translation("ohne Unterordner", "without subfolders") },
+            { TextId.LgDeleteToRecycle, new Translation("Löschen in den Papierkorb", "delete to the recycle bin") },
+            { TextId.LgDeletePermanent, new Translation("endgültig löschen", "delete permanently") },
+            { TextId.LgRightsNotCopied, new Translation("Rechte nicht übernommen ({0}): {1}", "Permissions not copied ({0}): {1}") },
+            { TextId.LgLongPaths1, new Translation("1 Eintrag hat einen Pfad mit 260 oder mehr Zeichen. Sync Pilot gleicht sie ab; Explorer und viele andere Programme können sie aber oft nicht öffnen, und in den Papierkorb lassen sie sich nicht verschieben.", "1 entry has a path with 260 or more characters. Sync Pilot syncs it, but Explorer and many other programs often cannot open such paths, and they cannot be moved to the recycle bin.") },
+            { TextId.LgLongPathsN, new Translation("{0} Einträge haben einen Pfad mit 260 oder mehr Zeichen. Sync Pilot gleicht sie ab; Explorer und viele andere Programme können sie aber oft nicht öffnen, und in den Papierkorb lassen sie sich nicht verschieben.", "{0} entries have a path with 260 or more characters. Sync Pilot syncs them, but Explorer and many other programs often cannot open such paths, and they cannot be moved to the recycle bin.") },
+            { TextId.LgLongPath, new Translation("langer Pfad: {0}", "long path: {0}") },
+            { TextId.LgMoreN, new Translation("… und {0} weitere", "… and {0} more") },
+            { TextId.LgStateLost, new Translation("{0} Nur auf einer Seite vorhandene Einträge werden nicht kopiert, sondern als Frage gezeigt.", "{0} Entries present on only one side are not copied but shown as a question.") },
+            { TextId.LgAdminWanted, new Translation("Die Aufgabe soll mit Administratorrechten laufen, Sync Pilot läuft aber ohne.", "The job is meant to run with administrator rights, but Sync Pilot is running without them.") },
+            { TextId.LgUserCancelled, new Translation("Vom Benutzer abgebrochen.", "Cancelled by the user.") },
+            { TextId.LgScriptCmd, new Translation("Skript {0}: {1}", "Script {0}: {1}") },
+            { TextId.LgBeforeCopy, new Translation("vor dem Kopieren", "before copying") },
+            { TextId.LgAfterCopy, new Translation("nach dem Kopieren", "after copying") },
+            { TextId.LgScriptEnded, new Translation("Skript beendet, Rückgabewert {0}", "Script finished, return code {0}") },
+            { TextId.LgScriptAborted, new Translation("Skript abgebrochen.", "Script cancelled.") },
+            { TextId.LgScriptNotStarted, new Translation("Skript konnte nicht gestartet werden: {0}", "Script could not be started: {0}") },
+            { TextId.LgRescan1, new Translation("Nach dem Skript neu eingelesen: {0} Aktion", "Read again after the script: {0} action") },
+            { TextId.LgRescanN, new Translation("Nach dem Skript neu eingelesen: {0} Aktionen", "Read again after the script: {0} actions") },
+            { TextId.LgRescan1Before, new Translation("Nach dem Skript neu eingelesen: {0} Aktion (vorher {1})", "Read again after the script: {0} action (before {1})") },
+            { TextId.LgRescanNBefore, new Translation("Nach dem Skript neu eingelesen: {0} Aktionen (vorher {1})", "Read again after the script: {0} actions (before {1})") },
+            { TextId.LgLockReplaced, new Translation("Verwaiste Sperrdatei ersetzt: {0}", "Orphaned lock file replaced: {0}") },
+            { TextId.LgLockCreated, new Translation("Sperrdatei angelegt: {0}", "Lock file created: {0}") },
+            { TextId.LgLockBusy, new Translation("Sperrdatei belegt von {0} – warte …", "Lock file in use by {0} – waiting …") },
+            { TextId.LgHowRecycle, new Translation("in den Papierkorb", "to the recycle bin") },
+            { TextId.LgHowPermanent, new Translation("endgültig", "permanently") },
+            { TextId.LgHowNetNoRecycle, new Translation("endgültig, Netzlaufwerk ohne Papierkorb", "permanently, network drive without recycle bin") },
+            { TextId.LgHowFtpNoRecycle, new Translation("endgültig, FTP ohne Papierkorb", "permanently, FTP without recycle bin") },
+            { TextId.LgHowSftpNoRecycle, new Translation("endgültig, SFTP ohne Papierkorb", "permanently, SFTP without recycle bin") },
+            { TextId.LgHowKept, new Translation("aufbewahrt unter {0}", "kept as {0}") },
+            { TextId.LgResultLine, new Translation("{0} kopiert, {1} gelöscht, {2} Konflikte, {3} übersprungen, {4} Fehler", "{0} copied, {1} deleted, {2} conflicts, {3} skipped, {4} errors") },
+            { TextId.LgResultLineMoved, new Translation("{0} kopiert, {1} umbenannt/verschoben, {2} gelöscht, {3} Konflikte, {4} übersprungen, {5} Fehler", "{0} copied, {1} renamed/moved, {2} deleted, {3} conflicts, {4} skipped, {5} errors") },
         };
     }
 }

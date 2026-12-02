@@ -565,8 +565,13 @@ Sprache
   (Deutsch bei Deutsch, sonst Englisch), die Handy-Seite nach der Sprache
   des Browsers. Eine feste Wahl gilt für beides; das Fenster wechselt gleich
   nach dem Speichern. "Anleitung" im Info-Fenster öffnet Liesmich.txt bzw.
-  Readme.txt (englisch). Verlauf, Protokolle, Fehlerprotokoll und technische
-  Details bleiben deutsch, ebenso gespeicherte Namen (z. B. "(Kopie)").
+  Readme.txt (englisch). Verlauf und Protokolle erscheinen ebenfalls in der
+  gewählten Sprache, auch ältere Einträge: Gespeichert werden sie deutsch und
+  erst bei der Anzeige übersetzt. Im Original bleiben Ausgaben von Skripten,
+  Meldungen von Windows und von Servern; Fehlermeldungen von Sync Pilot
+  erscheinen in der Sprache, die beim Lauf eingestellt war. "Als Text öffnen"
+  zeigt die deutsche Protokolldatei. Fehlerprotokoll und technische Details
+  bleiben deutsch, ebenso gespeicherte Namen (z. B. "(Kopie)").
 
 Navigation
   Links oben ☰ klappt die Navigation ein (nur Symbole) bzw. aus. Mit der

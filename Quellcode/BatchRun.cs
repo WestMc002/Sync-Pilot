@@ -167,7 +167,7 @@ namespace SyncPilot
                 queue.Clear();
                 if (done == 1 && lastRun != null)
                     // eine Aufgabe (z. B. Play-Knopf): Ergebnis direkt nennen
-                    text = lastName + ": " + (wasCancelled ? Ui.Get(TextId.Cancelled) : Ui.Get(TextId.DoneX, lastRun.Result ?? "OK")) +
+                    text = lastName + ": " + (wasCancelled ? Ui.Get(TextId.Cancelled) : Ui.Get(TextId.DoneX, Fmt.Result(lastRun))) +
                         (lastRun.Conflicts > 0 ? ". " + Ui.Get(TextId.CheckConflicts) : !lastRun.IsOk ? ". " + Ui.Get(TextId.DetailsInHistory) : "");
                 else
                     text = (wasCancelled ? Ui.Get(TextId.Cancelled) : Ui.Get(TextId.Done)) + ". " + Ui.Get(TextId.RunSummary, ok, bad);

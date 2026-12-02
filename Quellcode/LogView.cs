@@ -33,7 +33,10 @@ namespace SyncPilot
         public bool IsDir;
     }
 
-    /// <summary>Liest eine Protokolldatei (Logger) und zerlegt sie in Einträge.</summary>
+    /// <summary>
+    /// Liest eine Protokolldatei (Logger) und zerlegt sie in Einträge. Die Datei ist deutsch; Texte für die Anzeige werden
+    /// hier in die Sprache der Anzeige übersetzt (LogText), Raw bleibt die Originalzeile.
+    /// </summary>
     public class LogParser
     {
         public readonly List<LogEntry> Entries = new List<LogEntry>();
@@ -158,7 +161,7 @@ namespace SyncPilot
                     expectSides--;
                     if (first) { SideA = sm.Groups[1].Value.Trim(); PathA = sm.Groups[2].Value.Trim(); }
                     else { SideB = sm.Groups[1].Value.Trim(); PathB = sm.Groups[2].Value.Trim(); }
-                    Set(e, LogKind.Header, sm.Groups[1].Value.Trim(), null, sm.Groups[3].Value);
+                    Set(e, LogKind.Header, sm.Groups[1].Value.Trim(), null, LogText.T(sm.Groups[3].Value));
                     e.Text = sm.Groups[2].Value.Trim();
                     return;
                 }
@@ -166,7 +169,7 @@ namespace SyncPilot
             expectSides = 0;
             if (s.StartsWith("Modus:"))
             {
-                Mode = s.Substring(6).Trim();
+                Mode = LogText.Mode(s.Substring(6).Trim(), SideA, SideB);
                 Set(e, LogKind.Header, Ui.Get(TextId.ChipMode), null, null);
                 e.Text = Mode;
                 return;
@@ -181,9 +184,9 @@ namespace SyncPilot
             {
                 Set(e, LogKind.Script, Ui.Get(TextId.ChipScript), null, null);
                 int i = s.IndexOf(": ");
-                if (s.StartsWith("Skript beendet")) { e.Text = s; if (!s.EndsWith(" 0")) { e.Kind = LogKind.Warn; ShowScriptOutput(); } }
-                else if (s.StartsWith("Skript konnte") || s.StartsWith("Skript abgebrochen")) { e.Kind = LogKind.Warn; e.Chip = Ui.Get(TextId.ChipScript); e.Text = s; ShowScriptOutput(); }
-                else if (i > 0) { e.Text = s.Substring(i + 2); e.Detail = s.Substring(0, i); }
+                if (s.StartsWith("Skript beendet")) { e.Text = LogText.T(s); if (!s.EndsWith(" 0")) { e.Kind = LogKind.Warn; ShowScriptOutput(); } }
+                else if (s.StartsWith("Skript konnte") || s.StartsWith("Skript abgebrochen")) { e.Kind = LogKind.Warn; e.Chip = Ui.Get(TextId.ChipScript); e.Text = LogText.T(s); ShowScriptOutput(); }
+                else if (i > 0) { e.Text = s.Substring(i + 2); e.Detail = LogText.T(s.Substring(0, i)); }
                 else e.Text = s;
                 return;
             }
@@ -191,7 +194,7 @@ namespace SyncPilot
             {
                 string rest = s.Substring(11);
                 int i = rest.IndexOf(": ");
-                if (i > 0) Set(e, LogKind.Error, Ui.Get(TextId.Error), rest.Substring(0, i), rest.Substring(i + 2));
+                if (i > 0) Set(e, LogKind.Error, Ui.Get(TextId.Error), rest.Substring(0, i), LogText.T(rest.Substring(i + 2)));
                 else Set(e, LogKind.Error, Ui.Get(TextId.Error), null, rest);
                 if (e.Rel == null) e.Text = rest;
                 return;
@@ -199,7 +202,7 @@ namespace SyncPilot
             if (s.StartsWith("FEHLER"))
             {
                 Set(e, LogKind.Error, Ui.Get(TextId.Error), null, null);
-                e.Text = s.Substring(6).TrimStart(':', ' ');
+                e.Text = LogText.T(s.Substring(6).TrimStart(':', ' '));
                 return;
             }
             if (s.StartsWith("Ergebnis:"))
@@ -212,11 +215,14 @@ namespace SyncPilot
                 Conflicts = Math.Max(0, Num(s, "Konflikte"));
                 Skipped = Math.Max(0, Num(s, "übersprungen"));
                 Errors = Math.Max(0, Num(s, "Fehler"));
+                if (Copied >= 0) e.Text = Moved > 0
+                    ? Ui.Get(TextId.LgResultLineMoved, Copied, Moved, Deleted, Conflicts, Skipped, Errors)
+                    : Ui.Get(TextId.LgResultLine, Copied, Deleted, Conflicts, Skipped, Errors);
                 return;
             }
-            if (s.StartsWith("Warnung:")) { Set(e, LogKind.Warn, Ui.Get(TextId.Warning), null, null); e.Text = s.Substring(8).Trim(); return; }
-            if (s.StartsWith("Hinweis:")) { Set(e, LogKind.Info, Ui.Get(TextId.Note), null, null); e.Text = s.Substring(8).Trim(); return; }
-            if (s.StartsWith("Vom Benutzer abgebrochen")) { Set(e, LogKind.Warn, Ui.Get(TextId.Cancelled), null, null); e.Text = s; return; }
+            if (s.StartsWith("Warnung:")) { Set(e, LogKind.Warn, Ui.Get(TextId.Warning), null, null); e.Text = LogText.T(s.Substring(8).Trim()); return; }
+            if (s.StartsWith("Hinweis:")) { Set(e, LogKind.Info, Ui.Get(TextId.Note), null, null); e.Text = LogText.T(s.Substring(8).Trim(), SideA, SideB); return; }
+            if (s.StartsWith("Vom Benutzer abgebrochen")) { Set(e, LogKind.Warn, Ui.Get(TextId.Cancelled), null, null); e.Text = LogText.T(s); return; }
             if (s.StartsWith("Übersprungen: ")) { Set(e, LogKind.Skip, Ui.Get(TextId.SkippedChip), s.Substring(14), null); return; }
 
             Match m = LabelRx.Match(s);
@@ -240,6 +246,7 @@ namespace SyncPilot
                     }
                     case "Gelöscht":
                     case "Ordner gelöscht":
+                        how = LogText.T(how);
                         Set(e, LogKind.Delete, Ui.Get(TextId.DeletedInX, side), rest, how);
                         e.IsDir = what != "Gelöscht";
                         if (e.IsDir) e.Detail = Ui.Get(TextId.FolderWord) + (how.Length > 0 ? ", " + how : "");
@@ -268,7 +275,7 @@ namespace SyncPilot
                         return;
                     }
                     case "Konflikt, übersprungen":
-                        Set(e, LogKind.Conflict, Ui.Get(TextId.Conflict), rest, label);
+                        Set(e, LogKind.Conflict, Ui.Get(TextId.Conflict), rest, LogText.Reason(label, SideA, SideB));
                         return;
                     case "Bisherige Fassung aufbewahrt":
                         Set(e, LogKind.Info, Ui.Get(TextId.VersionKept), null, Ui.Get(TextId.InX, side));
@@ -277,7 +284,7 @@ namespace SyncPilot
                 }
             }
             Set(e, LogKind.Info, "Info", null, null);
-            e.Text = s;
+            e.Text = LogText.T(s);
         }
 
         static int Num(string s, string word)

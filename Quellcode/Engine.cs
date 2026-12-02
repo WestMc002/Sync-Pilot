@@ -1304,13 +1304,19 @@ namespace SyncPilot
 
         public static string SafetyCheck(Analysis an)
         {
+            return SafetyCheck(an, false);
+        }
+
+        /// <summary>german = für den Verlauf (gespeichert deutsch, bei der Anzeige übersetzt).</summary>
+        public static string SafetyCheck(Analysis an, bool german)
+        {
             int files = Math.Max(an.FilesA, an.FilesB);
             int del = an.CountDeletes;
-            if (del > 0 && (an.FilesA == 0 || an.FilesB == 0))
-                return Ui.Get(TextId.SafetyOneSideEmpty, del.ToString("N0"));
-            if (del >= 20 && del > files * 0.3)
-                return Ui.Get(TextId.SafetyTooMany, del.ToString("N0"));
-            return null;
+            TextId id;
+            if (del > 0 && (an.FilesA == 0 || an.FilesB == 0)) id = TextId.SafetyOneSideEmpty;
+            else if (del >= 20 && del > files * 0.3) id = TextId.SafetyTooMany;
+            else return null;
+            return german ? Ui.German(id, del.ToString("N0")) : Ui.Get(id, del.ToString("N0"));
         }
 
         public static string ActionText(ActionKind k, bool isDir)
@@ -1393,7 +1399,7 @@ namespace SyncPilot
                     if (cancel())
                     {
                         r.Cancelled = true;
-                        log.Line("Vom Benutzer abgebrochen.");
+                        log.Line(Ui.German(TextId.LgUserCancelled));
                         break;
                     }
                     progress(n++, order.Count, it.Rel);
@@ -1485,7 +1491,7 @@ namespace SyncPilot
                     {
                         // statt Löschen in den Versionen-Ordner dieser Seite verschieben
                         string ver = VersionPath(it.Rel);
-                        try { side.Move(it.Rel, ver, false); h = "aufbewahrt unter " + ver; }
+                        try { side.Move(it.Rel, ver, false); h = Ui.German(TextId.LgHowKept, ver); }
                         catch (FileNotFoundException) { h = null; }
                         catch (DirectoryNotFoundException) { h = null; }
                     }
@@ -1594,7 +1600,7 @@ namespace SyncPilot
         static bool gateClosed;
         static int gateActive;
         [ThreadStatic] static int gateDepth;
-        public const string UpdateText = "Sync Pilot wird gerade aktualisiert – der Abgleich wurde nicht gestartet.";
+        public static string UpdateText { get { return Ui.German(TextId.HrUpdating); } }
 
         /// <summary>Update beginnt: keine neuen Abgleiche mehr starten.</summary>
         public static void CloseGate() { lock (gateLock) gateClosed = true; }
@@ -1661,12 +1667,12 @@ namespace SyncPilot
                         if (before)
                         {
                             scriptsRan = true;
-                            int rc = Scripts.Run(job.ScriptBefore, job, "vor dem Kopieren", "", cancel, log,
+                            int rc = Scripts.Run(job.ScriptBefore, job, Ui.German(TextId.LgBeforeCopy), "", cancel, log,
                                 delegate (string l) { if (progress != null) progress(0, 0, Ui.Get(TextId.ScriptBeforeTitle) + ": " + l); });
                             if (cancel()) throw new OperationCanceledException();
                             if (rc != 0 && job.ScriptAbortOnError)
                                 throw new SyncException(Ui.Get(TextId.ScriptBeforeFailed, rc));
-                            if (rc != 0) scriptError = "Skript vor dem Kopieren: Rückgabewert " + rc;
+                            if (rc != 0) scriptError = Ui.German(TextId.LgScriptBeforeRc, rc);
                         }
                         string afterResult = "Fehler";
                         try
@@ -1687,10 +1693,10 @@ namespace SyncPilot
                             h.Result = ResultText(h);
                             int unknown = an.CountUnknown;
                             if (unknown > 0 && h.Errors == 0 && !h.Cancelled)
-                                h.Result = "Stand fehlte – " + unknown.ToString("N0") + (unknown == 1 ? " Eintrag wartet" : " Einträge warten") + " auf Entscheidung";
-                            log.Line("Ergebnis: " + h.Copied + " kopiert, " + (h.Moved > 0 ? h.Moved + " umbenannt/verschoben, " : "") +
-                                     h.Deleted + " gelöscht, " + h.Conflicts +
-                                     " Konflikte, " + h.Skipped + " übersprungen, " + h.Errors + " Fehler");
+                                h.Result = unknown == 1 ? Ui.German(TextId.HrStateMissing1) : Ui.German(TextId.HrStateMissingN, unknown.ToString("N0"));
+                            log.Line("Ergebnis: " + (h.Moved > 0
+                                ? Ui.German(TextId.LgResultLineMoved, h.Copied, h.Moved, h.Deleted, h.Conflicts, h.Skipped, h.Errors)
+                                : Ui.German(TextId.LgResultLine, h.Copied, h.Deleted, h.Conflicts, h.Skipped, h.Errors)));
                             afterResult = h.Result;
                         }
                         finally
@@ -1702,16 +1708,16 @@ namespace SyncPilot
                                 // läuft auch nach einem Abbruch; "Abbrechen" während des Skripts beendet es aber
                                 bool cancelledBefore = cancel();
                                 if (progress != null) progress(0, 0, Ui.Get(TextId.ScriptAfterRunning));
-                                int rc2 = Scripts.Run(job.ScriptAfter, job, "nach dem Kopieren", afterResult,
+                                int rc2 = Scripts.Run(job.ScriptAfter, job, Ui.German(TextId.LgAfterCopy), afterResult,
                                     delegate { return !cancelledBefore && cancel(); }, log,
                                     delegate (string l) { if (progress != null) progress(0, 0, Ui.Get(TextId.ScriptAfterTitle) + ": " + l); });
-                                if (rc2 != 0) scriptError = (scriptError != null ? scriptError + " · " : "") + "Skript nach dem Kopieren: Rückgabewert " + rc2;
+                                if (rc2 != 0) scriptError = (scriptError != null ? scriptError + " · " : "") + Ui.German(TextId.LgScriptAfterRc, rc2);
                             }
                             // Ein Skriptfehler ist ein Fehler des Laufs: roter Status, Hinweis im Infobereich, Protokoll bleibt
                             if (scriptError != null && !h.Cancelled)
                             {
                                 h.Errors++;
-                                h.Result = "Fehler: " + scriptError + (h.Copied + h.Moved + h.Deleted > 0 ? " (" + ResultText(h) + ")" : "");
+                                h.Result = h.Copied + h.Moved + h.Deleted > 0 ? Ui.German(TextId.HrErrorWith, scriptError, ResultText(h)) : Ui.German(TextId.HrError, scriptError);
                                 log.Line("FEHLER: " + scriptError);
                             }
                         }
@@ -1720,13 +1726,13 @@ namespace SyncPilot
                 catch (OperationCanceledException)
                 {
                     h.Cancelled = true;
-                    h.Result = "Abgebrochen";
-                    log.Line("Vom Benutzer abgebrochen.");
+                    h.Result = Ui.German(TextId.Cancelled);
+                    log.Line(Ui.German(TextId.LgUserCancelled));
                 }
                 catch (Exception ex)
                 {
                     h.Errors++;
-                    h.Result = "Fehler: " + ex.Message;
+                    h.Result = Ui.German(TextId.HrError, ex.Message);
                     log.Line("FEHLER: " + ex.Message);
                 }
                 finally
@@ -1802,8 +1808,8 @@ namespace SyncPilot
                     return Fail(job, scheduled, ex is OperationCanceledException ? null : ex.Message);
                 }
                 if (quietIfNothing && !an.Actions.Any(x => x.Chosen != ActionKind.Keine) && an.ScanErrors.Count == 0 && an.StateNote == null) return null;
-                string warn = Engine.SafetyCheck(an);
-                if (warn != null) return Fail(job, scheduled, "Sicherheitsstopp: " + warn);
+                string warn = Engine.SafetyCheck(an, true);
+                if (warn != null) return Fail(job, scheduled, Ui.German(TextId.HrSafetyStop, warn));
                 return ExecuteAnalysis(an, scheduled, cancel,
                     delegate (int i, int n, string t) { status(n == 0 && !string.IsNullOrEmpty(t) ? job.Name + ": " + t : "Synchronisiere " + job.Name + " … " + i + " / " + n); });
             }
@@ -1813,12 +1819,12 @@ namespace SyncPilot
         // Fuer unerwartete Ausnahmen (z. B. Protokoll nicht schreibbar): nie den Prozess beenden.
         public static HistoryEntry Crash(SyncJob job, bool scheduled, Exception ex)
         {
-            try { return Fail(job, scheduled, "Fehler: " + ex.Message); }
+            try { return Fail(job, scheduled, Ui.German(TextId.HrError, ex.Message)); }
             catch
             {
                 HistoryEntry h = NewEntry(job, scheduled);
                 h.Errors = 1;
-                h.Result = "Fehler: " + ex.Message;
+                h.Result = Ui.German(TextId.HrError, ex.Message);
                 return h;
             }
         }
@@ -1829,7 +1835,7 @@ namespace SyncPilot
             if (message == null)
             {
                 h.Cancelled = true;
-                h.Result = "Abgebrochen";
+                h.Result = Ui.German(TextId.Cancelled);
             }
             else
             {
@@ -1881,8 +1887,9 @@ namespace SyncPilot
             an.StateNote = fresh.StateNote;
             an.StateNoteDe = fresh.StateNoteDe;
             an.Seconds += fresh.Seconds;
-            log.Line("Nach dem Skript neu eingelesen: " + after + (after == 1 ? " Aktion" : " Aktionen") +
-                     (after != before ? " (vorher " + before + ")" : ""));
+            log.Line(after != before
+                ? Ui.German(after == 1 ? TextId.LgRescan1Before : TextId.LgRescanNBefore, after, before)
+                : Ui.German(after == 1 ? TextId.LgRescan1 : TextId.LgRescanN, after));
             string warn = Engine.SafetyCheck(an);
             if (warn != null && wasSafe) throw new SyncException(Ui.Get(TextId.SafetyStopAfterScript) + " " + warn);
         }
@@ -1901,7 +1908,7 @@ namespace SyncPilot
                 if (IsRunning(job.Id)) return;
                 Engine.SaveState(an);
                 HistoryEntry h = NewEntry(job, false);
-                h.Result = "Alles aktuell";
+                h.Result = Ui.German(TextId.HrUpToDate);
                 h.Seconds = an.Seconds;
                 Store.AddHistory(h);
             }
@@ -1922,26 +1929,29 @@ namespace SyncPilot
         {
             SyncJob job = an.Job;
             log.Line("Sync Pilot " + Version + " – Aufgabe: " + job.Name);
-            log.Line(job.SideName(true) + ": " + job.FolderA + "  (" + an.FilesA.ToString("N0") + " Dateien, " + Fmt.Size(an.BytesA) + ")");
-            log.Line(job.SideName(false) + ": " + job.FolderB + "  (" + an.FilesB.ToString("N0") + " Dateien, " + Fmt.Size(an.BytesB) + ")");
-            log.Line("Modus: " + job.ModeTextDe + (job.IncludeSubdirs ? "" : ", ohne Unterordner") +
-                     (job.UseRecycleBin ? ", Löschen in den Papierkorb" : ", endgültig löschen"));
+            log.Line(job.SideName(true) + ": " + job.FolderA + "  (" + Ui.German(TextId.LgFilesSize, an.FilesA.ToString("N0"), Fmt.Size(an.BytesA)) + ")");
+            log.Line(job.SideName(false) + ": " + job.FolderB + "  (" + Ui.German(TextId.LgFilesSize, an.FilesB.ToString("N0"), Fmt.Size(an.BytesB)) + ")");
+            log.Line("Modus: " + job.ModeTextDe + (job.IncludeSubdirs ? "" : ", " + Ui.German(TextId.LgNoSubdirs)) +
+                     ", " + Ui.German(job.UseRecycleBin ? TextId.LgDeleteToRecycle : TextId.LgDeletePermanent));
             foreach (string e in an.ScanErrors) log.Line("Warnung: " + e);
             if (an.LongPaths.Count > 0)
             {
-                log.Line("Hinweis: " + an.LongPaths.Count + (an.LongPaths.Count == 1 ? " Eintrag hat" : " Einträge haben") +
-                         " einen Pfad mit 260 oder mehr Zeichen. Sync Pilot gleicht sie ab; Explorer und viele andere Programme können sie aber oft nicht öffnen, und in den Papierkorb lassen sie sich nicht verschieben.");
-                foreach (string rel in an.LongPaths.Take(20)) log.Line("Hinweis: langer Pfad: " + rel);
-                if (an.LongPaths.Count > 20) log.Line("Hinweis: … und " + (an.LongPaths.Count - 20) + " weitere");
+                log.Line("Hinweis: " + (an.LongPaths.Count == 1 ? Ui.German(TextId.LgLongPaths1) : Ui.German(TextId.LgLongPathsN, an.LongPaths.Count)));
+                foreach (string rel in an.LongPaths.Take(20)) log.Line("Hinweis: " + Ui.German(TextId.LgLongPath, rel));
+                if (an.LongPaths.Count > 20) log.Line("Hinweis: " + Ui.German(TextId.LgMoreN, an.LongPaths.Count - 20));
             }
-            if (an.StateNote != null) log.Line("Hinweis: " + (an.StateNoteDe ?? an.StateNote) + (an.StateLost ? " Nur auf einer Seite vorhandene Einträge werden nicht kopiert, sondern als Frage gezeigt." : ""));
+            if (an.StateNote != null)
+            {
+                string note = an.StateNoteDe ?? an.StateNote;
+                log.Line("Hinweis: " + (an.StateLost ? Ui.German(TextId.LgStateLost, note) : note));
+            }
         }
 
         static string ResultText(HistoryEntry h)
         {
-            if (h.Cancelled) return "Abgebrochen";
-            if (h.Errors > 0) return h.Errors + (h.Errors == 1 ? " Fehler" : " Fehler");
-            if (h.Conflicts > 0) return "OK, " + h.Conflicts + (h.Conflicts == 1 ? " Konflikt offen" : " Konflikte offen");
+            if (h.Cancelled) return Ui.German(TextId.Cancelled);
+            if (h.Errors > 0) return h.Errors == 1 ? Ui.German(TextId.HrError1) : Ui.German(TextId.HrErrors, h.Errors);
+            if (h.Conflicts > 0) return h.Conflicts == 1 ? Ui.German(TextId.HrOkConflict1) : Ui.German(TextId.HrOkConflicts, h.Conflicts);
             return "OK";
         }
     }

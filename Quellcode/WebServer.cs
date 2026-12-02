@@ -925,7 +925,7 @@ namespace SyncPilot
                 string msg;
                 if (h.Cancelled) msg = Ui.Get(TextId.CancelledAfter, h.Copied, h.Deleted);
                 else if (h.Errors > 0 && h.Copied == 0 && h.Deleted == 0 && !string.IsNullOrEmpty(h.Result) && h.Result.StartsWith("Fehler"))
-                    msg = h.Result;
+                    msg = LogText.T(h.Result);
                 else msg = Ui.Get(TextId.SyncedSummary, h.Copied, "", h.Deleted, Ui.Get(h.Errors == 1 ? TextId.ErrorCountOne : TextId.ErrorCountMany, h.Errors), Fmt.Size(h.Bytes));
                 lock (this)
                 {

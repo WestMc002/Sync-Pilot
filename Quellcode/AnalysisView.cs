@@ -798,7 +798,7 @@ namespace SyncPilot
             resultBad = !h.IsOk;
             if (h.Cancelled) resultMsg = Ui.Get(TextId.CancelledAfter, h.Copied, h.Deleted);
             else if (h.Errors > 0 && h.Copied == 0 && h.Deleted == 0 && !string.IsNullOrEmpty(h.Result) && h.Result.StartsWith("Fehler"))
-                resultMsg = h.Result;
+                resultMsg = LogText.T(h.Result);
             else
                 resultMsg = Ui.Get(TextId.SyncedSummary, h.Copied, h.Moved > 0 ? Ui.Get(TextId.RenamedX, h.Moved) + ", " : "", h.Deleted,
                             Ui.Get(h.Errors == 1 ? TextId.ErrorCountOne : TextId.ErrorCountMany, h.Errors), Fmt.Size(h.Bytes));

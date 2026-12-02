@@ -795,11 +795,10 @@ namespace SyncPilot
             return r.Length == 0 ? "Aufgabe" : r;
         }
 
+        /// <summary>Ergebnis eines Laufs in der Sprache der Anzeige (gespeichert ist es deutsch).</summary>
         public static string Result(HistoryEntry h)
         {
-            if (h.Cancelled) return "Abgebrochen";
-            if (!string.IsNullOrEmpty(h.Result)) return h.Result;
-            return "OK";
+            return LogText.Result(h);
         }
     }
 }

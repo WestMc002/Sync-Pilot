@@ -460,7 +460,7 @@ namespace SyncPilot
             if (net == null)
                 throw new IOException(Ui.Get(TextId.DriveTypeUnknown));
             recycle = recycleWanted && net == false;
-            return recycle ? "in den Papierkorb" : recycleWanted ? "endgültig, Netzlaufwerk ohne Papierkorb" : "endgültig";
+            return Ui.German(recycle ? TextId.LgHowRecycle : recycleWanted ? TextId.LgHowNetNoRecycle : TextId.LgHowPermanent);
         }
 
         public string DeleteFile(string rel, bool recycleWanted)
@@ -767,7 +767,7 @@ namespace SyncPilot
                     if (ex.Code == 550 && Stat(rel) == null) return null;
                     throw;
                 }
-                return "endg\u00fcltig, FTP ohne Papierkorb";
+                return Ui.German(TextId.LgHowFtpNoRecycle);
             });
         }
 
@@ -782,7 +782,7 @@ namespace SyncPilot
                 if (items.Count > 0) return null;
                 client.RemoveDir(full);
                 madeDirs.Remove(rel);
-                return "endg\u00fcltig, FTP ohne Papierkorb";
+                return Ui.German(TextId.LgHowFtpNoRecycle);
             });
         }
 
@@ -1029,7 +1029,7 @@ namespace SyncPilot
                     if (ex.Code == SftpException.NoSuchFile) return null;
                     throw;
                 }
-                return "endgültig, SFTP ohne Papierkorb";
+                return Ui.German(TextId.LgHowSftpNoRecycle);
             });
         }
 
@@ -1044,7 +1044,7 @@ namespace SyncPilot
                 if (items.Count > 0) return null;
                 client.RemoveDir(full);
                 madeDirs.Remove(rel);
-                return "endgültig, SFTP ohne Papierkorb";
+                return Ui.German(TextId.LgHowSftpNoRecycle);
             });
         }
 
