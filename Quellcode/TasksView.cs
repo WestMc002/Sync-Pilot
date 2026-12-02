@@ -131,7 +131,7 @@ namespace SyncPilot
             int bw = Theme.P(20); // Geraete-Icon vor Ordner B
             // Verbindung (Lokal, SMB, FTP …) vorne in fester Breite, damit die Ordner in allen Kacheln bündig beginnen
             int slot = Connections.SlotWidth(g);
-            Connections.Draw(g, Connections.Of(Job), new Rectangle(x0, py, slot, ph), Job.Disabled);
+            Connections.Draw(g, Connections.Of(Job), new Rectangle(x0, py, slot, ph), Job.Disabled, Theme.MonoSmall, new Rectangle(x0 + slot, py, 1, ph));
             int px = x0 + slot;
             int pw = Math.Max(Theme.P(40), (textRight - px - gw - bw) / 2);
             TextFormatFlags pf = TextFormatFlags.Left | TextFormatFlags.NoPadding | TextFormatFlags.PathEllipsis;

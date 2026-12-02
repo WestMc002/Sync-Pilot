@@ -383,8 +383,9 @@
   function connBadge(k) {
     var label = { smb: 'SMB', ftps: 'FTPS', sftp: 'SFTP', ftp: 'FTP' }[k] || t('connLocal');
     var b = el('span', 'conn' + (k === 'ftp' ? ' plain' : ''));
-    if (k === 'ftps' || k === 'sftp') b.innerHTML = LOCK;
     b.appendChild(document.createTextNode(label));
+    // Schloss immer hinter dem Namen: verschlüsselt grau, unverschlüsseltes FTP offen in Warnfarbe
+    if (k === 'ftps' || k === 'sftp') { var l = el('span', 'lock'); l.innerHTML = LOCK; b.appendChild(l); }
     if (k === 'ftp') { var u = el('span', 'warnlock'); u.innerHTML = UNLOCK; b.appendChild(u); }
     return b;
   }

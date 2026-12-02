@@ -167,7 +167,8 @@ Protokoll anzeigen
 Optionen
   Löschungen übernehmen, In den Papierkorb, Versteckte Dateien,
   Inhalt immer vergleichen (bei gleicher Größe, aber anderem Datum; langsam,
-  weil beide Seiten gelesen werden).
+  weil beide Seiten gelesen werden; Dateien auf FTP-Servern werden dafür
+  ganz in eine temporäre Datei geladen).
   Inhalt nur bei Konflikten vergleichen (Standard): Wurde eine Datei auf
   beiden Seiten geändert und ist gleich groß, prüft Sync Pilot den Inhalt.
   Ist er gleich (nur das Datum weicht ab), ist es kein Konflikt. Liest nur
@@ -280,8 +281,8 @@ Aufgabenliste: Kacheln, Liste, Gruppen, Filter
   "PC ⇄ NAS"), Status und letzten Lauf; Klick auf einen Spaltenkopf sortiert.
   Vor den Ordnern steht in Kacheln, Liste und auf dem Handy die Verbindung:
   "Lokal" (auch USB), "SMB" (Netzwerkfreigabe bzw. Netzlaufwerk), "FTP",
-  "FTPS" oder "SFTP". Verschlüsselte Verbindungen haben ein Schloss,
-  unverschlüsseltes FTP ein offenes Schloss in Orange. Liegen beide Seiten
+  "FTPS" oder "SFTP". Verschlüsselte Verbindungen haben dahinter ein
+  Schloss, unverschlüsseltes FTP ein offenes Schloss in Orange. Liegen beide Seiten
   im Netz, steht dort die auffälligere; der Tooltip nennt beide.
   Gruppe: in "Aufgabe bearbeiten" neben dem Namen (z. B. "NAS"). Gruppen
   lassen sich zuklappen (wird gemerkt) und mit "Gruppe synchronisieren" am

@@ -84,7 +84,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   font-size: 10px; line-height: 14px; padding: 0 4px; margin-right: 5px; border: 1px solid var(--border); border-radius: 4px;
   color: var(--muted); vertical-align: 1px; }
 .conn svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
-.conn .warnlock { display: inline-flex; color: var(--warn); }
+.conn .lock, .conn .warnlock { display: inline-flex; }
+.conn .warnlock { color: var(--warn); }
 .gsync, .jsync { flex: none; color: var(--accent-text); margin-right: 4px; }
 .gsync:disabled, .jsync:disabled { color: var(--muted); opacity: .5; cursor: default; }
 .jrow { display: flex; align-items: center; border-top: 1px solid var(--border); }

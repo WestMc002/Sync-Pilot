@@ -164,7 +164,8 @@ Showing the log
 Options
   Apply deletions, To the Recycle Bin, Hidden files,
   Always compare content (with the same size but a different date; slow,
-  because both sides are read).
+  because both sides are read; files on FTP servers are loaded completely
+  into a temporary file for this).
   Compare content only on conflicts (default): if a file was changed on
   both sides and has the same size, Sync Pilot checks the content. If it
   is the same (only the date differs), it is not a conflict. Reads only
@@ -274,8 +275,8 @@ Job list: tiles, list, groups, filters
   last run; a click on a column header sorts.
   In front of the folders, tiles, list and phone page show the
   connection: "Local" (also USB), "SMB" (network share or network drive),
-  "FTP", "FTPS" or "SFTP". Encrypted connections have a lock, unencrypted
-  FTP an open lock in orange. If both sides are on the network, the more
+  "FTP", "FTPS" or "SFTP". Encrypted connections have a lock behind the
+  name, unencrypted FTP an open lock in orange. If both sides are on the network, the more
   notable one is shown; the tooltip names both.
   Group: in "Edit job" next to the name (e.g. "NAS"). Groups can be
   collapsed (remembered) and synced in one go with "Sync group";

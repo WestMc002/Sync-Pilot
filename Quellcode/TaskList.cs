@@ -407,8 +407,8 @@ namespace SyncPilot
             TextFormatFlags pf = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
             // vorne die Verbindung (Lokal, SMB, FTP …) in fester Breite, damit die Ordner bündig beginnen
             int slot = Connections.SlotWidth(g);
-            Connections.Draw(g, Connections.Of(Job), new Rectangle(fo.X, 0, slot, Height), Job.Disabled);
             Rectangle foText = new Rectangle(fo.X + slot, fo.Y, Math.Max(0, fo.Width - slot), fo.Height);
+            Connections.Draw(g, Connections.Of(Job), new Rectangle(fo.X, fo.Y, slot, fo.Height), Job.Disabled, Theme.Small, foText);
             TextRenderer.DrawText(g, Job.ShortSide(true) + arrow + Job.ShortSide(false), Theme.Small, foText, dim, pf | TextFormatFlags.EndEllipsis);
             // Status
             if (Job.Disabled) { stText = Ui.Get(TextId.Disabled); stFg = Theme.Neutral; stBg = Theme.NeutralBg; }

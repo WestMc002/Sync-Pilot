@@ -1048,8 +1048,10 @@ namespace SyncPilot
         static bool ContentEqual(IFileSide s1, string rel1, IFileSide s2, string rel2)
         {
             const int Buf = 1 << 20;
-            using (Stream f1 = s1.OpenRead(rel1))
-            using (Stream f2 = s2.OpenRead(rel2))
+            // FTP(S) erst vollständig holen wie beim Kopieren (CopyTo, Finish) und dann vergleichen: so endet der Datenkanal immer
+            // sauber, auch wenn der Inhalt früh abweicht – sonst warten bei FTPS Server und Sync Pilot aufeinander.
+            using (Stream f1 = Fetch(s1, rel1))
+            using (Stream f2 = Fetch(s2, rel2))
             {
                 byte[] b1 = new byte[Buf], b2 = new byte[Buf];
                 while (true)
@@ -1060,6 +1062,34 @@ namespace SyncPilot
                     if (n1 == 0) { Sides.Finish(f1); Sides.Finish(f2); return true; }
                     for (int i = 0; i < n1; i++) if (b1[i] != b2[i]) return false;
                 }
+            }
+        }
+
+        /// <summary>
+        /// Datei zum Lesen öffnen. FTP(S): ganz herunterladen (bis Read 0 liefert), Datenverbindung regulär beenden
+        /// (close_notify, 226) und eine temporäre Kopie liefern, die beim Schließen gelöscht wird. Sonst: der Datenstrom selbst.
+        /// </summary>
+        static Stream Fetch(IFileSide side, string rel)
+        {
+            Stream s = side.OpenRead(rel);
+            if (!(s is FtpData)) return s;
+            string tmp = Path.Combine(Path.GetTempPath(), "SyncPilot-" + Guid.NewGuid().ToString("N") + ".tmp");
+            FileStream f = null;
+            try
+            {
+                f = new FileStream(tmp, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
+                using (s)
+                {
+                    s.CopyTo(f, 1 << 20);
+                    Sides.Finish(s);
+                }
+                f.Position = 0;
+                return f;
+            }
+            catch
+            {
+                if (f != null) f.Dispose();
+                throw;
             }
         }
 
