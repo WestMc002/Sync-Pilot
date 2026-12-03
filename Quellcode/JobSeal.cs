@@ -46,6 +46,19 @@ namespace SyncPilot
             "AvailDelay", "EventMinGap", "EventOnlyChanges"
         };
 
+        /// <summary>
+        /// Felder, die erst nach Einführung des Prüfwerts dazukamen: Sie gehen nur ein, wenn ihr Wert vom Standard abweicht.
+        /// So bleibt der Prüfwert vorhandener Aufgaben nach einem Update gleich (sonst fragt Sync Pilot nach dem Update bei
+        /// allen Aufgaben neu nach, Fehler in 1.121), und eine Änderung des Werts verlangt trotzdem eine neue Bestätigung.
+        /// Jedes neue Feld von SyncJob hier eintragen.
+        /// </summary>
+        static readonly HashSet<string> AddedLater = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "FirstCompareMaxMb" // 1.121
+        };
+
+        static readonly SyncJob Defaults = new SyncJob();
+
         /// <summary>Prüfwert über die Einstellungen der Aufgabe und den Inhalt der Skriptdateien, die sie aufruft.</summary>
         public static string Hash(SyncJob j)
         {
@@ -61,6 +74,7 @@ namespace SyncPilot
             {
                 if (Skip.Contains(f.Name) || f.IsDefined(typeof(XmlIgnoreAttribute), false)) continue;
                 object v = f.GetValue(j);
+                if (AddedLater.Contains(f.Name) && Equals(v, f.GetValue(Defaults))) continue;
                 IEnumerable<string> list = v as IEnumerable<string>;
                 if (list != null && !(v is string))
                 {
