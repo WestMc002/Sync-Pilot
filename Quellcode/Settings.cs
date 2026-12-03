@@ -48,6 +48,18 @@ namespace SyncPilot
         /// <summary>Neue Version gleich selbst installieren (ohne Rückfrage, sobald kein Abgleich läuft). Standard: aus.</summary>
         public bool AutoUpdate;
         public DateTime LastUpdateCheck;
+        // Fenster (nur lokal: nicht in Export oder Sicherung; zählt nicht als ungespeicherte Änderung)
+        /// <summary>Layout-Version der gespeicherten Fenstergröße (0 = noch nichts gespeichert).</summary>
+        public int WindowLayout;
+        /// <summary>Normale Fenstergröße ohne Hinweisleiste, bei WindowScale Prozent Anzeigeskalierung.</summary>
+        public int WindowWidth, WindowHeight, WindowScale;
+        public bool WindowMaximized;
+        /// <summary>Bildschirm beim letzten Schließen (Gerätename); dort startet das Fenster mittig.</summary>
+        public string WindowScreen;
+        /// <summary>Position relativ zum Arbeitsbereich dieses Bildschirms (nur mit „Fensterposition merken“ benutzt).</summary>
+        public int WindowX, WindowY;
+        /// <summary>Einstellungen › Fenster › „Fensterposition merken“ (Standard aus: immer mittig).</summary>
+        public bool WindowRememberPosition;
         /// <summary>Webseite für Handy und Tablet.</summary>
         public bool WebEnabled;
         public int WebPort = 8090;

@@ -298,11 +298,8 @@ namespace SyncPilot
             UpdateHooks demo = new UpdateHooks();
             demo.Status = delegate { return MainForm.DemoUpdateStatus; };
             demo.Auto = delegate { return true; };
-            demo.SetAuto = delegate (bool on) { };
             demo.CheckNow = delegate { return Task.FromResult(MainForm.DemoUpdateStatus); };
             demo.CanInstall = delegate { return false; };
-            demo.AutoInstall = delegate { return false; }; // Standard: aus
-            demo.SetAutoInstall = delegate (bool on) { };
             return new AboutDialog(null, demo);
         }
 
@@ -360,8 +357,9 @@ namespace SyncPilot
             card.Controls.Add(table);
             if (updates != null)
             {
-                // Zeile „Updates“ im selben Raster wie die Zeilen darüber, darunter „Automatisch prüfen“
-                card.Height += S(49) + S(32) + (updates.AutoInstall != null ? S(32) : 0);
+                // Zeile „Updates“ im selben Raster wie die Zeilen darüber; „Automatisch prüfen“ und „Automatisch aktualisieren“
+                // stehen in den Einstellungen (Karte „Updates“), die Karte endet nach dieser Zeile
+                card.Height += S(49);
                 AddUpdateRows(card, S(18) + 4 * S(26), updates);
             }
             Controls.Add(card);
@@ -441,7 +439,7 @@ namespace SyncPilot
         /// <summary>
         /// Updates (Globale Richtlinien › Updates › Anzeige, Referenz Dock Pilot 13.11.2026): Symbol und kurze Überschrift,
         /// darunter grau die zweite Zeile (letzte Prüfung bzw. Kurzmeldung, bei Fehlern mit „Details“ zum Aufklappen);
-        /// rechts neben beiden Zeilen der Knopf, darunter „Automatisch prüfen“. uy = Beginn der Zeile im Raster.
+        /// rechts neben beiden Zeilen der Knopf. Die Schalter für die automatische Prüfung stehen in den Einstellungen. uy = Beginn der Zeile im Raster.
         /// </summary>
         private void AddUpdateRows(CardPanel card, int uy, UpdateHooks updates)
         {
@@ -491,7 +489,7 @@ namespace SyncPilot
             moreBox.Dock = DockStyle.Fill;
             moreFrame.Controls.Add(moreBox);
             card.Controls.Add(moreFrame);
-            Action<bool> expand = null; // unten gesetzt, wenn die Zeile „Automatisch prüfen“ steht
+            Action<bool> expand = null; // unten gesetzt
 
             // „Details“ hinter der Kurzmeldung: klappt den Originaltext auf und zu
             Label more = new Label();
@@ -536,8 +534,12 @@ namespace SyncPilot
                 }
                 title.Text = st.Title;
                 title.ForeColor = st.Kind == UpdateKind.Available ? Theme.AccentSoftText : st.Kind == UpdateKind.Checking ? Theme.TextDim : Theme.Text;
-                detail.Text = st.Detail;
-                tip.SetToolTip(detail, st.Detail);
+                // automatische Prüfung aus: statt „Zuletzt geprüft …“ der Hinweis, warum nichts gefunden wird (Datum im Tooltip)
+                bool autoOff = updates.Auto != null && !updates.Auto() &&
+                    (st.Kind == UpdateKind.Current || (st.Kind == UpdateKind.Unknown && string.IsNullOrEmpty(st.Detail)));
+                string detailText = autoOff ? Ui.Get(TextId.AutoCheckOff) : st.Detail;
+                detail.Text = detailText;
+                tip.SetToolTip(detail, autoOff && !string.IsNullOrEmpty(st.Detail) ? st.Detail : detailText);
                 bool available = st.Kind == UpdateKind.Available;
                 bool canInstall = available && updates.CanInstall != null && updates.CanInstall();
                 install.Visible = canInstall;
@@ -551,8 +553,8 @@ namespace SyncPilot
                 // zweite Zeile: immer dicht unter der ersten, endet vor dem Knopf; zu lang wird mit „…“ gekürzt
                 bool hasMore = !string.IsNullOrEmpty(st.More);
                 int moreW = hasMore ? TextRenderer.MeasureText(more.Text, more.Font).Width + S(2) : 0;
-                bool hasDetail = st.Detail.Length > 0;
-                int need = hasDetail ? TextRenderer.MeasureText(st.Detail, detail.Font).Width + S(2) : 0;
+                bool hasDetail = detailText.Length > 0;
+                int need = hasDetail ? TextRenderer.MeasureText(detailText, detail.Font).Width + S(2) : 0;
                 int extra = hasMore ? (hasDetail ? S(4) : 0) + moreW : 0;
                 int dy = uy + S(23);
                 int room = shown.Left - S(6) - tx - extra;
@@ -565,7 +567,7 @@ namespace SyncPilot
                 // überlappt „Details“ den Text (Globale Richtlinien, 17.11.2026);
                 // ohne Text bündig unter der Überschrift
                 int textEnd = hasDetail
-                    ? tx + Math.Min(TextRenderer.MeasureText(st.Detail, detail.Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width + S(3), detail.Width)
+                    ? tx + Math.Min(TextRenderer.MeasureText(detailText, detail.Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width + S(3), detail.Width)
                     : tx;
                 more.Bounds = new Rectangle(textEnd, dy, Math.Max(1, moreW), S(20));
                 more.BringToFront();
@@ -593,62 +595,7 @@ namespace SyncPilot
             page.Click += delegate { if (updates.OpenPage != null) updates.OpenPage(); };
             show(updates.Status());
 
-            // Automatisch prüfen: zwei Zeilenabstände unter „Updates“, Text bündig mit den Werten, Schalter rechts
-            int ay = uy + S(49);
-            ToggleSwitch auto = new ToggleSwitch();
-            auto.Checked = updates.Auto();
-            auto.AccessibleName = Ui.Get(TextId.AutoCheck);
-            auto.BackColor = Theme.Surface;
-            auto.Location = new Point(right - S(2) - auto.Width, ay + (S(32) - auto.Height) / 2);
-            auto.CheckedChanged += delegate { updates.SetAuto(auto.Checked); };
-            card.Controls.Add(auto);
-            Label autoText = new Label();
-            autoText.Text = Ui.Get(TextId.AutoCheck);
-            autoText.ForeColor = Theme.Text;
-            autoText.BackColor = Theme.Surface;
-            autoText.TextAlign = ContentAlignment.MiddleLeft;
-            autoText.AutoEllipsis = true;
-            autoText.Cursor = Cursors.Hand;
-            autoText.Bounds = new Rectangle(x0, ay, Math.Max(10, auto.Left - S(8) - x0), S(32));
-            autoText.Click += delegate { auto.Checked = !auto.Checked; };
-            card.Controls.Add(autoText);
-
-            // Automatisch aktualisieren: Zeile darunter; nur zusammen mit „Automatisch prüfen“ möglich
-            ToggleSwitch autoInst = null;
-            Label autoInstText = null;
-            if (updates.AutoInstall != null)
-            {
-                int iy = ay + S(32);
-                autoInst = new ToggleSwitch();
-                autoInst.Checked = updates.AutoInstall();
-                autoInst.AccessibleName = Ui.Get(TextId.AutoInstall);
-                autoInst.BackColor = Theme.Surface;
-                autoInst.Location = new Point(right - S(2) - autoInst.Width, iy + (S(32) - autoInst.Height) / 2);
-                autoInst.CheckedChanged += delegate { if (updates.SetAutoInstall != null) updates.SetAutoInstall(autoInst.Checked); };
-                card.Controls.Add(autoInst);
-                autoInstText = new Label();
-                autoInstText.Text = Ui.Get(TextId.AutoInstall);
-                autoInstText.BackColor = Theme.Surface;
-                autoInstText.TextAlign = ContentAlignment.MiddleLeft;
-                autoInstText.AutoEllipsis = true;
-                autoInstText.Cursor = Cursors.Hand;
-                autoInstText.Bounds = new Rectangle(x0, iy, Math.Max(10, autoInst.Left - S(8) - x0), S(32));
-                autoInstText.Click += delegate { if (autoInst.Enabled) autoInst.Checked = !autoInst.Checked; };
-                card.Controls.Add(autoInstText);
-                string instTip = Ui.Get(TextId.TipAutoInstall);
-                tip.SetToolTip(autoInst, instTip);
-                tip.SetToolTip(autoInstText, instTip);
-                ToggleSwitch ai = autoInst; Label at = autoInstText;
-                Action sync = delegate
-                {
-                    ai.Enabled = auto.Checked;
-                    at.ForeColor = auto.Checked ? Theme.Text : Theme.TextDim;
-                };
-                auto.CheckedChanged += delegate { sync(); };
-                sync();
-            }
-
-            // Details auf-/zuklappen: „Automatisch prüfen“, die Karte, alles darunter und das Fenster rücken um die Feldhöhe
+            // Details auf-/zuklappen: die Karte, alles darunter und das Fenster rücken um die Feldhöhe
             bool expanded = false;
             int grown = 0;
             expand = delegate (bool open)
@@ -669,9 +616,6 @@ namespace SyncPilot
                 moreFrame.Visible = open;
                 more.Text = open ? Ui.Get(TextId.Less) : Ui.Get(TextId.Details);
                 more.Width = TextRenderer.MeasureText(more.Text, more.Font).Width + S(2);
-                auto.Top += d;
-                autoText.Top += d;
-                if (autoInst != null) { autoInst.Top += d; autoInstText.Top += d; }
                 card.Height += d;
                 foreach (Control c in Controls)
                     if (c != card && c.Top > card.Top) c.Top += d;

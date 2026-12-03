@@ -2455,12 +2455,10 @@ else { Start-Program $false }
     public sealed class UpdateHooks
     {
         public Func<UpdateStatus> Status;
+        /// <summary>„Automatisch prüfen“ (nur gelesen: steht die Prüfung aus, zeigt das Info-Fenster „Automatische Prüfung aus“).</summary>
         public Func<bool> Auto;
-        public Action<bool> SetAuto;
         public Func<Task<UpdateStatus>> CheckNow;
         public Func<bool> CanInstall;
-        public Func<bool> AutoInstall;
-        public Action<bool> SetAutoInstall;
         public Action Install;
         public Action OpenPage;
     }

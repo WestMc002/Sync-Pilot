@@ -266,7 +266,7 @@ Gespeicherten Stand zurücksetzen
   Dateien werden kopiert, nichts wird gelöscht.
 
 Aufgaben aus Easy2Sync übernehmen
-  Einstellungen > "Aufgaben exportieren und importieren" > "Aus Easy2Sync"
+  Einstellungen > "Sichern und Wiederherstellen" > "Aus Easy2Sync"
   > Datei easy2sync.sdb auswählen.
   Übernommen werden Name, Ordner, Richtung (Replikation als "Spiegeln
   A -> B"), "inklusive Unterverzeichnisse", Filterlisten (inkl. der globalen Vorgaben von
@@ -349,7 +349,7 @@ Umbenennen und Verschieben
   Richtung fest, auch um einen Vorschlag umzudrehen.
 
 Aufgaben exportieren und importieren
-  Einstellungen > "Aufgaben exportieren und importieren".
+  Einstellungen > "Sichern und Wiederherstellen".
   Exportieren speichert alle Aufgaben in einer XML-Datei – als Sicherung
   oder für einen anderen PC. Kennwörter werden nicht mitgespeichert (sie
   sind an den Windows-Benutzer gebunden), nach dem Importieren bitte neu
@@ -374,7 +374,7 @@ Administratorrechte
   einmal beim Speichern; "Bei Anmeldung" läuft dafür über die
   Aufgabenplanung). Manuell fragt Sync Pilot, ob es sich als Administrator
   neu starten soll, und startet die Aufgabe danach.
-  Für das ganze Programm: Einstellungen > Hintergrund > "Immer als
+  Für das ganze Programm: Einstellungen > Start und Hintergrund > "Immer als
   Administrator starten" (Windows fragt bei jedem Start, auch beim
   Autostart). Dann laufen auch Ereignisse und Handy-Aufträge so.
   Als Administrator sind verbundene Netzlaufwerke (z. B. Z:) oft nicht
@@ -500,8 +500,8 @@ Updates
   öffentliche Release-Liste gelesen; es werden keine Daten übertragen und
   keine Anmeldung gebraucht.
   - Kurz nach jedem Start wird still geprüft (auch wenn Sync Pilot nur im
-    Infobereich läuft). Abschaltbar im Info-Fenster (Klick auf die
-    Versionsnummer): Schalter "Automatisch prüfen".
+    Infobereich läuft). Abschaltbar unter Einstellungen > Updates:
+    Schalter "Automatisch prüfen".
   - Schalter "Automatisch aktualisieren" (darunter, Standard aus, nur mit
     "Automatisch prüfen"): Findet die automatische Prüfung eine neue
     Version, installiert Sync Pilot sie ohne Rückfrage und startet neu -
@@ -513,7 +513,9 @@ Updates
     starten").
   - Im Info-Fenster zeigt die Zeile "Updates" den Stand mit Symbol (Aktuell,
     Version x verfügbar, Prüfung nicht möglich, Noch nicht geprüft) und
-    darunter, wann zuletzt geprüft wurde. Der Knopf rechts heißt "Jetzt
+    darunter, wann zuletzt geprüft wurde (bei ausgeschalteter Prüfung
+    "Automatische Prüfung aus", das Datum steht dann im Tooltip). Die
+    beiden Schalter stehen nur in den Einstellungen. Der Knopf rechts heißt "Jetzt
     prüfen", bei einer neuen Version "Aktualisieren" (bzw. "Release-Seite"
     im Projektordner). Das Ergebnis einer Prüfung von Hand steht nur dort.
   - Gibt es eine neuere Version, erscheint oben im Fenster ein Hinweis:
@@ -544,7 +546,8 @@ Updates
     bis zur nächsten Prüfung aus. Das Fenster wird dabei um die Leiste
     größer, soweit der Bildschirm reicht.
   - Im Infobereich: einmal je Version und Programmstart ein Hinweis (Klick
-    startet das Update) und oben im Menü fett "Update auf ... installieren".
+    startet das Update) und im Menü über "Info" fett "Update auf ...
+    installieren"; im Kopf des Menüs steht dann "v1.x -> 1.y".
     Läuft Sync Pilot tagelang, sieht es alle 6 Stunden nach, ob die Prüfung
     fällig ist (höchstens einmal in 20 Stunden).
   - Liegt der Programmordner unter "Programme" o. ä. ohne Schreibrechte,
@@ -588,7 +591,16 @@ Navigation
   Inhalt auf und nach der Auswahl wieder zu. Nicht angepinnt klappt sie
   auch aus, wenn die Maus kurz auf ihr verweilt.
 
-Hintergrund und Handy-Zugriff (Seite "Einstellungen")
+Symbol im Infobereich
+  Klick auf das Symbol öffnet Sync Pilot, Rechtsklick zeigt das Menü: oben
+  Name, Version und Status (Abgleich läuft, Aufgaben laufen automatisch,
+  Handy-Zugriff nicht gestartet; "ADMIN" bei Administratorrechten),
+  darunter "Öffnen", "Einstellungen ...", "Alle synchronisieren ...",
+  "Mit Windows starten" (Schalter, das Menü bleibt dabei offen), bei einer
+  neuen Version "Update auf ... installieren", "Info über Sync Pilot" und
+  "Beenden".
+
+Seite "Einstellungen"
   Änderungen werden erst mit "Speichern" (rechts unter den Karten, Enter)
   übernommen; "Abbrechen" (Esc) verwirft sie. Wer mit ungespeicherten
   Änderungen zu einer anderen Seite wechselt oder das Fenster schließt,
@@ -598,12 +610,26 @@ Hintergrund und Handy-Zugriff (Seite "Einstellungen")
   Der Webserver startet dabei nur neu, wenn nötig (Ein/Aus, Port, HTTPS,
   Zertifikat). Auch ein neues Kennwort und "Alle Handys abmelden" gelten
   erst beim Speichern.
+  Anordnung: Karten "Allgemein", "Start und Hintergrund", Explorer und
+  Handy-Zugriff, "Fenster", "Updates", "Sichern und Wiederherstellen"; in
+  breiten Fenstern zweispaltig.
   Im Infobereich weiterlaufen  Beim Schließen des Fensters läuft Sync Pilot
                                unten rechts weiter. Komplett beenden: links
-                               unten "Beenden", Strg+Q oder Rechtsklick auf
-                               das Symbol > Beenden.
+                               unten "Beenden" (unter "Einstellungen"),
+                               Strg+Q oder Rechtsklick auf das Symbol >
+                               Beenden.
   Mit Windows starten          Startet nach der Anmeldung unsichtbar im
-                               Infobereich ("Sync Pilot.exe" /tray).
+                               Infobereich ("Sync Pilot.exe" /tray). Auch
+                               im Menü des Symbols umschaltbar (gilt sofort).
+  Fenster                      Größe und "maximiert" merkt sich Sync Pilot
+                               von selbst; das Fenster öffnet immer mittig
+                               auf dem Bildschirm, auf dem es zuletzt war.
+                               "Fensterposition merken" (Standard aus):
+                               stattdessen an der zuletzt benutzten Stelle.
+                               "Standardgröße" > "Wiederherstellen" setzt die
+                               Größe sofort zurück.
+  Updates                      "Automatisch prüfen" und "Automatisch
+                               aktualisieren" (siehe Updates).
   Steuerung per Handy          Eigener kleiner Webserver (Standard-Port 8090,
                                IPv4 und IPv6). "Adresse für das Handy":
                                Rechnername, IP oder Domain/DynDNS-Name (wie im
@@ -673,7 +699,7 @@ Kommandozeile
 Daten
   %LOCALAPPDATA%\Sync Pilot
     aufgaben.xml   Aufgaben
-    einstellungen.xml  Sprache, Hintergrund, Autostart, Explorer, Handy-Zugriff (Kennwort
+    einstellungen.xml  Sprache, Hintergrund, Autostart, Fenstergröße, Explorer, Handy-Zugriff (Kennwort
                    verschlüsselt, angemeldete Geräte nur als Prüfsumme)
     verlauf.xml    Verlauf
     Status\        Stand des letzten Laufs je Aufgabe (<ID>.state) und der

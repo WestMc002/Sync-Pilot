@@ -260,7 +260,7 @@ Resetting the saved state
   sync - files present on one side only are copied, nothing is deleted.
 
 Importing jobs from Easy2Sync
-  Settings > "Export and import jobs" > "From Easy2Sync" > select the file
+  Settings > "Backup and restore" > "From Easy2Sync" > select the file
   easy2sync.sdb.
   Imported are name, folders, direction (replication as "Mirror A -> B"),
   "including subdirectories", filter lists (including the global defaults
@@ -342,7 +342,7 @@ Renaming and moving
   the direction, also to turn a proposal around.
 
 Exporting and importing jobs
-  Settings > "Export and import jobs".
+  Settings > "Backup and restore".
   Export saves all jobs in an XML file - as a backup or for another PC.
   Passwords are not saved with them (they are bound to the Windows user);
   please enter them again after importing. Saved states, history and
@@ -366,7 +366,7 @@ Administrator rights
   saving; "At sign-in" runs via the Task Scheduler for this). Manually,
   Sync Pilot asks whether it should restart as administrator and then
   starts the job.
-  For the whole program: Settings > Background > "Always start as
+  For the whole program: Settings > Startup and background > "Always start as
   administrator" (Windows asks at every start, also at autostart). Then
   events and phone requests run that way too.
   As administrator, mapped network drives (e.g. Z:) are often not
@@ -497,8 +497,8 @@ Updates
   (github.com/WestMc002/Sync-Pilot, Releases). Only the public release
   list is read; no data is transmitted and no sign-in is needed.
   - Shortly after every start, a silent check takes place (also when Sync
-    Pilot only runs in the notification area). Can be turned off in the
-    About window (click the version number): switch "Check automatically".
+    Pilot only runs in the notification area). Can be turned off under
+    Settings > Updates: switch "Check automatically".
   - Switch "Update automatically" (below it, off by default, only with
     "Check automatically"): if the automatic check finds a new version,
     Sync Pilot installs it without asking and restarts - in the
@@ -509,7 +509,9 @@ Updates
     administrator ("Always start as administrator").
   - In the About window, the row "Updates" shows the state with an icon
     (Up to date, Version x available, Check not possible, Not checked
-    yet) and below it when the last check took place. The button on the
+    yet) and below it when the last check took place (with the check
+    turned off "Automatic check off", the date is then in the tooltip).
+    The two switches are only in the settings. The button on the
     right is called "Check now", with a new version "Update" (or "Release
     page" in the project folder). The result of a manual check is only
     shown there.
@@ -539,8 +541,8 @@ Updates
     notice until the next check. The window grows by the height of the
     bar, as far as the screen allows.
   - In the notification area: once per version and program start a
-    notice (a click starts the update) and at the top of the menu in bold
-    "Install update to ...". If Sync Pilot runs for days, it looks every
+    notice (a click starts the update) and in the menu above "About" in
+    bold "Install update to ..."; the menu header then shows "v1.x -> 1.y". If Sync Pilot runs for days, it looks every
     6 hours whether the check is due (at most once in 20 hours).
   - If the program folder is under "Program Files" or similar without
     write access, Windows asks for administrator rights when updating.
@@ -584,7 +586,15 @@ Navigation
   content and closes again after a selection. When not pinned, it also
   opens when the mouse rests on it briefly.
 
-Background and phone access (page "Settings")
+Notification area icon
+  A click on the icon opens Sync Pilot, a right-click shows the menu: at
+  the top name, version and status (sync running, jobs run automatically,
+  phone access not started; "ADMIN" with administrator rights), below it
+  "Open", "Settings ...", "Sync all ...", "Start with Windows" (switch, the
+  menu stays open), with a new version "Install update to ...", "About
+  Sync Pilot" and "Exit".
+
+Page "Settings"
   Changes are only applied with "Save" (at the bottom right below the
   cards, Enter); "Cancel" (Esc) discards them. If you switch to another
   page or close the window with unsaved changes, you are asked whether
@@ -593,13 +603,24 @@ Background and phone access (page "Settings")
   message appears at the top. The web server only restarts when needed
   (on/off, port, HTTPS, certificate). A new password and "Sign out all
   phones" also only take effect when saving.
+  Layout: cards "General", "Startup and background", Explorer and phone
+  access, "Window", "Updates", "Backup and restore"; two columns in wide
+  windows.
   Keep running in the notification area
                        When the window is closed, Sync Pilot keeps running
                        at the bottom right. To quit completely: "Exit" at
-                       the bottom left, Ctrl+Q or right-click the icon >
-                       Exit.
+                       the bottom left (below "Settings"), Ctrl+Q or
+                       right-click the icon > Exit.
   Start with Windows   Starts invisibly in the notification area after
-                       sign-in ("Sync Pilot.exe" /tray).
+                       sign-in ("Sync Pilot.exe" /tray). Can also be
+                       switched in the icon's menu (applies at once).
+  Window               Sync Pilot remembers size and "maximized" by
+                       itself; the window always opens centered on the
+                       screen it was on last. "Remember window position"
+                       (off by default): opens where it was last instead.
+                       "Default size" > "Restore" resets the size.
+  Updates              "Check automatically" and "Update automatically"
+                       (see Updates).
   Phone control       Own small web server (default port 8090, IPv4 and
                        IPv6). "Address for the phone": computer name, IP
                        or domain/DynDNS name (as in the certificate),
@@ -674,7 +695,7 @@ Command line
 Data
   %LOCALAPPDATA%\Sync Pilot
     aufgaben.xml       jobs
-    einstellungen.xml  language, background, autostart, Explorer, phone
+    einstellungen.xml  language, background, autostart, window size, Explorer, phone
                        access (password encrypted, signed-in devices only
                        as checksum)
     verlauf.xml        history

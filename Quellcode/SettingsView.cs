@@ -28,11 +28,17 @@ namespace SyncPilot
         // der Inhalt nach oben „wegrutschen“, unten blieb eine große leere Fläche.)
         readonly Panel content;
         readonly Label title;
-        readonly Card cBack, cExplorer, cLogs, cPhone, cTls, cNet, cOpen, cImport;
+        readonly Card cBack, cExplorer, cLogs, cPhone, cTls, cNet, cOpen, cWindow, cUpdates, cImport;
+        /// <summary>Feste Reihenfolge der Karten (Globale Richtlinien, Einstellungen › Einheitliche Anordnung).</summary>
+        readonly Card[] cards;
         readonly ChoiceBox cbLanguage, cbLogDays, cbAfterAll;
         static readonly string[] AfterAllKeys = { "Nichts", "Herunterfahren", "Ruhezustand", "Energiesparen" };
         static readonly int[] LogDayChoices = { 7, 14, 30, 90, 180, 365, 0 };
         readonly ToggleSwitch tBackground, tAutostart, tAskBg, tAdmin, tExplorer, tWeb, tHttps, tInternet;
+        readonly ToggleSwitch tRememberPos, tAutoCheck, tAutoInstall;
+        // „Mit Windows starten“ beim Aufbau: das Tray-Menü kann es inzwischen geändert haben, Speichern übernimmt es
+        // nur, wenn es auf dieser Seite umgeschaltet wurde
+        readonly bool autostartWas;
 
         // Steuerung per Handy
         readonly InputBox port, address;
@@ -88,66 +94,16 @@ namespace SyncPilot
             title = Ui.Label(Ui.Get(TextId.NavSettings), Theme.H1, Theme.Text, Theme.Bg);
             content.Controls.Add(title);
 
-            // ---------- Hintergrund ----------
-            cBack = Section(Ui.Get(TextId.SecBackground));
-            tBackground = Row(cBack, 0, Ui.Get(TextId.SetTray), Ui.Get(TextId.SetTrayDesc));
-            tAutostart = Row(cBack, 1, Ui.Get(TextId.SetAutostart), Ui.Get(TextId.SetAutostartDesc));
-            // Rückfrage beim Speichern von Aufgaben mit Ereignissen (dort per „Nicht mehr fragen“ abschaltbar)
-            tAskBg = Row(cBack, 2, Ui.Get(TextId.SetAskBg), Ui.Get(TextId.SetAskBgDesc));
-            tAdmin = Row(cBack, 3, Ui.Get(TextId.SetAlwaysAdmin),
-                Ui.Get(Elevation.IsAdmin ? TextId.SetAdminNow : TextId.SetAdminNot) + " " + Ui.Get(TextId.SetAlwaysAdminDesc));
-            tBackground.Checked = s.Background;
-            tAutostart.Checked = s.Autostart;
-            tAskBg.Checked = !s.NoAskBackground;
-            tAdmin.Checked = s.AlwaysAdmin;
-            cBack.Height = Theme.P(56 + 4 * 64 + 12);
-
-            // ---------- Explorer ----------
-            cExplorer = Section(Ui.Get(TextId.SecExplorer));
-            tExplorer = Row(cExplorer, 0, Ui.Get(TextId.SetExplorer), Ui.Get(TextId.SetExplorerDesc));
-            tExplorer.Checked = s.ExplorerEntry;
-            cExplorer.Height = Theme.P(56 + 64 + 12);
-
-            // ---------- Aufgaben übernehmen ----------
-            cImport = Section(Ui.Get(TextId.SecImport));
-            Label lExp = Ui.Label(Ui.Get(TextId.ExportJobs), Theme.Body, Theme.Text, Theme.Surface);
-            Label lExpDesc = Ui.WrapLabel(Ui.Get(TextId.ExportJobsDesc), Theme.Small, Theme.TextDim, Theme.Surface);
-            FlatButton btnExp = new FlatButton(Ui.Get(TextId.ExportButton) + " \u2026", "\uEDE1", BtnKind.Secondary);
-            btnExp.Click += delegate { ExportJobs(); };
-            Label lInp = Ui.Label(Ui.Get(TextId.ImportJobs), Theme.Body, Theme.Text, Theme.Surface);
-            Label lInpDesc = Ui.WrapLabel(Ui.Get(TextId.ImportJobsDesc), Theme.Small, Theme.TextDim, Theme.Surface);
-            FlatButton btnInp = new FlatButton(Ui.Get(TextId.ImportButton) + " \u2026", "\uE8B5", BtnKind.Secondary);
-            btnInp.Click += delegate { ImportJobs(); };
-            cImport.Controls.AddRange(new Control[] { lExp, lExpDesc, btnExp, lInp, lInpDesc, btnInp });
-            Label lImp = Ui.Label(Ui.Get(TextId.FromEasy2Sync), Theme.Body, Theme.Text, Theme.Surface);
-            Label lImpDesc = Ui.WrapLabel(Ui.Get(TextId.FromEasy2SyncDesc), Theme.Small, Theme.TextDim, Theme.Surface);
-            FlatButton btnImp = new FlatButton(Ui.Get(TextId.ChooseFile) + " \u2026", Theme.GFolder, BtnKind.Secondary);
-            btnImp.Click += delegate { ImportEasy2Sync(); };
-            cImport.Controls.AddRange(new Control[] { lImp, lImpDesc, btnImp });
-            cImport.Height = Theme.P(56 + 3 * 64 + 12);
-            cImport.Resize += delegate
-            {
-                int y = Theme.P(52);
-                // gleiche Knopfbreite, damit die drei Knöpfe bündig untereinander stehen
-                int bw = Math.Max(btnImp.Width, Math.Max(btnExp.Width, btnInp.Width));
-                btnExp.Width = btnInp.Width = btnImp.Width = bw;
-                btnExp.Location = new Point(cImport.Width - Theme.P(20) - bw, y + (Theme.P(64) - btnExp.Height) / 2);
-                lExp.Location = new Point(Theme.P(20), y + Theme.P(10));
-                lExpDesc.SetBounds(Theme.P(20), y + Theme.P(30), Math.Max(10, btnExp.Left - Theme.P(32)), Theme.Small.Height * 2 + Theme.P(2));
-                y += Theme.P(64);
-                btnInp.Location = new Point(cImport.Width - Theme.P(20) - bw, y + (Theme.P(64) - btnInp.Height) / 2);
-                lInp.Location = new Point(Theme.P(20), y + Theme.P(10));
-                lInpDesc.SetBounds(Theme.P(20), y + Theme.P(30), Math.Max(10, btnInp.Left - Theme.P(32)), Theme.Small.Height * 2 + Theme.P(2));
-                y += Theme.P(64);
-                btnImp.Location = new Point(cImport.Width - Theme.P(20) - btnImp.Width, y + (Theme.P(64) - btnImp.Height) / 2);
-                lImp.Location = new Point(Theme.P(20), y + Theme.P(10));
-                lImpDesc.SetBounds(Theme.P(20), y + Theme.P(30), Math.Max(10, btnImp.Left - Theme.P(32)), Theme.Small.Height * 2 + Theme.P(2));
-            };
-
-            // ---------- Protokolle ----------
+            // ---------- Allgemein ----------
             cLogs = Section(Ui.Get(TextId.SecGeneral));
-            Label lLogs = Ui.Label(Ui.Get(TextId.KeepLogs), Theme.Body, Theme.Text, Theme.Surface);
-            Label lLogsDesc = Ui.WrapLabel(Ui.Get(TextId.KeepLogsDesc), Theme.Small, Theme.TextDim, Theme.Surface);
+            // Sprache (Regel „Sprachen“): Automatisch (erkannte Sprache) / Deutsch / English
+            cbLanguage = Ui.Combo();
+            cbLanguage.AccessibleName = Ui.Get(TextId.LanguageLabel);
+            cbLanguage.Items.AddRange(Ui.LanguageChoices());
+            UiLanguage langSel = Ui.ParseLanguage(s.Language);
+            cbLanguage.SelectedIndex = langSel == UiLanguage.DE ? 1 : langSel == UiLanguage.EN ? 2 : 0;
+            cbLanguage.SelectedIndexChanged += delegate { MarkDirty(); };
+            ComboRow(cLogs, Ui.Get(TextId.LanguageLabel), Ui.Get(TextId.LanguageHint), cbLanguage);
             cbLogDays = Ui.Combo();
             cbLogDays.AccessibleName = Ui.Get(TextId.KeepLogs);
             foreach (int d in LogDayChoices) cbLogDays.Items.Add(d == 0 ? Ui.Get(TextId.Unlimited) : Ui.Get(TextId.DaysX, d));
@@ -155,47 +111,36 @@ namespace SyncPilot
             if (li < 0) { cbLogDays.Items.Add(Ui.Get(TextId.DaysX, s.LogDays)); li = cbLogDays.Items.Count - 1; }
             cbLogDays.SelectedIndex = li;
             cbLogDays.SelectedIndexChanged += delegate { MarkDirty(); };
-            Label lAfter = Ui.Label(Ui.Get(TextId.AfterSyncAll), Theme.Body, Theme.Text, Theme.Surface);
-            Label lAfterDesc = Ui.WrapLabel(Ui.Get(TextId.AfterSyncAllDesc), Theme.Small, Theme.TextDim, Theme.Surface);
+            ComboRow(cLogs, Ui.Get(TextId.KeepLogs), Ui.Get(TextId.KeepLogsDesc), cbLogDays);
             cbAfterAll = Ui.Combo();
             cbAfterAll.AccessibleName = Ui.Get(TextId.AfterSyncAll);
             cbAfterAll.Items.AddRange(new object[] { Ui.Get(TextId.DoNothing), Ui.Get(TextId.ShutDown), Ui.Get(TextId.Hibernate), Ui.Get(TextId.Sleep) });
             cbAfterAll.SelectedIndex = Math.Max(0, Array.IndexOf(AfterAllKeys, s.AfterAll ?? "Nichts"));
             cbAfterAll.SelectedIndexChanged += delegate { MarkDirty(); };
-            // Sprache (Regel „Sprachen“): Automatisch (erkannte Sprache) / Deutsch / English
-            Label lLang = Ui.Label(Ui.Get(TextId.LanguageLabel), Theme.Body, Theme.Text, Theme.Surface);
-            Label lLangDesc = Ui.WrapLabel(Ui.Get(TextId.LanguageHint), Theme.Small, Theme.TextDim, Theme.Surface);
-            cbLanguage = Ui.Combo();
-            cbLanguage.AccessibleName = Ui.Get(TextId.LanguageLabel);
-            cbLanguage.Items.AddRange(Ui.LanguageChoices());
-            UiLanguage langSel = Ui.ParseLanguage(s.Language);
-            cbLanguage.SelectedIndex = langSel == UiLanguage.DE ? 1 : langSel == UiLanguage.EN ? 2 : 0;
-            cbLanguage.SelectedIndexChanged += delegate { MarkDirty(); };
-            cLogs.Controls.AddRange(new Control[] { lLang, lLangDesc, cbLanguage, lLogs, lLogsDesc, cbLogDays, lAfter, lAfterDesc, cbAfterAll });
-            cLogs.Height = Theme.P(56 + 3 * 64 + 12);
-            cLogs.Paint += delegate (object o, PaintEventArgs e)
-            {
-                using (Pen p = new Pen(Theme.Border))
-                    for (int i = 1; i <= 2; i++)
-                        e.Graphics.DrawLine(p, Theme.P(20), Theme.P(52 + i * 64), cLogs.Width - Theme.P(20), Theme.P(52 + i * 64));
-            };
-            cLogs.Resize += delegate
-            {
-                int y = Theme.P(52), cw = Theme.P(190);
-                foreach (object[] row in new object[][] { new object[] { lLang, lLangDesc, cbLanguage }, new object[] { lLogs, lLogsDesc, cbLogDays }, new object[] { lAfter, lAfterDesc, cbAfterAll } })
-                {
-                    ChoiceBox cb = (ChoiceBox)row[2];
-                    cb.SetBounds(cLogs.Width - Theme.P(20) - cw, y + (Theme.P(64) - cb.Height) / 2, cw, cb.Height);
-                    ((Label)row[0]).Location = new Point(Theme.P(20), y + Theme.P(10));
-                    ((Label)row[1]).SetBounds(Theme.P(20), y + Theme.P(30), Math.Max(10, cb.Left - Theme.P(32)), Theme.Small.Height * 2 + Theme.P(2));
-                    y += Theme.P(64);
-                }
-                cLogs.Invalidate();
-            };
+            ComboRow(cLogs, Ui.Get(TextId.AfterSyncAll), Ui.Get(TextId.AfterSyncAllDesc), cbAfterAll);
+
+            // ---------- Start und Hintergrund ----------
+            cBack = Section(Ui.Get(TextId.SecBackground));
+            tBackground = Row(cBack, Ui.Get(TextId.SetTray), Ui.Get(TextId.SetTrayDesc));
+            tAutostart = Row(cBack, Ui.Get(TextId.SetAutostart), Ui.Get(TextId.SetAutostartDesc));
+            // Rückfrage beim Speichern von Aufgaben mit Ereignissen (dort per „Nicht mehr fragen“ abschaltbar)
+            tAskBg = Row(cBack, Ui.Get(TextId.SetAskBg), Ui.Get(TextId.SetAskBgDesc));
+            tAdmin = Row(cBack, Ui.Get(TextId.SetAlwaysAdmin),
+                Ui.Get(Elevation.IsAdmin ? TextId.SetAdminNow : TextId.SetAdminNot) + " " + Ui.Get(TextId.SetAlwaysAdminDesc));
+            tBackground.Checked = s.Background;
+            tAutostart.Checked = s.Autostart;
+            autostartWas = s.Autostart;
+            tAskBg.Checked = !s.NoAskBackground;
+            tAdmin.Checked = s.AlwaysAdmin;
+
+            // ---------- Explorer (Fachkarte) ----------
+            cExplorer = Section(Ui.Get(TextId.SecExplorer));
+            tExplorer = Row(cExplorer, Ui.Get(TextId.SetExplorer), Ui.Get(TextId.SetExplorerDesc));
+            tExplorer.Checked = s.ExplorerEntry;
 
             // ---------- Steuerung per Handy ----------
             cPhone = Section(Ui.Get(TextId.SecPhone));
-            tWeb = Row(cPhone, 0, Ui.Get(TextId.SetWeb), Ui.Get(TextId.SetWebDesc));
+            tWeb = Row(cPhone, Ui.Get(TextId.SetWeb), Ui.Get(TextId.SetWebDesc));
             tWeb.Checked = s.WebEnabled;
             lPort = FieldLabel(cPhone, Ui.Get(TextId.Port));
             port = Field(cPhone, Ui.Get(TextId.Port), false);
@@ -221,7 +166,7 @@ namespace SyncPilot
 
             // ---------- Verschlüsselung ----------
             cTls = Section(Ui.Get(TextId.SecHttps));
-            tHttps = Row(cTls, 0, Ui.Get(TextId.SetHttps), Ui.Get(TextId.SetHttpsDesc));
+            tHttps = Row(cTls, Ui.Get(TextId.SetHttps), Ui.Get(TextId.SetHttpsDesc));
             tHttps.Checked = s.WebHttps;
             pFile = new Pill(Ui.Get(TextId.CertFile), false);
             pStore = new Pill(Ui.Get(TextId.CertStore), false);
@@ -256,7 +201,7 @@ namespace SyncPilot
 
             // ---------- Internet ----------
             cNet = Section(Ui.Get(TextId.SecInternet));
-            tInternet = Row(cNet, 0, Ui.Get(TextId.SetInternet), Ui.Get(TextId.SetInternetDesc));
+            tInternet = Row(cNet, Ui.Get(TextId.SetInternet), Ui.Get(TextId.SetInternetDesc));
             tInternet.Checked = s.WebInternet && s.WebHttps;
             netHint = Hint(cNet, Ui.Get(TextId.InternetHint));
 
@@ -288,7 +233,50 @@ namespace SyncPilot
             qrTimer.Tick += delegate { qrBase = null; UpdateQr(); };
             qrTimer.Start();
 
-            foreach (Card c in new Card[] { cPhone, cTls, cNet, cOpen }) c.Resize += delegate { LayoutAll(); };
+            // ---------- Fenster ----------
+            cWindow = Section(Ui.Get(TextId.SecWindow));
+            tRememberPos = Row(cWindow, Ui.Get(TextId.RememberPos), Ui.Get(TextId.RememberPosDesc));
+            tRememberPos.Checked = s.WindowRememberPosition;
+            tRememberPos.CheckedChanged += delegate { MarkDirty(); };
+            // wirkt sofort (ändert keine Einstellung auf dieser Seite)
+            FlatButton btnResetSize = ActionRow(cWindow, Ui.Get(TextId.DefaultSize), Ui.Get(TextId.DefaultSizeDesc),
+                new FlatButton(Ui.Get(TextId.RestoreButton), "\uE73F", BtnKind.Secondary));
+            btnResetSize.Click += delegate { Main.ResetWindowSize(); };
+
+            // ---------- Updates ----------
+            cUpdates = Section(Ui.Get(TextId.SecUpdates));
+            tAutoCheck = Row(cUpdates, Ui.Get(TextId.AutoCheck), Ui.Get(TextId.AutoCheckDesc));
+            tAutoInstall = Row(cUpdates, Ui.Get(TextId.AutoInstall), Ui.Get(TextId.TipAutoInstall));
+            tAutoCheck.Checked = s.UpdateCheck;
+            tAutoInstall.Checked = s.UpdateCheck && s.AutoUpdate;
+            tAutoInstall.Enabled = s.UpdateCheck;
+            // „Automatisch aktualisieren“ nur zusammen mit „Automatisch prüfen“ (sofort sichtbar, übernommen beim Speichern)
+            tAutoCheck.CheckedChanged += delegate
+            {
+                tAutoInstall.Enabled = tAutoCheck.Checked;
+                if (!tAutoCheck.Checked) tAutoInstall.Checked = false;
+                MarkDirty();
+            };
+            tAutoInstall.CheckedChanged += delegate { MarkDirty(); };
+
+            // ---------- Sichern und Wiederherstellen ----------
+            cImport = Section(Ui.Get(TextId.SecImport));
+            FlatButton btnExp = ActionRow(cImport, Ui.Get(TextId.ExportJobs), Ui.Get(TextId.ExportJobsDesc),
+                new FlatButton(Ui.Get(TextId.ExportButton) + " \u2026", "\uEDE1", BtnKind.Secondary));
+            btnExp.Click += delegate { ExportJobs(); };
+            FlatButton btnInp = ActionRow(cImport, Ui.Get(TextId.ImportJobs), Ui.Get(TextId.ImportJobsDesc),
+                new FlatButton(Ui.Get(TextId.ImportButton) + " \u2026", "\uE8B5", BtnKind.Secondary));
+            btnInp.Click += delegate { ImportJobs(); };
+            FlatButton btnImp = ActionRow(cImport, Ui.Get(TextId.FromEasy2Sync), Ui.Get(TextId.FromEasy2SyncDesc),
+                new FlatButton(Ui.Get(TextId.ChooseFile) + " \u2026", Theme.GFolder, BtnKind.Secondary));
+            btnImp.Click += delegate { ImportEasy2Sync(); };
+            // gleiche Knopfbreite, damit die drei Knöpfe bündig untereinander stehen (beim Anordnen)
+            sameWidth = new FlatButton[] { btnExp, btnInp, btnImp };
+
+            // feste Reihenfolge: Allgemein, Start und Hintergrund, Fachkarten, Fenster, Updates, Sichern und Wiederherstellen
+            cards = new Card[] { cLogs, cBack, cExplorer, cPhone, cTls, cNet, cOpen, cWindow, cUpdates, cImport };
+            for (int i = 0; i < cards.Length; i++) cards[i].TabIndex = i + 1;
+            foreach (Card c in cards) c.Resize += delegate { LayoutAll(); };
 
             tBackground.CheckedChanged += delegate { MarkDirty(); };
             tAutostart.CheckedChanged += delegate { MarkDirty(); };
@@ -321,6 +309,8 @@ namespace SyncPilot
             btnSave.Click += delegate { Save(); };
             btnCancel.Click += delegate { Discard(); };
             content.Controls.AddRange(new Control[] { btnSave, btnCancel, saveMsg });
+            btnCancel.TabIndex = 100;
+            btnSave.TabIndex = 101;
             tWeb.CheckedChanged += delegate { WebToggled(); };
             tHttps.CheckedChanged += delegate { HttpsToggled(); };
             tInternet.CheckedChanged += delegate { InternetToggled(); };
@@ -614,22 +604,86 @@ namespace SyncPilot
             return c;
         }
 
-        ToggleSwitch Row(Card c, int index, string titleText, string desc)
+        /// <summary>Eine Zeile: Titel, darunter grau die Erklärung, rechts Schalter, Auswahl oder Knopf.</summary>
+        sealed class SettingRow
         {
-            int y = Theme.P(52) + index * Theme.P(64);
+            public Label Title, Desc;
+            public Control Right;
+        }
+
+        readonly Dictionary<Card, List<SettingRow>> rows = new Dictionary<Card, List<SettingRow>>();
+        FlatButton[] sameWidth;
+
+        T AddRow<T>(Card c, string titleText, string desc, T right) where T : Control
+        {
             Label t = Ui.Label(titleText, Theme.Body, Theme.Text, Theme.Surface);
-            t.Location = new Point(Theme.P(20), y + Theme.P(10));
             Label d = Ui.WrapLabel(desc, Theme.Small, Theme.TextDim, Theme.Surface);
+            c.Controls.AddRange(new Control[] { t, d, right });
+            List<SettingRow> list;
+            if (!rows.TryGetValue(c, out list)) rows[c] = list = new List<SettingRow>();
+            list.Add(new SettingRow { Title = t, Desc = d, Right = right });
+            return right;
+        }
+
+        ToggleSwitch Row(Card c, string titleText, string desc)
+        {
             ToggleSwitch tg = new ToggleSwitch();
             tg.AccessibleName = titleText;
+            AddRow(c, titleText, desc, tg);
+            Label t = rows[c][rows[c].Count - 1].Title;
             t.Click += delegate { if (tg.Enabled) tg.Checked = !tg.Checked; };
-            c.Controls.AddRange(new Control[] { t, d, tg });
-            c.Resize += delegate
-            {
-                tg.Location = new Point(c.Width - Theme.P(20) - tg.Width, y + (Theme.P(64) - tg.Height) / 2);
-                d.SetBounds(Theme.P(20), y + Theme.P(30), Math.Max(10, tg.Left - Theme.P(32)), Theme.P(32));
-            };
             return tg;
+        }
+
+        ChoiceBox ComboRow(Card c, string titleText, string desc, ChoiceBox cb)
+        {
+            return AddRow(c, titleText, desc, cb);
+        }
+
+        FlatButton ActionRow(Card c, string titleText, string desc, FlatButton button)
+        {
+            return AddRow(c, titleText, desc, button);
+        }
+
+        /// <summary>
+        /// Zeilen einer Karte ab y anordnen (Breite W); die Höhe richtet sich nach der Erklärung (mindestens 64).
+        /// Liefert das y unter der letzten Zeile.
+        /// </summary>
+        int LayoutRows(Card c, int W, int y)
+        {
+            List<SettingRow> list;
+            if (!rows.TryGetValue(c, out list)) return y;
+            int p = Theme.P(20);
+            foreach (SettingRow r in list)
+            {
+                int rw = r.Right is ChoiceBox ? Theme.P(190) : r.Right.Width;
+                int dw = Math.Max(Theme.P(60), W - 2 * p - rw - Theme.P(12));
+                int dh = TextHeight(r.Desc, dw);
+                int h = Math.Max(Theme.P(64), Theme.P(30) + dh + Theme.P(12));
+                r.Title.Location = new Point(p, y + Theme.P(10));
+                r.Desc.SetBounds(p, y + Theme.P(30), dw, Math.Max(1, dh));
+                r.Desc.Visible = dh > 0;
+                if (r.Right is ChoiceBox) r.Right.SetBounds(W - p - rw, y + (h - r.Right.Height) / 2, rw, r.Right.Height);
+                else r.Right.Location = new Point(W - p - rw, y + (h - r.Right.Height) / 2);
+                y += h;
+            }
+            return y;
+        }
+
+        /// <summary>Höhe einer Karte bei Breite W (ordnet ihren Inhalt dabei an).</summary>
+        int LayoutCard(Card c, int W)
+        {
+            if (c == cImport && sameWidth != null)
+            {
+                int bw = sameWidth.Max(b => b.Width);
+                foreach (FlatButton fb in sameWidth) fb.Width = bw;
+            }
+            int y = LayoutRows(c, W, Theme.P(52));
+            if (c == cPhone) return LayoutPhone(W, y);
+            if (c == cTls) return LayoutTls(W, y);
+            if (c == cNet) return LayoutNet(W, y);
+            if (c == cOpen) return LayoutOpen(W);
+            return y + Theme.P(12);
         }
 
         static Label FieldLabel(Card c, string text)
@@ -680,7 +734,7 @@ namespace SyncPilot
 
         void LayoutAll()
         {
-            if (cOpen == null || laying) return;
+            if (cards == null || laying) return;
             // Noch nicht an seinem Platz (beim Aufbau ist die Seite nur 150 px breit) oder minimiert: nicht anordnen.
             // Sonst entsteht eine einspaltige, sehr hohe Anordnung, deren Bildlaufbereich Windows danach nicht mehr
             // verkleinert – unten blieb eine große leere Fläche.
@@ -691,41 +745,37 @@ namespace SyncPilot
                 int pad = Theme.P(28), gap = Theme.P(16);
                 // feste Breite ohne Bildlaufleiste: sonst springt beim Ein-/Ausblenden der Leiste auch eine waagrechte Leiste ein
                 int cw = Math.Max(Theme.P(420) + 2 * pad, scroll.Width - SystemInformation.VerticalScrollBarWidth);
+                // Inhaltsbreite höchstens 1200, keine Karten über die volle Breite großer Fenster
                 int W = Math.Max(Theme.P(420), Math.Min(cw - 2 * pad, Theme.P(1200)));
-                int y0 = 0;
-                title.Location = new Point(pad - Theme.P(3), y0 + Theme.P(20));
-                int y = y0 + Theme.P(84);
-                cBack.SetBounds(pad, y, W, cBack.Height);
-                y += cBack.Height + gap;
-                cExplorer.SetBounds(pad, y, W, cExplorer.Height);
-                y += cExplorer.Height + gap;
-                cImport.SetBounds(pad, y, W, cImport.Height);
-                y += cImport.Height + gap;
-                cLogs.SetBounds(pad, y, W, cLogs.Height);
-                y += cLogs.Height + gap;
-
-                bool two = W >= Theme.P(900);
-                int leftW = two ? (W - gap) * 58 / 100 : W;
-                int rightW = two ? W - gap - leftW : W;
-                int ly = y;
-                cPhone.SetBounds(pad, ly, leftW, LayoutPhone(leftW));
-                ly += cPhone.Height + gap;
-                cTls.SetBounds(pad, ly, leftW, LayoutTls(leftW));
-                ly += cTls.Height + gap;
-                cNet.SetBounds(pad, ly, leftW, LayoutNet(leftW));
-                ly += cNet.Height;
-                int openH = LayoutOpen(rightW);
-                if (two)
+                title.Location = new Point(pad - Theme.P(3), Theme.P(20));
+                int top = Theme.P(84), y;
+                if (W >= Theme.P(900))
                 {
-                    // rechte Spalte unten bündig mit der linken
-                    cOpen.SetBounds(pad + leftW + gap, y, rightW, Math.Max(openH, ly - y));
-                    y = Math.Max(ly, cOpen.Bottom);
+                    // zwei Spalten: jede Karte der Reihe nach in die gerade kürzere Spalte (Lesereihenfolge bleibt erhalten)
+                    int lw = (W - gap) / 2, rw = W - gap - lw, rx = pad + lw + gap;
+                    int ly = top, ry = top;
+                    foreach (Card c in cards)
+                    {
+                        bool left = ly <= ry;
+                        int w = left ? lw : rw;
+                        int h = LayoutCard(c, w);
+                        if (left) { c.SetBounds(pad, ly, w, h); ly += h + gap; }
+                        else { c.SetBounds(rx, ry, w, h); ry += h + gap; }
+                    }
+                    y = Math.Max(ly, ry) - gap;
                 }
                 else
                 {
-                    cOpen.SetBounds(pad, ly + gap, rightW, openH);
-                    y = cOpen.Bottom;
+                    y = top;
+                    foreach (Card c in cards)
+                    {
+                        int h = LayoutCard(c, W);
+                        c.SetBounds(pad, y, W, h);
+                        y += h + gap;
+                    }
+                    y -= gap;
                 }
+                foreach (Card c in cards) c.Invalidate();
                 // "Abbrechen" links, "Speichern" (primär) ganz rechts, 10 Abstand; links davon die Fehlerzeile
                 y += gap + Theme.P(4);
                 btnSave.Location = new Point(pad + W - btnSave.Width, y);
@@ -738,10 +788,10 @@ namespace SyncPilot
             finally { laying = false; }
         }
 
-        int LayoutPhone(int W)
+        int LayoutPhone(int W, int y)
         {
             int p = Theme.P(20), w = W - 2 * p, g = Theme.P(12);
-            int y = Theme.P(52 + 64 + 8);
+            y += Theme.P(8);
             int portW = Theme.P(96);
             lPort.SetBounds(p, y, portW, Theme.P(22));
             lAddress.SetBounds(p + portW + g, y, w - portW - g, Theme.P(22));
@@ -759,10 +809,10 @@ namespace SyncPilot
             return y + Theme.P(8);
         }
 
-        int LayoutTls(int W)
+        int LayoutTls(int W, int y)
         {
             int p = Theme.P(20), w = W - 2 * p, g = Theme.P(8);
-            int y = Theme.P(52 + 64 + 8);
+            y += Theme.P(8);
             pFile.Location = new Point(p, y);
             pStore.Location = new Point(pFile.Right + g, y);
             y += pFile.Height + Theme.P(14);
@@ -800,10 +850,10 @@ namespace SyncPilot
             return y + Theme.P(8);
         }
 
-        int LayoutNet(int W)
+        int LayoutNet(int W, int y)
         {
             int p = Theme.P(20), w = W - 2 * p;
-            int y = Theme.P(52 + 64 + 4);
+            y += Theme.P(4);
             y = PlaceHint(netHint, p, y, w);
             return y + Theme.P(8);
         }
@@ -997,7 +1047,13 @@ namespace SyncPilot
             bool passChanged = pendingPass != null;
 
             s.Background = tBackground.Checked;
-            s.Autostart = tAutostart.Checked;
+            // „Mit Windows starten“ nur übernehmen, wenn es hier umgeschaltet wurde (das Tray-Menü ändert es sofort)
+            bool autostartChanged = tAutostart.Checked != autostartWas;
+            if (autostartChanged) s.Autostart = tAutostart.Checked;
+            s.WindowRememberPosition = tRememberPos.Checked;
+            bool autoInstallNow = tAutoCheck.Checked && tAutoInstall.Checked && !s.AutoUpdate;
+            s.UpdateCheck = tAutoCheck.Checked;
+            s.AutoUpdate = tAutoCheck.Checked && tAutoInstall.Checked;
             s.NoAskBackground = !tAskBg.Checked;
             bool adminNow = tAdmin.Checked && !s.AlwaysAdmin && !Elevation.IsAdmin;
             s.AlwaysAdmin = tAdmin.Checked;
@@ -1026,8 +1082,9 @@ namespace SyncPilot
             try { s.Save(); }
             catch (Exception ex) { Fail(Ui.Get(TextId.SaveFailed) + " " + ex.Message, null); return; }
 
-            s.ApplyAutostart();
+            if (autostartChanged) s.ApplyAutostart();
             Main.UpdateTray();
+            if (autoInstallNow) Main.AutoUpdateEnabled(); // schon eine neue Version bekannt: gleich versuchen
             if (explorerChanged) { if (s.ExplorerEntry) ExplorerMenu.Apply(); else ExplorerMenu.Disable(); }
             if (logsChanged) ThreadPool.QueueUserWorkItem(delegate { Store.CleanupLogs(true); });
             if (passChanged || pendingLogoutAll) WebAuth.LogoutAll();

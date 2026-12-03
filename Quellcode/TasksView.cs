@@ -1046,7 +1046,7 @@ namespace SyncPilot
             catch (InvalidOperationException) { }
         }
 
-        void RunAll()
+        public void RunAll()
         {
             List<SyncJob> all = Main.Jobs.Where(x => !x.Disabled).ToList(); // deaktivierte nicht
             if (all.Count == 0) return;

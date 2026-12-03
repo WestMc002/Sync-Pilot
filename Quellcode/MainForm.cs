@@ -130,11 +130,9 @@ namespace SyncPilot
             Font = Theme.Body;
             BackColor = Theme.Bg;
             ForeColor = Theme.Text;
-            StartPosition = FormStartPosition.CenterScreen;
-            // Startgroesse: 1440 x 940, hoechstens 90 % des Arbeitsbereichs des Bildschirms
-            Rectangle work = Screen.PrimaryScreen.WorkingArea;
-            Size = new Size(Math.Min(Theme.P(1440), work.Width * 9 / 10), Math.Min(Theme.P(940), work.Height * 9 / 10));
             MinimumSize = new Size(Theme.P(880), Theme.P(580));
+            // Größe und Bildschirm wie beim letzten Schließen, immer mittig (Globale Richtlinien, Fenstergröße und -position)
+            PlaceWindow();
             KeyPreview = true;
 
             try { Jobs = Store.LoadJobs(); }
@@ -351,18 +349,9 @@ namespace SyncPilot
             tray = new NotifyIcon();
             tray.Icon = Icon;
             tray.Text = "Sync Pilot";
-            ModernMenuBuilder mb = new ModernMenuBuilder(this);
-            ContextMenuStrip m = mb.CreateMenu();
-            trayMenu = m;
-            trayBuilder = mb;
-            trayOpenItem = mb.Item(Ui.Get(TextId.OpenSyncPilot), MenuHelper.Sync, delegate { ShowFromTray(); });
-            traySettingsItem = mb.Item(Ui.Get(TextId.NavSettings), MenuHelper.Settings, delegate { ShowFromTray(); Navigate(new SettingsView(this)); });
-            trayQuitItem = mb.Item(Ui.Get(TextId.Quit), '\uE711', delegate { ExitApp(); });
-            m.Items.Add(trayOpenItem);
-            m.Items.Add(traySettingsItem);
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(trayQuitItem);
+            ContextMenuStrip m = BuildTrayMenu();
             tray.ContextMenuStrip = m;
+            // Linksklick (auch Doppelklick) auf das Symbol = "Öffnen", Rechtsklick = Menü
             tray.MouseClick += delegate (object o, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowFromTray(); };
             // Klick auf den Update-Hinweis startet das Update (Globale Richtlinien, Updates)
             tray.BalloonTipClicked += async delegate
@@ -468,12 +457,7 @@ namespace SyncPilot
         /// <summary>Symbol im Infobereich zeigen, solange Hintergrundbetrieb an ist oder das Fenster versteckt ist.</summary>
         public void UpdateTray()
         {
-            // "Beenden" nur nötig, wenn das X das Programm nicht beendet
-            if (navQuit != null)
-            {
-                navQuit.Visible = AppSettings.Current.Background;
-                LayoutNav();
-            }
+            // "Beenden" steht immer unten direkt unter "Einstellungen", auch wenn das X das Programm schon beendet
             if (tray == null) return;
             tray.Visible = AppSettings.Current.Background || !Visible;
         }
@@ -564,17 +548,17 @@ namespace SyncPilot
             navMenu.AccessibleName = Ui.Get(TextId.NavToggle);
             search.Box.AccessibleName = Ui.Get(TextId.SearchJobs);
             search.Cue = Ui.Get(TextId.SearchJobs) + " …";
-            if (trayOpenItem != null)
+            if (tray != null)
             {
-                trayOpenItem.Text = Ui.Get(TextId.OpenSyncPilot);
-                traySettingsItem.Text = Ui.Get(TextId.NavSettings);
-                trayQuitItem.Text = Ui.Get(TextId.Quit);
+                // Tray-Menü in der neuen Sprache neu aufbauen
+                ContextMenuStrip old = trayMenu;
+                tray.ContextMenuStrip = BuildTrayMenu();
+                if (old != null) old.Dispose();
             }
             updateBar.Install.Text = Ui.Get(TextId.UpdateNow);
             updateBar.Page.Text = Ui.Get(TextId.ReleasePage);
             updateBar.Later.Text = Ui.Get(TextId.Later);
             if (available != null && updateHost.Visible) ShowUpdateBar(true);
-            UpdateTrayMenu();
             ApplyNav();
             header.Invalidate();
         }
@@ -617,7 +601,7 @@ namespace SyncPilot
             navTasks.SetBounds(x, y, w, h);
             navHistory.SetBounds(x, y + h + Theme.P(4), w, h);
             int bottom = nav.Height - Theme.P(14);
-            if (navQuit != null && AppSettings.Current.Background)
+            if (navQuit != null) // immer, direkt unter "Einstellungen" (Ein/Aus-Symbol)
             {
                 navQuit.SetBounds(x, bottom - h, w, h);
                 bottom -= h + Theme.P(4);
@@ -726,6 +710,7 @@ namespace SyncPilot
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            shownOnce = true;
             BeginInvoke(new Action(CheckExplorer));
             BeginInvoke(new Action(CheckPendingSync));
             BeginInvoke(new Action(ShowUpdateResult));
@@ -860,20 +845,7 @@ namespace SyncPilot
             UpdateHooks hooks = new UpdateHooks();
             hooks.Status = UpdateState;
             hooks.Auto = delegate { return AppSettings.Current.UpdateCheck; };
-            hooks.SetAuto = delegate (bool on)
-            {
-                if (Demo.Active) return;
-                AppSettings.Current.UpdateCheck = on;
-                AppSettings.Current.Save();
-            };
             hooks.CheckNow = delegate { return CheckForUpdates(true); };
-            hooks.AutoInstall = delegate { return AppSettings.Current.AutoUpdate; };
-            hooks.SetAutoInstall = delegate (bool on)
-            {
-                AppSettings.Current.AutoUpdate = on;
-                AppSettings.Current.Save();
-                if (on && available != null) TryAutoUpdate();
-            };
             hooks.CanInstall = delegate { return available != null && !string.IsNullOrEmpty(available.ZipUrl) && Updater.InstallBlocker() == null; };
             hooks.Install = async delegate { await InstallUpdate(); };
             hooks.OpenPage = OpenReleasePage;
@@ -951,7 +923,6 @@ namespace SyncPilot
                 {
                     available = release;
                     ShowUpdateBar(true);
-                    UpdateTrayMenu();
                     // „Automatisch aktualisieren“: gleich installieren (bzw. sobald nichts mehr läuft), ohne Hinweis vorher
                     if (st.AutoUpdate && !manual && Updater.InstallBlocker() == null && !string.IsNullOrEmpty(release.ZipUrl))
                     {
@@ -971,7 +942,6 @@ namespace SyncPilot
                 {
                     available = null;
                     ShowUpdateBar(false);
-                    UpdateTrayMenu();
                 }
             }
             catch (Exception ex)
@@ -1016,6 +986,105 @@ namespace SyncPilot
         /// <summary>Um so viel ist das Fenster für die Hinweisleiste gewachsen (0 = nicht vergrößert).</summary>
         int barGrow;
 
+        // ---------- Fenstergröße und -position (Globale Richtlinien vom 03.12.2026, Vorlage Wake on LAN 1.91) ----------
+
+        /// <summary>Layout-Version der gespeicherten Fenstergröße: eine höhere Zahl verwirft gespeicherte Werte einmal.</summary>
+        const int WindowLayout = 1;
+        readonly System.Windows.Forms.Timer sizeSave = new System.Windows.Forms.Timer();
+        FormWindowState lastState = FormWindowState.Normal;
+        bool shownOnce;
+
+        static int ScalePercent { get { return (int)Math.Round(Theme.Scale * 100); } }
+
+        /// <summary>Standardgröße 1440 × 940, höchstens 90 % des Arbeitsbereichs.</summary>
+        static Size DefaultWindowSize(Rectangle wa)
+        {
+            return new Size(Math.Min(Theme.P(1440), wa.Width * 9 / 10), Math.Min(Theme.P(940), wa.Height * 9 / 10));
+        }
+
+        /// <summary>
+        /// Start: gespeicherte Größe (skalierungsunabhängig, auf Arbeitsbereich und Mindestgröße begrenzt), mittig auf dem
+        /// Bildschirm, auf dem das Fenster zuletzt war; fehlt er (oder beim ersten Start): Bildschirm mit dem Mauszeiger.
+        /// Mit „Fensterposition merken“ an der gespeicherten Stelle. Screenshots: immer Standard.
+        /// </summary>
+        void PlaceWindow()
+        {
+            AppSettings s = AppSettings.Current;
+            bool keep = !Demo.Active && s.WindowLayout == WindowLayout && s.WindowWidth > 0 && s.WindowHeight > 0;
+            Screen screen = Screen.FromPoint(Cursor.Position);
+            if (!Demo.Active && !string.IsNullOrEmpty(s.WindowScreen))
+                foreach (Screen sc in Screen.AllScreens)
+                    if (string.Equals(sc.DeviceName, s.WindowScreen, StringComparison.OrdinalIgnoreCase)) { screen = sc; break; }
+            Rectangle wa = screen.WorkingArea;
+            Size want = DefaultWindowSize(wa);
+            double f = s.WindowScale > 0 ? (double)ScalePercent / s.WindowScale : 1;
+            if (keep) want = new Size((int)Math.Round(s.WindowWidth * f), (int)Math.Round(s.WindowHeight * f));
+            Size = new Size(Math.Max(MinimumSize.Width, Math.Min(want.Width, wa.Width)), Math.Max(MinimumSize.Height, Math.Min(want.Height, wa.Height)));
+            StartPosition = FormStartPosition.Manual;
+            Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + (wa.Height - Height) / 2);
+            if (keep && s.WindowRememberPosition && string.Equals(screen.DeviceName, s.WindowScreen, StringComparison.OrdinalIgnoreCase))
+            {
+                int x = wa.X + (int)Math.Round(s.WindowX * f), y = wa.Y + (int)Math.Round(s.WindowY * f);
+                x = Math.Max(wa.Left, Math.Min(x, wa.Right - Width));
+                y = Math.Max(wa.Top, Math.Min(y, wa.Bottom - Height));
+                Location = new Point(x, y);
+            }
+            if (keep && s.WindowMaximized) WindowState = FormWindowState.Maximized;
+            lastState = WindowState;
+            // auch beim Ziehen speichern (etwa 1 s danach), damit nach einem Absturz nicht die alte Größe zurückkommt
+            sizeSave.Interval = 1000;
+            sizeSave.Tick += delegate { sizeSave.Stop(); SaveWindowSize(); };
+            ResizeEnd += delegate { if (!Demo.Active) { sizeSave.Stop(); sizeSave.Start(); } };
+            SizeChanged += delegate
+            {
+                if (Demo.Active || !IsHandleCreated || WindowState == lastState) return;
+                lastState = WindowState; // Maximieren/Wiederherstellen
+                if (WindowState != FormWindowState.Minimized) { sizeSave.Stop(); sizeSave.Start(); }
+            };
+        }
+
+        /// <summary>
+        /// Größe (normale Größe ohne Hinweisleiste), „maximiert“, Bildschirm und Position sichern. Nur lokal in den
+        /// Einstellungen, zählt nicht als ungespeicherte Änderung. Minimiert bleibt der bisherige Stand.
+        /// </summary>
+        public void SaveWindowSize()
+        {
+            if (Demo.Active || !IsHandleCreated || !shownOnce || WindowState == FormWindowState.Minimized) return;
+            AppSettings s = AppSettings.Current;
+            bool maximized = WindowState == FormWindowState.Maximized;
+            Rectangle normal = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            Screen scr = maximized ? Screen.FromControl(this) : Screen.FromRectangle(normal);
+            int x = normal.X - scr.WorkingArea.X, y = normal.Y - scr.WorkingArea.Y;
+            int w = normal.Width, h = normal.Height;
+            // ohne die Höhe der Hinweisleiste, sonst kommt das Fenster nach dem Update-Neustart größer zurück
+            if (barGrow > 0) h = Math.Max(MinimumSize.Height, h - barGrow);
+            if (s.WindowLayout == WindowLayout && s.WindowWidth == w && s.WindowHeight == h && s.WindowMaximized == maximized &&
+                string.Equals(s.WindowScreen, scr.DeviceName, StringComparison.Ordinal) && s.WindowX == x && s.WindowY == y &&
+                s.WindowScale == ScalePercent) return;
+            s.WindowLayout = WindowLayout;
+            s.WindowWidth = w;
+            s.WindowHeight = h;
+            s.WindowMaximized = maximized;
+            s.WindowScreen = scr.DeviceName;
+            s.WindowX = x;
+            s.WindowY = y;
+            s.WindowScale = ScalePercent;
+            s.Save();
+        }
+
+        /// <summary>Einstellungen › Fenster › „Standardgröße wiederherstellen“: Standardgröße, mittig auf dem aktuellen Bildschirm.</summary>
+        public void ResetWindowSize()
+        {
+            WindowState = FormWindowState.Normal;
+            Rectangle wa = Screen.FromControl(this).WorkingArea;
+            Size def = DefaultWindowSize(wa);
+            int bar = updateHost != null && updateHost.Visible ? updateHost.Height : 0;
+            Size = new Size(def.Width, Math.Min(def.Height + bar, wa.Height));
+            barGrow = bar > 0 ? Math.Max(0, Height - def.Height) : 0;
+            Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + (wa.Height - Height) / 2);
+            SaveWindowSize();
+        }
+
         readonly ModernToolTip updateTips = new ModernToolTip();
         Panel noticeHost;
         Label notice;
@@ -1035,29 +1104,113 @@ namespace SyncPilot
             noticeTimer.Start();
         }
         ContextMenuStrip trayMenu;
-        ModernMenuBuilder trayBuilder;
-        GlyphMenuItem trayOpenItem, traySettingsItem, trayQuitItem;
-        ToolStripItem trayUpdateItem, trayUpdateSep;
         string balloonShownFor;   // Hinweis am Infobereich: einmal je Version und Programmstart
         bool balloonIsUpdate;
 
-        // Oben im Tray-Menü fett "Update auf x installieren …" (nur wenn eine neuere Version gefunden wurde)
-        void UpdateTrayMenu()
+        /// <summary>
+        /// Tray-Menü (einheitlicher Aufbau, Globale Richtlinien 03.12.2026, Vorlage Wake on LAN 1.91): Kopf mit Status |
+        /// Öffnen, Einstellungen | Alle synchronisieren | Mit Windows starten | Update, Info, Beenden.
+        /// </summary>
+        ContextMenuStrip BuildTrayMenu()
         {
-            if (trayMenu == null) return;
-            if (trayUpdateItem != null) { trayMenu.Items.Remove(trayUpdateItem); trayMenu.Items.Remove(trayUpdateSep); trayUpdateItem = trayUpdateSep = null; }
-            if (available == null) return;
-            GlyphMenuItem it = trayBuilder.Item(Ui.Get(TextId.TrayInstallUpdate, available.Version) + " …", '\uE896', async delegate
+            ModernMenuBuilder b = new ModernMenuBuilder(this);
+            ContextMenuStrip menu = b.CreateMenu();
+            trayMenu = menu;
+            Version v = typeof(MainForm).Assembly.GetName().Version;
+            string version = "v" + v.Major + "." + v.Minor;
+            MenuHeader head = new MenuHeader(b.Theme, b.Scale, appIcon);
+            head.Title = "Sync Pilot";
+            head.Version = version;
+            head.Badge = !Demo.Active && Elevation.IsAdmin ? "ADMIN" : null; // läuft mit Administratorrechten
+            menu.Items.Add(head);
+            menu.Items.Add(new ToolStripSeparator());
+            // "Öffnen" fett: dasselbe wie ein Klick auf das Symbol
+            GlyphMenuItem open = b.Item(Ui.Get(TextId.TrayOpen), MenuHelper.Open, ShowFromTray);
+            open.Font = new Font(menu.Font, FontStyle.Bold);
+            menu.Items.Add(open);
+            menu.Items.Add(b.Item(Ui.Get(TextId.NavSettings) + " \u2026", MenuHelper.Settings, delegate { ShowFromTray(); Navigate(new SettingsView(this)); }));
+            menu.Items.Add(new ToolStripSeparator());
+            // Funktion: alle Aufgaben synchronisieren (mit der gewohnten Rückfrage auf der Seite „Aufgaben“)
+            GlyphMenuItem all = b.Item(Ui.Get(TextId.SyncAll) + " \u2026", MenuHelper.Sync, TraySyncAll);
+            menu.Items.Add(all);
+            menu.Items.Add(new ToolStripSeparator());
+            // Mit Windows starten (gleicher Schalter wie unter Einstellungen › Start und Hintergrund), gilt sofort
+            GlyphMenuItem autostart = null;
+            autostart = b.Item(Ui.Get(TextId.SetAutostart), MenuHelper.Startup, delegate
+            {
+                ToggleAutostart();
+                autostart.ToggleOn = AppSettings.Current.Autostart; // Menü bleibt offen: Schalter sofort neu zeichnen
+                autostart.Invalidate();
+            });
+            autostart.IsToggle = true;
+            autostart.ShortcutKeyDisplayString = "\u2007\u2007\u2007\u2007\u2007\u2007"; // Platz rechts für den Schalter
+            menu.Items.Add(autostart);
+            menu.Items.Add(new ToolStripSeparator());
+            // fett "Update auf x installieren …" (nur bei neuer Version) über "Info"
+            GlyphMenuItem update = b.Item(Ui.Get(TextId.TrayInstallUpdate, "") + " \u2026", MenuHelper.Download, async delegate
             {
                 ShowFromTray();
                 await InstallUpdate();
             });
-            it.Font = new Font(it.Font, FontStyle.Bold);
-            int at = trayMenu.Items.Count > 0 && trayMenu.Items[0] is MenuSpacer ? 1 : 0;
-            trayUpdateSep = new ToolStripSeparator();
-            trayMenu.Items.Insert(at, trayUpdateSep);
-            trayMenu.Items.Insert(at, it);
-            trayUpdateItem = it;
+            update.Font = new Font(menu.Font, FontStyle.Bold);
+            menu.Items.Add(update);
+            menu.Items.Add(b.Item(Ui.Get(TextId.AboutTitle), MenuHelper.Info, ShowInfo));
+            menu.Items.Add(b.Item(Ui.Get(TextId.Quit), MenuHelper.Power, ExitApp));
+            menu.Opening += delegate
+            {
+                bool on = available != null && !updating;
+                update.Visible = on;
+                if (on) update.Text = Ui.Get(TextId.TrayInstallUpdate, available.Version) + " \u2026";
+                // neue Version auch im Kopf: "v1.123 → 1.124" in Akzentfarbe
+                head.VersionHighlight = on;
+                head.Version = on ? version + " \u2192 " + ShortVersion(available.Version) : version;
+                TrayStatus(head);
+                head.Size = head.GetPreferredSize(Size.Empty);
+                all.Enabled = Jobs.Exists(j => !j.Disabled);
+                autostart.ToggleOn = AppSettings.Current.Autostart;
+            };
+            return menu;
+        }
+
+        /// <summary>Status im Kopf des Tray-Menüs: nur, was auch im Hintergrund stimmt.</summary>
+        void TrayStatus(MenuHeader head)
+        {
+            AppSettings s = AppSettings.Current;
+            int auto = Jobs.Count(j => !j.Disabled && (j.Schedule != ScheduleKind.Manuell || j.HasEvents));
+            if (BatchRun.Active || Triggers.SomeBusy || RemoteRun.SomeBusy || (current != null && current.Busy))
+            { head.Status = Ui.Get(TextId.TrayStatusSyncing); head.StatusColor = MenuHeader.StatusActive; }
+            else if (s.WebEnabled && !WebServer.Running)
+            { head.Status = Ui.Get(TextId.TrayStatusPhoneError); head.StatusColor = MenuHeader.StatusAttention; }
+            else if (auto > 0)
+            { head.Status = Ui.Get(auto == 1 ? TextId.TrayStatusAutoOne : TextId.TrayStatusAutoMany, auto); head.StatusColor = MenuHeader.StatusActive; }
+            else
+            { head.Status = Ui.Get(TextId.TrayStatusManual); head.StatusColor = MenuHeader.StatusOff; }
+        }
+
+        /// <summary>"1.124.2026.1204" → "1.124" (Kopf des Tray-Menüs).</summary>
+        static string ShortVersion(string full)
+        {
+            string[] parts = (full ?? "").Split('.');
+            return parts.Length >= 2 ? parts[0] + "." + parts[1] : full;
+        }
+
+        /// <summary>Tray-Menü: "Mit Windows starten" umschalten (gilt sofort, ohne „Speichern“).</summary>
+        void ToggleAutostart()
+        {
+            if (Demo.Active) return;
+            AppSettings s = AppSettings.Current;
+            s.Autostart = !s.Autostart;
+            s.Save();
+            s.ApplyAutostart();
+        }
+
+        /// <summary>Tray-Menü: „Alle synchronisieren …“ – Fenster zeigen, Seite „Aufgaben“, dort mit Rückfrage starten.</summary>
+        void TraySyncAll()
+        {
+            ShowFromTray();
+            if (!(current is TasksView)) ShowTasks();
+            TasksView tv = current as TasksView;
+            if (tv != null) tv.RunAll();
         }
 
         void OpenReleasePage()
@@ -1066,6 +1219,12 @@ namespace SyncPilot
         }
 
         System.Windows.Forms.Timer autoUpdateRetry;
+
+        /// <summary>Einstellungen: „Automatisch aktualisieren“ wurde eingeschaltet – ist schon eine neue Version bekannt, gleich versuchen.</summary>
+        public void AutoUpdateEnabled()
+        {
+            if (available != null) TryAutoUpdate();
+        }
 
         /// <summary>
         /// Automatisches Update: nur, wenn gerade kein Abgleich läuft und keine Seite ungespeicherte Änderungen hat –
@@ -1195,6 +1354,7 @@ namespace SyncPilot
         /// <summary>Ganz beenden (nicht nur in den Infobereich), damit das Hilfsskript die EXE ersetzen kann.</summary>
         void ExitForUpdate(bool automatic)
         {
+            SaveWindowSize(); // vor dem Update-Neustart
             exitRequested = true;
             closeAfterCancel = false;
             if (!Visible) { if (automatic) startHidden = true; Show(); } // automatisch: Fenster nicht aufblitzen lassen
@@ -1345,6 +1505,8 @@ namespace SyncPilot
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            // Fenstergröße sichern (auch beim Wechsel in den Infobereich und vor dem Update-Neustart)
+            SaveWindowSize();
             // ungespeicherte Änderungen: erst nachfragen (nicht beim Abmelden/Herunterfahren von Windows)
             if (e.CloseReason == CloseReason.UserClosing && current != null && current.HasChanges)
             {
