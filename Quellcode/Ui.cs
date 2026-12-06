@@ -65,9 +65,24 @@ namespace SyncPilot
         TrayStatusAutoOne,
         TrayStatusAutoMany,
         TrayStatusManual,
+        LiveReadA,
+        OpenDataFolder,
+        OpenDataFolderDesc,
+        OpenButton,
+        LiveCompare,
+        LiveCopy,
+        LiveEntriesX,
+        LiveComparedXofY,
+        LiveBytesXofY,
+        LiveRemaining,
+        LiveElapsed,
+        LiveUnderMinute,
+        LiveMinutes,
+        LiveHours,
         SchemeDark,
         SchemeLight,
         VersionX,
+        FullVersionTip,
         JobsNotLoaded,
         SearchJobs,
         NavToggle,
@@ -1254,6 +1269,16 @@ namespace SyncPilot
     // Teil 2 der Klasse Ui (Teil 1 mit Hilfsfunktionen in Controls.cs)
     public static partial class Ui
     {
+        /// <summary>Angezeigte Version: nur Haupt.Neben (z. B. 1.126); die volle Nummer steht in der Dateiversion.</summary>
+        public static string DisplayVersion { get { return ShortVersion(AppInfo.Version); } }
+
+        /// <summary>"1.126.2026.1205" → "1.126"; kurze Nummern bleiben unverändert.</summary>
+        public static string ShortVersion(string version)
+        {
+            string[] parts = (version ?? "").Split('.');
+            return parts.Length > 2 ? parts[0] + "." + parts[1] : version ?? "";
+        }
+
         private struct Translation
         {
             internal readonly string De, En;
@@ -1579,9 +1604,26 @@ namespace SyncPilot
             { TextId.TrayStatusAutoOne, new Translation("1 Aufgabe läuft automatisch", "1 job runs automatically") },
             { TextId.TrayStatusAutoMany, new Translation("{0} Aufgaben laufen automatisch", "{0} jobs run automatically") },
             { TextId.TrayStatusManual, new Translation("Keine automatischen Aufgaben", "No automatic jobs") },
+            { TextId.LiveReadA, new Translation("Lese {0}", "Reading {0}") },
+            { TextId.OpenDataFolder, new Translation("Datenordner öffnen", "Open data folder") },
+            { TextId.OpenDataFolderDesc, new Translation(
+                "Zeigt den Ordner mit Aufgaben, Einstellungen, Verlauf und Protokollen dieses Benutzerkontos im Explorer.",
+                "Shows the folder with jobs, settings, history and logs of this user account in Explorer.") },
+            { TextId.OpenButton, new Translation("Öffnen", "Open") },
+            { TextId.LiveCompare, new Translation("Vergleiche", "Comparing") },
+            { TextId.LiveCopy, new Translation("Synchronisiere", "Syncing") },
+            { TextId.LiveEntriesX, new Translation("{0}: {1} Einträge", "{0}: {1} entries") },
+            { TextId.LiveComparedXofY, new Translation("{0} von {1} verglichen", "{0} of {1} compared") },
+            { TextId.LiveBytesXofY, new Translation("{0} von {1}", "{0} of {1}") },
+            { TextId.LiveRemaining, new Translation("noch etwa {0}", "about {0} left") },
+            { TextId.LiveElapsed, new Translation("Laufzeit {0}", "running for {0}") },
+            { TextId.LiveUnderMinute, new Translation("1 Min.", "1 min") },
+            { TextId.LiveMinutes, new Translation("{0} Min.", "{0} min") },
+            { TextId.LiveHours, new Translation("{0} Std. {1} Min.", "{0} h {1} min") },
             { TextId.SchemeDark, new Translation("dunkel (folgt Windows)", "dark (follows Windows)") },
             { TextId.SchemeLight, new Translation("hell (folgt Windows)", "light (follows Windows)") },
             { TextId.VersionX, new Translation("Version {0}", "Version {0}") },
+            { TextId.FullVersionTip, new Translation("Build {0}", "Build {0}") },
             { TextId.JobsNotLoaded, new Translation("Die Aufgaben konnten nicht geladen werden:", "The jobs could not be loaded:") },
             { TextId.SearchJobs, new Translation("Aufgaben suchen", "Search jobs") },
             { TextId.NavToggle, new Translation("Navigation aus- bzw. einklappen", "Expand or collapse navigation") },

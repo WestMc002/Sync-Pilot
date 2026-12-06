@@ -596,9 +596,11 @@ namespace SyncPilot
         public static Analysis Analyze(SyncJob job, Func<bool> cancel, Action<string> status)
         {
             Stopwatch sw = Stopwatch.StartNew();
+            LiveProgress live = LiveProgress.Current; // Fortschritt für die Anzeige (Phase, Zähler)
             // Mit Administratorrechten nur bestätigte Aufgaben (JobSeal) – vor allem anderen, auch vor der Sperrdatei
             JobSeal.Check(job);
             status(Ui.Get(TextId.Connecting));
+            live.SetPhase(LivePhase.Connecting, Ui.Get(TextId.Connecting));
             LockFiles.CheckFree(job);
             ignoreDst = job.IgnoreDstOffset;
             job = Prepare(job);
@@ -606,8 +608,10 @@ namespace SyncPilot
             using (IFileSide sb = Sides.Open(job, false))
             {
                 status(Ui.Get(TextId.ConnectingToX, job.SideTitle(true)));
+                live.SetPhase(LivePhase.Connecting, Ui.Get(TextId.ConnectingToX, job.SideTitle(true)));
                 sa.CheckRoot();
                 status(Ui.Get(TextId.ConnectingToX, job.SideTitle(false)));
+                live.SetPhase(LivePhase.Connecting, Ui.Get(TextId.ConnectingToX, job.SideTitle(false)));
                 sb.CheckRoot();
                 Matcher m = new Matcher(job);
                 Analysis an = new Analysis();
@@ -616,11 +620,18 @@ namespace SyncPilot
                 HashSet<string> ub = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
                 status(Ui.Get(TextId.ReadingX, Ui.Get(TextId.FolderA)));
+                live.SetPhase(LivePhase.ReadA, "");
+                live.SetScanned(true, 0);
+                live.SetScanned(false, -1); // nach einem erneuten Einlesen (Skript davor) B noch nicht zeigen
                 Dictionary<string, FileEntry> a = sa.Scan(job, m, cancel,
-                    delegate (int n) { status(Ui.Get(TextId.ReadingXEntries, Ui.Get(TextId.FolderA), n.ToString("N0"))); }, ua, an.ScanErrors);
+                    delegate (int n) { live.SetScanned(true, n); status(Ui.Get(TextId.ReadingXEntries, Ui.Get(TextId.FolderA), n.ToString("N0"))); }, ua, an.ScanErrors);
+                live.SetScanned(true, a.Count);
                 status(Ui.Get(TextId.ReadingX, Ui.Get(TextId.FolderB)));
+                live.SetPhase(LivePhase.ReadB, "");
+                live.SetScanned(false, 0);
                 Dictionary<string, FileEntry> b = sb.Scan(job, m, cancel,
-                    delegate (int n) { status(Ui.Get(TextId.ReadingXEntries, Ui.Get(TextId.FolderB), n.ToString("N0"))); }, ub, an.ScanErrors);
+                    delegate (int n) { live.SetScanned(false, n); status(Ui.Get(TextId.ReadingXEntries, Ui.Get(TextId.FolderB), n.ToString("N0"))); }, ub, an.ScanErrors);
+                live.SetScanned(false, b.Count);
                 // Positivliste: nur passende Dateien und Ordner abgleichen (auf beiden Seiten gleich angewendet)
                 a = m.ApplyIncludes(a);
                 b = m.ApplyIncludes(b);
@@ -656,12 +667,15 @@ namespace SyncPilot
                 keys.Sort(StringComparer.OrdinalIgnoreCase);
 
                 int i = 0;
+                live.SetPhase(LivePhase.Compare, "");
+                live.SetStep(0, keys.Count);
                 foreach (string k in keys)
                 {
                     if ((++i & 255) == 0)
                     {
                         if (cancel()) throw new OperationCanceledException();
                         status(Ui.Get(TextId.ComparingXY, i.ToString("N0"), keys.Count.ToString("N0")));
+                        live.SetStep(i, keys.Count);
                     }
                     FileEntry ea, eb;
                     FileEntry[] el;
@@ -1406,6 +1420,10 @@ namespace SyncPilot
                 order.AddRange(delDirs);
 
                 int n = 0;
+                LiveProgress live = LiveProgress.Current;
+                long bytesTotal = 0, bytesDone = 0;
+                foreach (PlanItem it in order) bytesTotal += it.TransferSize;
+                live.CopyStart(order.Count, bytesTotal);
                 foreach (PlanItem it in order)
                 {
                     if (cancel())
@@ -1414,6 +1432,7 @@ namespace SyncPilot
                         log.Line(Ui.German(TextId.LgUserCancelled));
                         break;
                     }
+                    live.CopyStep(n, it.Rel, bytesDone);
                     progress(n++, order.Count, it.Rel);
                     try
                     {
@@ -1427,7 +1446,9 @@ namespace SyncPilot
                         r.Errors++;
                         log.Line("FEHLER bei " + it.Rel + ": " + ex.Message);
                     }
+                    bytesDone += it.TransferSize;
                 }
+                live.CopyStep(order.Count, "", bytesDone);
                 progress(order.Count, order.Count, "");
             }
             return r;
@@ -1679,6 +1700,7 @@ namespace SyncPilot
                         if (before)
                         {
                             scriptsRan = true;
+                            LiveProgress.Current.SetPhase(LivePhase.Script, Ui.Get(TextId.ScriptBeforeTitle));
                             int rc = Scripts.Run(job.ScriptBefore, job, Ui.German(TextId.LgBeforeCopy), "", cancel, log,
                                 delegate (string l) { if (progress != null) progress(0, 0, Ui.Get(TextId.ScriptBeforeTitle) + ": " + l); });
                             if (cancel()) throw new OperationCanceledException();
@@ -1720,6 +1742,7 @@ namespace SyncPilot
                                 // läuft auch nach einem Abbruch; "Abbrechen" während des Skripts beendet es aber
                                 bool cancelledBefore = cancel();
                                 if (progress != null) progress(0, 0, Ui.Get(TextId.ScriptAfterRunning));
+                                LiveProgress.Current.SetPhase(LivePhase.Script, Ui.Get(TextId.ScriptAfterTitle));
                                 int rc2 = Scripts.Run(job.ScriptAfter, job, Ui.German(TextId.LgAfterCopy), afterResult,
                                     delegate { return !cancelledBefore && cancel(); }, log,
                                     delegate (string l) { if (progress != null) progress(0, 0, Ui.Get(TextId.ScriptAfterTitle) + ": " + l); });
@@ -1793,8 +1816,10 @@ namespace SyncPilot
         public static HistoryEntry Run(SyncJob job, bool scheduled, Func<bool> cancel, Action<string> status, bool quietIfNothing)
         {
             if (!Enter()) return quietIfNothing ? null : Fail(job, scheduled, UpdateText);
+            // Fortschritt für Leiste und Streifen (Phase, Einträge, Bytes, Restzeit)
+            LiveProgress live = LiveProgress.Begin(job);
             try { return RunCore(job, scheduled, cancel, status, quietIfNothing); }
-            finally { Leave(); }
+            finally { live.End(); Leave(); }
         }
 
         static HistoryEntry RunCore(SyncJob job, bool scheduled, Func<bool> cancel, Action<string> status, bool quietIfNothing)
@@ -1823,7 +1848,7 @@ namespace SyncPilot
                 string warn = Engine.SafetyCheck(an, true);
                 if (warn != null) return Fail(job, scheduled, Ui.German(TextId.HrSafetyStop, warn));
                 return ExecuteAnalysis(an, scheduled, cancel,
-                    delegate (int i, int n, string t) { status(n == 0 && !string.IsNullOrEmpty(t) ? job.Name + ": " + t : "Synchronisiere " + job.Name + " … " + i + " / " + n); });
+                    delegate (int i, int n, string t) { status(n == 0 && !string.IsNullOrEmpty(t) ? job.Name + ": " + t : job.Name + ": " + Ui.Get(TextId.Syncing) + " " + i + " / " + n); });
             }
             finally { if (lk != null) lk.Dispose(); }
         }

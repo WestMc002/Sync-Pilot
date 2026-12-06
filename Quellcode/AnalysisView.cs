@@ -68,9 +68,20 @@ namespace SyncPilot
 
         volatile bool busy, cancel;
         volatile string liveStatus = "";
+        volatile LiveProgress live; // genauer Stand (Phase, Einträge, Bytes, Restzeit)
         volatile int progI, progN;
 
         public override bool Busy { get { return busy; } }
+
+        /// <summary>Läuft nur die Analyse (es wird noch nichts geändert), darf man die Seite verlassen: Analyse abbrechen.</summary>
+        public override bool CancelForLeave()
+        {
+            if (!busy || syncing) return false;
+            cancel = true;
+            busy = false;
+            return true;
+        }
+        bool syncing;
         public override void RequestCancel() { cancel = true; }
 
         public AnalysisView(MainForm main, SyncJob job, bool autoSync) : base(main)
@@ -538,13 +549,20 @@ namespace SyncPilot
         void OnTick(object sender, EventArgs e)
         {
             if (!busy) return;
-            status.Text = liveStatus;
+            // genauer Stand: Phase, Einträge, Bytes, Tempo, Restzeit, Laufzeit (sonst die bisherige Statuszeile)
+            string l1 = liveStatus, l2 = "";
+            double frac = -1;
+            LiveProgress lp = live;
+            if (lp != null && !cancel) MainForm.DescribeLive(lp, null, ref l1, ref l2, ref frac);
+            string head = l1.StartsWith(job.Name + ": ") ? l1.Substring(job.Name.Length + 2) : l1;
+            status.Text = l2.Length > 0 ? head + " · " + l2 : head;
             int n = progN;
-            if (n > 0)
+            if (n > 0 || frac >= 0)
             {
                 if (progress.Style != ProgressBarStyle.Continuous) progress.Style = ProgressBarStyle.Continuous;
-                progress.Value = Math.Max(0, Math.Min(1000, (int)((long)progI * 1000 / n)));
-                sum1.Text = Ui.Get(TextId.XOfYActions, progI.ToString("N0"), n.ToString("N0"));
+                double f = frac >= 0 ? frac : (double)progI / n;
+                progress.Value = Math.Max(0, Math.Min(1000, (int)(f * 1000)));
+                if (n > 0) sum1.Text = Ui.Get(TextId.XOfYActions, progI.ToString("N0"), n.ToString("N0"));
             }
             else if (progress.Style != ProgressBarStyle.Marquee) progress.Style = ProgressBarStyle.Marquee;
         }
@@ -707,12 +725,15 @@ namespace SyncPilot
             {
                 Analysis result = null;
                 Exception err = null;
+                LiveProgress lp = LiveProgress.Begin(job);
+                live = lp;
                 try
                 {
                     result = Engine.Analyze(job, delegate { return cancel; }, delegate (string s) { liveStatus = s; });
                     Runner.RecordUpToDate(result);
                 }
                 catch (Exception ex) { err = ex; }
+                finally { lp.End(); }
                 Ui_(delegate { AnalysisDone(result, err, thenSync); });
             });
             t.IsBackground = true;
@@ -767,6 +788,7 @@ namespace SyncPilot
             }
 
             busy = true;
+            syncing = true;
             cancel = false;
             progI = 0;
             progN = an.CountActive;
@@ -779,12 +801,15 @@ namespace SyncPilot
             Thread t = new Thread(delegate ()
             {
                 HistoryEntry h;
+                LiveProgress lp = LiveProgress.Begin(job);
+                live = lp;
                 try
                 {
                     h = Runner.ExecuteAnalysis(current, false, delegate { return cancel; },
                         delegate (int i, int n, string text) { progI = i; progN = n; liveStatus = Ui.Get(TextId.Syncing) + " " + text; });
                 }
                 catch (Exception ex) { h = Runner.Crash(job, false, ex); }
+                finally { lp.End(); }
                 Ui_(delegate { SyncDone(h); });
             });
             t.IsBackground = true;
@@ -794,6 +819,7 @@ namespace SyncPilot
         void SyncDone(HistoryEntry h)
         {
             busy = false;
+            syncing = false;
             lastRun = h;
             resultBad = !h.IsOk;
             if (h.Cancelled) resultMsg = Ui.Get(TextId.CancelledAfter, h.Copied, h.Deleted);

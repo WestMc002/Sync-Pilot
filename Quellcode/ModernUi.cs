@@ -332,7 +332,10 @@ namespace SyncPilot
 
             Controls.Add(CenterLabel("Sync Pilot", new Font("Segoe UI Semibold", 15f), Theme.Text, y, S(36), W));
             y += S(38);
-            Controls.Add(CenterLabel(Ui.Get(TextId.VersionX, AppInfo.Version), new Font("Segoe UI", 10.5f), Theme.AccentSoftText, y, S(26), W));
+            // nur Haupt.Neben; die volle Nummer (mit Datum) im Tooltip
+            Label versionLabel = CenterLabel(Ui.Get(TextId.VersionX, Ui.DisplayVersion), new Font("Segoe UI", 10.5f), Theme.AccentSoftText, y, S(26), W);
+            Controls.Add(versionLabel);
+            new ModernToolTip().SetToolTip(versionLabel, Ui.Get(TextId.FullVersionTip, AppInfo.Version));
             y += S(40);
 
             // ---------- Karte mit Eckdaten ----------

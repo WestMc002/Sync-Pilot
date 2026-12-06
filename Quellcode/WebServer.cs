@@ -1203,7 +1203,7 @@ namespace SyncPilot
                 list.Add(d);
             }
             Dictionary<string, object> r = new Dictionary<string, object>();
-            r["version"] = AppInfo.Version;
+            r["version"] = Ui.DisplayVersion; // Anzeige nur Haupt.Neben
             r["pc"] = Environment.MachineName; // Info: "Verbunden mit"
             r["year"] = DateTime.Now.Year;
             r["jobs"] = list;

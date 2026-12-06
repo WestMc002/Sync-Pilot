@@ -30,6 +30,8 @@ namespace SyncPilot
 
         public virtual bool Busy { get { return false; } }
         public virtual void RequestCancel() { }
+        /// <summary>Beschäftigt, aber verlassen erlaubt (z. B. nur eine Analyse, die nichts ändert): abbrechen und true.</summary>
+        public virtual bool CancelForLeave() { return false; }
         public virtual void ApplySearch(string text) { }
         public virtual string NavKey { get { return ""; } }
         /// <summary>Welcher Eintrag links hervorgehoben wird (z. B. Protokoll: "history" oder "tasks").</summary>
@@ -260,8 +262,9 @@ namespace SyncPilot
             updateHost = new Panel();
             updateHost.Dock = DockStyle.Top;
             updateHost.BackColor = Theme.Bg;
-            updateHost.Padding = new Padding(Theme.P(28), Theme.P(16), Theme.P(28), 0);
-            updateHost.Height = Theme.P(16) + updateBar.Height;
+            // Abstand auch unten: beim Bildlauf verschwindet der Inhalt mit Luft unter der Leiste, nicht direkt an ihrer Kante
+            updateHost.Padding = new Padding(Theme.P(28), Theme.P(16), Theme.P(28), Theme.P(12));
+            updateHost.Height = Theme.P(16 + 12) + updateBar.Height;
             updateHost.Visible = false;
             updateHost.Controls.Add(updateBar);
             host.Controls.Add(updateHost);
@@ -275,8 +278,8 @@ namespace SyncPilot
             runHost = new Panel();
             runHost.Dock = DockStyle.Top;
             runHost.BackColor = Theme.Bg;
-            runHost.Padding = new Padding(Theme.P(28), Theme.P(16), Theme.P(28), 0);
-            runHost.Height = Theme.P(16) + runBar.Height;
+            runHost.Padding = new Padding(Theme.P(28), Theme.P(16), Theme.P(28), Theme.P(12));
+            runHost.Height = Theme.P(16 + 12) + runBar.Height;
             runHost.Visible = false;
             runHost.Controls.Add(runBar);
             host.Controls.Add(runHost);
@@ -290,8 +293,8 @@ namespace SyncPilot
             noticeHost = new Panel();
             noticeHost.Dock = DockStyle.Top;
             noticeHost.BackColor = Theme.Bg;
-            noticeHost.Padding = new Padding(Theme.P(28), Theme.P(12), Theme.P(28), 0);
-            noticeHost.Height = Theme.P(12 + 40);
+            noticeHost.Padding = new Padding(Theme.P(28), Theme.P(12), Theme.P(28), Theme.P(12));
+            noticeHost.Height = Theme.P(12 + 40 + 12);
             noticeHost.Visible = false;
             notice = new Label();
             notice.Dock = DockStyle.Fill;
@@ -643,7 +646,7 @@ namespace SyncPilot
                 // Versions-Plakette nach globaler Vorgabe (Referenz Wake on LAN ab 1.42, HeaderPanel): 12 neben dem Namen
                 // (Textende, NoPadding), Höhe 21, Schrift 10,5 px, Innenabstand je 8, senkrecht mittig zum Namen;
                 // Farben wie die Referenz (14 % bzw. 38 % Akzentfarbe); Klick öffnet das Info-Fenster
-                string v = Ui.Get(TextId.VersionX, AppInfo.Version);
+                string v = Ui.Get(TextId.VersionX, Ui.DisplayVersion);
                 Size vs = TextRenderer.MeasureText(g, v, fPill, Size.Empty, flags);
                 int ph = (int)Math.Round(21 * k), pw = vs.Width + (int)Math.Round(16 * k);
                 Rectangle r = new Rectangle(tx + ts.Width + (int)Math.Round(12 * k), top + (ts.Height - ph) / 2, pw, ph);
@@ -737,7 +740,8 @@ namespace SyncPilot
 
         public bool Navigate(BaseView v)
         {
-            if (current != null && current.Busy)
+            // eine laufende Analyse (liest nur) wird beim Verlassen still abgebrochen; nur ein laufender Abgleich hält die Seite
+            if (current != null && current.Busy && !current.CancelForLeave())
             {
                 MessageBox.Show(Ui.Get(TextId.BusyWaitOrCancel),
                     "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -870,11 +874,11 @@ namespace SyncPilot
                 if (available.Problem != null)
                 {
                     // neue Version da, aber nicht (gültig) signiert bzw. ohne passendes ZIP: wird nicht installiert
-                    UpdateStatus unsigned = new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, available.Version), available.Problem);
+                    UpdateStatus unsigned = new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, Ui.ShortVersion(available.Version)), available.Problem);
                     unsigned.More = available.ProblemDetail;
                     return unsigned;
                 }
-                return new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, available.Version), last);
+                return new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, Ui.ShortVersion(available.Version)), last);
             }
             if (updateError == Updater.NoRelease) return new UpdateStatus(UpdateKind.Unknown, Ui.Get(TextId.OnlyPreviews), Ui.Get(TextId.NoFinalVersion));
             if (updateError != null)
@@ -934,7 +938,7 @@ namespace SyncPilot
                     {
                         balloonShownFor = release.Version;
                         balloonIsUpdate = true;
-                        tray.ShowBalloonTip(10000, Ui.Get(TextId.BalloonAvailable, release.Version),
+                        tray.ShowBalloonTip(10000, Ui.Get(TextId.BalloonAvailable, Ui.ShortVersion(release.Version)),
                             Ui.Get(TextId.BalloonClickToInstall), ToolTipIcon.Info);
                     }
                 }
@@ -958,7 +962,7 @@ namespace SyncPilot
             show = show && available != null;
             if (show)
             {
-                updateBar.SetAvailable(available.Version, AppInfo.Version);
+                updateBar.SetAvailable(Ui.ShortVersion(available.Version), Ui.DisplayVersion);
                 string blocker = Updater.InstallBlocker();
                 // im Projektordner wird nie ersetzt: "Jetzt aktualisieren" öffnet dort die Release-Seite
                 updateBar.Install.Enabled = true;
@@ -1116,8 +1120,7 @@ namespace SyncPilot
             ModernMenuBuilder b = new ModernMenuBuilder(this);
             ContextMenuStrip menu = b.CreateMenu();
             trayMenu = menu;
-            Version v = typeof(MainForm).Assembly.GetName().Version;
-            string version = "v" + v.Major + "." + v.Minor;
+            string version = "v" + Ui.DisplayVersion;
             MenuHeader head = new MenuHeader(b.Theme, b.Scale, appIcon);
             head.Title = "Sync Pilot";
             head.Version = version;
@@ -1160,10 +1163,10 @@ namespace SyncPilot
             {
                 bool on = available != null && !updating;
                 update.Visible = on;
-                if (on) update.Text = Ui.Get(TextId.TrayInstallUpdate, available.Version) + " \u2026";
+                if (on) update.Text = Ui.Get(TextId.TrayInstallUpdate, Ui.ShortVersion(available.Version)) + " \u2026";
                 // neue Version auch im Kopf: "v1.123 → 1.124" in Akzentfarbe
                 head.VersionHighlight = on;
-                head.Version = on ? version + " \u2192 " + ShortVersion(available.Version) : version;
+                head.Version = on ? version + " \u2192 " + Ui.ShortVersion(available.Version) : version;
                 TrayStatus(head);
                 head.Size = head.GetPreferredSize(Size.Empty);
                 all.Enabled = Jobs.Exists(j => !j.Disabled);
@@ -1185,13 +1188,6 @@ namespace SyncPilot
             { head.Status = Ui.Get(auto == 1 ? TextId.TrayStatusAutoOne : TextId.TrayStatusAutoMany, auto); head.StatusColor = MenuHeader.StatusActive; }
             else
             { head.Status = Ui.Get(TextId.TrayStatusManual); head.StatusColor = MenuHeader.StatusOff; }
-        }
-
-        /// <summary>"1.124.2026.1204" → "1.124" (Kopf des Tray-Menüs).</summary>
-        static string ShortVersion(string full)
-        {
-            string[] parts = (full ?? "").Split('.');
-            return parts.Length >= 2 ? parts[0] + "." + parts[1] : full;
         }
 
         /// <summary>Tray-Menü: "Mit Windows starten" umschalten (gilt sofort, ohne „Speichern“).</summary>
@@ -1294,7 +1290,7 @@ namespace SyncPilot
                 return;
             }
             if (blocker != null) { if (!automatic) OpenReleasePage(); return; }
-            if (!automatic && MessageBox.Show(this, Ui.Get(TextId.AskUpdateNow, available.Version),
+            if (!automatic && MessageBox.Show(this, Ui.Get(TextId.AskUpdateNow, Ui.ShortVersion(available.Version)),
                     "Update", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
                 return;
             updating = true;
@@ -1315,7 +1311,7 @@ namespace SyncPilot
                 bool hidden = !Visible; // im Infobereich: nach dem Update wieder dort starten
                 await Updater.Install(rel, delegate (int percent)
                 {
-                    try { BeginInvoke(new Action(delegate { updateBar.Text = Ui.Get(TextId.DownloadingVersion, rel.Version, percent); })); } catch { }
+                    try { BeginInvoke(new Action(delegate { updateBar.Text = Ui.Get(TextId.DownloadingVersion, Ui.ShortVersion(rel.Version), percent); })); } catch { }
                 }, hidden);
                 updateBar.Text = Ui.Get(TextId.UpdateInstalling);
                 exiting = true;
@@ -1372,7 +1368,7 @@ namespace SyncPilot
             if (result.StartsWith("OK"))
             {
                 string v = result.Substring(2).Trim();
-                if (tray != null) { balloonIsUpdate = false; tray.ShowBalloonTip(6000, "Sync Pilot", Ui.Get(TextId.UpdateInstalledX, v), ToolTipIcon.Info); }
+                if (tray != null) { balloonIsUpdate = false; tray.ShowBalloonTip(6000, "Sync Pilot", Ui.Get(TextId.UpdateInstalledX, Ui.ShortVersion(v)), ToolTipIcon.Info); }
                 return;
             }
             Updater.ErrorLog(result);
@@ -1448,24 +1444,32 @@ namespace SyncPilot
                 int d, t;
                 BatchRun.Progress(out d, out t);
                 l1 = BatchRun.Cancelling ? Ui.Get(TextId.Cancelling) : BatchRun.Status;
+                string prefix = t > 1 ? Ui.Get(TextId.RunBarJobXofY, Math.Min(d + 1, t), t) : null;
                 if (t > 1)
                 {
-                    l2 = Ui.Get(TextId.RunBarJobXofY, Math.Min(d + 1, t), t);
+                    l2 = prefix;
                     frac = (double)d / t;
                 }
+                // genauer Stand der laufenden Aufgabe: Phase, Einträge, Bytes, Tempo, Restzeit, Laufzeit
+                LiveProgress lp = BatchRun.Cancelling ? null : LiveProgress.For(BatchRun.CurrentId);
+                if (lp != null) DescribeLive(lp, prefix, ref l1, ref l2, ref frac);
             }
             else if (!viewBusy)
             {
                 // Läufe ohne eigene Anzeige: etwa alle halbe Sekunde nachsehen
                 if (runTicks++ % 10 == 0)
                 {
-                    string[] names = Jobs.Where(j => Runner.IsRunning(j.Id)).Select(j => j.Name).ToArray();
-                    runBackground = names.Length == 0 ? null : string.Join(", ", names);
+                    SyncJob[] running = Jobs.Where(j => Runner.IsRunning(j.Id)).ToArray();
+                    runBackground = running.Length == 0 ? null : string.Join(", ", running.Select(j => j.Name).ToArray());
+                    runBackgroundId = running.Length == 1 ? running[0].Id : null;
                 }
                 if (runBackground != null)
                 {
                     l1 = Ui.Get(TextId.RunningX, runBackground);
                     l2 = Ui.Get(TextId.RunBarBackground);
+                    // läuft er in diesem Prozess (Zeitplan, Ereignis, Handy), gibt es den genauen Stand
+                    LiveProgress lp = LiveProgress.For(runBackgroundId);
+                    if (lp != null) DescribeLive(lp, null, ref l1, ref l2, ref frac);
                 }
             }
             bool show = l1 != null && current != null && current.NavKey != "tasks";
@@ -1487,6 +1491,20 @@ namespace SyncPilot
                     if (updateHost.Visible) updateHost.SendToBack();
                 }
             }
+        }
+
+        string runBackgroundId;
+
+        /// <summary>Zwei Zeilen und Anteil aus dem Fortschritt der laufenden Aufgabe (sonst bleibt die bisherige Anzeige).</summary>
+        public static void DescribeLive(LiveProgress lp, string prefix, ref string l1, ref string l2, ref double frac)
+        {
+            string a, b;
+            double f;
+            lp.Describe(prefix, out a, out b, out f);
+            if (a == null) return;
+            l1 = a;
+            l2 = b;
+            frac = f;
         }
 
         /// <summary>„Alle synchronisieren“ usw. ist fertig: Ergebnis zeigen, ggf. herunterfahren bzw. Fenster schließen.</summary>

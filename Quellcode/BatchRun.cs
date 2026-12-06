@@ -39,6 +39,8 @@ namespace SyncPilot
         /// <summary>Letzter Lauf ohne Fehler und nicht abgebrochen.</summary>
         public static bool LastOk { get { return lastOk; } }
         public static string CurrentName { get { lock (sync) return currentName; } }
+        /// <summary>Kennung der Aufgabe, die gerade läuft (für den Fortschritt, LiveProgress.For).</summary>
+        public static string CurrentId { get { lock (sync) return currentId; } }
 
         /// <summary>Fertige und insgesamt geplante Aufgaben dieses Laufs.</summary>
         public static void Progress(out int doneCount, out int totalCount)

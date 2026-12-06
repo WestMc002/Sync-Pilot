@@ -270,8 +270,16 @@ namespace SyncPilot
             FlatButton btnImp = ActionRow(cImport, Ui.Get(TextId.FromEasy2Sync), Ui.Get(TextId.FromEasy2SyncDesc),
                 new FlatButton(Ui.Get(TextId.ChooseFile) + " \u2026", Theme.GFolder, BtnKind.Secondary));
             btnImp.Click += delegate { ImportEasy2Sync(); };
-            // gleiche Knopfbreite, damit die drei Knöpfe bündig untereinander stehen (beim Anordnen)
-            sameWidth = new FlatButton[] { btnExp, btnInp, btnImp };
+            // Datenordner (%LOCALAPPDATA%\Sync Pilot) im Explorer öffnen – ändert nichts, wirkt sofort
+            FlatButton btnData = ActionRow(cImport, Ui.Get(TextId.OpenDataFolder), Ui.Get(TextId.OpenDataFolderDesc),
+                new FlatButton(Ui.Get(TextId.OpenButton), Theme.GFolder, BtnKind.Secondary));
+            btnData.Click += delegate
+            {
+                try { Directory.CreateDirectory(Store.Dir); } catch { }
+                Ui.Explore(Store.Dir, false);
+            };
+            // gleiche Knopfbreite, damit die Knöpfe bündig untereinander stehen (beim Anordnen)
+            sameWidth = new FlatButton[] { btnExp, btnInp, btnImp, btnData };
 
             // feste Reihenfolge: Allgemein, Start und Hintergrund, Fachkarten, Fenster, Updates, Sichern und Wiederherstellen
             cards = new Card[] { cLogs, cBack, cExplorer, cPhone, cTls, cNet, cOpen, cWindow, cUpdates, cImport };

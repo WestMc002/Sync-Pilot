@@ -22,6 +22,8 @@ namespace SyncPilot
         string line1 = "", line2 = "";
         double fraction = -1;
         int phase;
+        // Ergebnis nach dem Lauf (Seite „Aufgaben“): ohne Balken, Haken bzw. Warnzeichen statt Sync-Pfeilen
+        bool result, resultOk;
 
         public RunBar()
         {
@@ -39,6 +41,7 @@ namespace SyncPilot
         {
             status = status ?? "";
             detail = detail ?? "";
+            if (result) { result = false; Invalidate(); }
             if (status == line1 && detail == line2 && Math.Abs(frac - fraction) < 0.001 && frac >= 0) return;
             line1 = status;
             line2 = detail;
@@ -47,11 +50,23 @@ namespace SyncPilot
             Invalidate();
         }
 
-        /// <summary>Für den wandernden Abschnitt etwa alle 50 ms aufrufen.</summary>
-        public void Step()
+        /// <summary>Ergebnis eines Laufs anzeigen (kein Balken).</summary>
+        public void SetResult(string text, bool ok)
         {
-            if (fraction >= 0) return;
-            phase = (phase + 2) % 200;
+            result = true;
+            resultOk = ok;
+            line1 = text ?? "";
+            line2 = "";
+            fraction = 1;
+            AccessibleName = line1;
+            Invalidate();
+        }
+
+        /// <summary>Für den wandernden Abschnitt etwa alle 50 ms aufrufen (bei längeren Abständen mehrere Schritte).</summary>
+        public void Step(int steps = 1)
+        {
+            if (fraction >= 0 || result) return;
+            phase = (phase + 2 * steps) % 200;
             Invalidate();
         }
 
@@ -79,8 +94,9 @@ namespace SyncPilot
             using (Pen pen = new Pen(Theme.Blend(Theme.Bg, Theme.Accent, 0.40f)))
             {
                 g.FillPath(brush, path);
-                // Fortschrittsbalken unten im Rahmen
+                // Fortschrittsbalken unten im Rahmen (nicht beim Ergebnis)
                 Region old = g.Clip;
+                if (!result)
                 using (Region clip = new Region(path))
                 {
                     g.SetClip(clip, CombineMode.Intersect);
@@ -105,7 +121,8 @@ namespace SyncPilot
 
             int x = Theme.P(16);
             int textH = Height - Theme.P(4);
-            TextRenderer.DrawText(g, Theme.GSync, iconFont, new Rectangle(x, 0, Theme.P(20), textH), Theme.Accent,
+            TextRenderer.DrawText(g, result ? (resultOk ? Theme.GCheck : Theme.GWarn) : Theme.GSync, iconFont,
+                new Rectangle(x, 0, Theme.P(20), textH), result ? (resultOk ? Theme.Ok : Theme.Warn) : Theme.Accent,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             x += Theme.P(34);
             int right = Show_.Visible ? Show_.Left : Cancel.Visible ? Cancel.Left : Width - Theme.P(10);

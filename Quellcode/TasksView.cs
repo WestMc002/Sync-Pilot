@@ -156,10 +156,12 @@ namespace SyncPilot
 
     public class TasksView : BaseView
     {
-        readonly Label title, subtitle, empty, stripText;
+        readonly Label title, subtitle, empty;
         readonly FlatButton btnAll, btnNew, btnCancel;
         readonly StatTile tOk, tWarn, tErr;
-        readonly Panel list, strip;
+        readonly Panel list;
+        // Stand des Laufs: dieselbe Leiste wie oben im Fenster (Phase, Einträge, Bytes, Restzeit, Balken), ohne „Anzeigen“
+        readonly RunBar strip;
         readonly List<Control> items = new List<Control>();   // Gruppenköpfe, Karten bzw. Zeilen in Anzeigereihenfolge
         readonly Dictionary<string, HistoryEntry> lasts = new Dictionary<string, HistoryEntry>();
         readonly HashSet<string> selected = new HashSet<string>();
@@ -196,22 +198,12 @@ namespace SyncPilot
             tWarn = Tile(Theme.GWarn, Ui.Get(TextId.WithOpenConflicts), Theme.Warn, Theme.WarnBg);
             tErr = Tile(Theme.GError, Ui.Get(TextId.ErrorLastRun), Theme.Err, Theme.ErrBg);
 
-            strip = new Card();
-            strip.Height = Theme.P(48);
+            strip = new RunBar();
+            strip.Show_.Visible = false;
             strip.Visible = BatchRun.Active;
-            stripText = Ui.WrapLabel("", Theme.Body, Theme.Text, Theme.Surface);
-            stripText.TextAlign = ContentAlignment.MiddleLeft;
-            btnCancel = new FlatButton(Ui.Get(TextId.Cancel), Theme.GCancel, BtnKind.Secondary);
-            btnCancel.Height = Theme.P(32);
+            btnCancel = strip.Cancel;
             btnCancel.Visible = BatchRun.Active;
             btnCancel.Click += delegate { BatchRun.RequestCancel(); btnCancel.Enabled = false; };
-            strip.Controls.Add(stripText);
-            strip.Controls.Add(btnCancel);
-            strip.Resize += delegate
-            {
-                btnCancel.Location = new Point(strip.Width - btnCancel.Width - Theme.P(10), (strip.Height - btnCancel.Height) / 2);
-                stripText.SetBounds(Theme.P(16), Theme.P(4), Math.Max(10, btnCancel.Left - Theme.P(24)), strip.Height - Theme.P(8));
-            };
 
             list = new Panel();
             list.AutoScroll = true;
@@ -336,12 +328,13 @@ namespace SyncPilot
         {
             if (busy)
             {
-                stripText.Text = BatchRun.Cancelling ? Ui.Get(TextId.Cancelling) : BatchRun.Status;
+                ShowLive();
                 if (BatchRun.Cancelling) btnCancel.Enabled = false;
                 if (!strip.Visible || !btnCancel.Visible)
                 {
                     strip.Visible = true;
                     btnCancel.Visible = true;
+                    strip.PerformLayout();
                     PerformLayout();
                 }
             }
@@ -1096,10 +1089,11 @@ namespace SyncPilot
                 return;
             }
             if (added == 0) return;
-            stripText.Text = BatchRun.Status;
             strip.Visible = true;
             btnCancel.Enabled = true;
             btnCancel.Visible = true;
+            ShowLive();
+            strip.PerformLayout();
             Invalidate(true);
             UpdateBar();
             PerformLayout();
@@ -1111,9 +1105,24 @@ namespace SyncPilot
             btnCancel.Visible = false;
             LoadHistory();
             Rebuild();
-            stripText.Text = text;
+            strip.SetResult(text, BatchRun.LastOk);
             strip.Visible = true;
+            strip.PerformLayout();
             PerformLayout();
+        }
+
+        /// <summary>Stand des laufenden Abgleichs im Streifen: Phase, Einträge, Bytes, Tempo, Restzeit, Balken.</summary>
+        void ShowLive()
+        {
+            int d, t;
+            BatchRun.Progress(out d, out t);
+            string prefix = t > 1 ? Ui.Get(TextId.RunBarJobXofY, Math.Min(d + 1, t), t) : null;
+            string l1 = BatchRun.Cancelling ? Ui.Get(TextId.Cancelling) : BatchRun.Status, l2 = prefix ?? "";
+            double frac = t > 1 ? (double)d / t : -1;
+            LiveProgress lp = BatchRun.Cancelling ? null : LiveProgress.For(BatchRun.CurrentId);
+            if (lp != null) MainForm.DescribeLive(lp, prefix, ref l1, ref l2, ref frac);
+            strip.SetState(l1, l2, frac);
+            strip.Step(3); // Zeitgeber dieser Seite: 150 ms
         }
     }
 }

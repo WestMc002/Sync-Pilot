@@ -251,6 +251,14 @@ Abgleich im Hintergrund
   mit "Anzeigen" und "Abbrechen". Weitere Aufgaben werden hinten angehängt
   (Aufgaben mit Administratorrechten erst nach dem Lauf). Läufe durch
   Zeitplan, Ereignis oder Handy zeigt die Leiste ebenfalls an.
+  Leiste und Streifen auf der Seite "Aufgaben" zeigen, was gerade passiert:
+  beim Lesen die Zahl der Einträge je Ordner, beim Vergleichen den Stand
+  ("1.200 von 11.000 verglichen"), beim Kopieren Aktionen, Datenmenge
+  ("1,2 GB von 3,4 GB"), Tempo, ungefähre Restzeit und die aktuelle Datei,
+  dazu die Laufzeit. Der Balken zeigt den Anteil, solange er bekannt ist
+  (beim Lesen läuft er durch). Eine laufende Analyse auf der Seite einer
+  Aufgabe wird beim Verlassen der Seite abgebrochen; nur ein laufender
+  Abgleich hält die Seite fest.
 
 Quelle und Ziel tauschen
   Rechtsklick auf eine Aufgabe > "Quelle und Ziel tauschen …" oder in
@@ -349,7 +357,9 @@ Umbenennen und Verschieben
   Richtung fest, auch um einen Vorschlag umzudrehen.
 
 Aufgaben exportieren und importieren
-  Einstellungen > "Sichern und Wiederherstellen".
+  Einstellungen > "Sichern und Wiederherstellen". Dort öffnet "Datenordner
+  öffnen" den Ordner mit Aufgaben, Einstellungen, Verlauf und Protokollen
+  im Explorer.
   Exportieren speichert alle Aufgaben in einer XML-Datei – als Sicherung
   oder für einen anderen PC. Kennwörter werden nicht mitgespeichert (sie
   sind an den Windows-Benutzer gebunden), nach dem Importieren bitte neu

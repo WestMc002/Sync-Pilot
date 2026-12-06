@@ -247,6 +247,13 @@ Syncing in the background
   with "Show" and "Cancel". Further jobs are added to the end (jobs with
   administrator rights only after the run). The bar also shows runs started
   by schedule, event or phone.
+  The bar and the strip on the "Jobs" page show what is happening: while
+  reading the number of entries per folder, while comparing the progress
+  ("1,200 of 11,000 compared"), while copying actions, amount of data
+  ("1.2 GB of 3.4 GB"), speed, estimated time left and the current file,
+  plus the running time. The bar shows the share as long as it is known
+  (while reading it moves along). A running analysis on a job's page is
+  cancelled when you leave the page; only a running sync keeps the page.
 
 Swapping source and target
   Right-click a job > "Swap source and target …" or in "Edit job" > "Swap
@@ -342,7 +349,8 @@ Renaming and moving
   the direction, also to turn a proposal around.
 
 Exporting and importing jobs
-  Settings > "Backup and restore".
+  Settings > "Backup and restore". There, "Open data folder" shows the
+  folder with jobs, settings, history and logs in Explorer.
   Export saves all jobs in an XML file - as a backup or for another PC.
   Passwords are not saved with them (they are bound to the Windows user);
   please enter them again after importing. Saved states, history and

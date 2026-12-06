@@ -1,5 +1,7 @@
 name: Release
 
+# Versionsnummer ab 1.126 kurz (Haupt.Neben, z. B. 1.126): Tag, Titel, ZIP und Manifest ohne Datum;
+# das Datum steht nur noch in der Dateiversion der EXE. Aeltere Releases tragen die lange Nummer.
 # Release v<Version> aus dem signierten Release-Paket im Ordner Release: "Sync-Pilot-<Version>.zip"
 # ("Sync Pilot.exe" + Liesmich.txt + Readme.txt) und "Sync-Pilot-<Version>.manifest" (signierte Pruefsumme).
 # Das Paket entsteht auf dem PC des Herausgebers (Erstellen.bat). Der Workflow baut nichts selbst:
@@ -23,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version, z. B. 1.24.2026.1105'
+        description: 'Version (ab 1.126 kurz, z. B. 1.126; aeltere mit Datum, z. B. 1.125.2026.1204)'
         required: true
 
 permissions:
@@ -52,7 +54,8 @@ jobs:
           elseif ('${{ github.ref_type }}' -eq 'tag') { $v = '${{ github.ref_name }}'.TrimStart('v') }
           else { $v = '' }   # Änderung des Workflows: nur Texte auffrischen
           if ($v) {
-            if ($v -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "Ungültige Version: $v" }
+            # ab 1.126 kurze Versionsnummer (Haupt.Neben), aeltere Releases mit Datum (Haupt.Neben.Jahr.MonatTag)
+            if ($v -notmatch '^\d+\.\d+(\.\d+\.\d+)?$') { throw "Ungültige Version: $v" }
             if ($existing -notcontains $v) { $new = $v }
           }
           $refresh = if ($v) { @($existing | Where-Object { $_ -eq $v }) } else { $existing }
@@ -69,8 +72,12 @@ jobs:
           New-Item -ItemType Directory -Path 'notes' -Force | Out-Null
           $all = @('${{ steps.ver.outputs.new }}') + ('${{ steps.ver.outputs.refresh }}' -split ' ') | Where-Object { $_ }
           foreach ($ver in $all) {
-            # "Änderungen" = Zeilen mit "- " aus dem neuesten Commit, dessen Text die Version nennt
-            $sha = git log --format=%H -F --grep="$ver" -n 1
+            # "Änderungen" = Zeilen mit "- " aus dem neuesten Commit, dessen Titel genau diese Version nennt
+            # (1.126 darf nicht auf 1.1260 oder 1.126.2026.1205 passen)
+            $genau = '^[0-9a-f]+ Sync Pilot ' + [regex]::Escape($ver) + '(?=[ :]|$)'
+            $sha = $null
+            $treffer = git log --format='%H %s' | Where-Object { $_ -match $genau } | Select-Object -First 1
+            if ($treffer) { $sha = $treffer.Split(' ')[0] }
             if (-not $sha) { $sha = git rev-parse HEAD }
             # Text des Versions-Commits: Zeilen mit "- " auf Deutsch, danach eine Zeile "English:" und dieselben
             # Punkte auf Englisch. Ohne "English:" gelten alle Punkte als deutsch (Versionen vor der Umstellung).
