@@ -204,6 +204,7 @@ namespace SyncPilot
             btnCancel = strip.Cancel;
             btnCancel.Visible = BatchRun.Active;
             btnCancel.Click += delegate { BatchRun.RequestCancel(); btnCancel.Enabled = false; };
+            strip.Dismissed += delegate { strip.Visible = false; PerformLayout(); Invalidate(true); };
 
             list = new Panel();
             list.AutoScroll = true;

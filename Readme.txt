@@ -259,6 +259,9 @@ Syncing in the background
   plus the running time. The bar shows the share as long as it is known
   (while reading it moves along). A running analysis on a job's page is
   cancelled when you leave the page; only a running sync keeps the page.
+  After the run, the strip on the "Jobs" page shows the result: "OK"
+  disappears after 10 seconds, errors, conflicts and cancellation stay
+  until you click the strip or its ✕.
 
 Swapping source and target
   Right-click a job > "Swap source and target …" or in "Edit job" > "Swap

@@ -265,6 +265,9 @@ Abgleich im Hintergrund
   (beim Lesen läuft er durch). Eine laufende Analyse auf der Seite einer
   Aufgabe wird beim Verlassen der Seite abgebrochen; nur ein laufender
   Abgleich hält die Seite fest.
+  Nach dem Lauf zeigt der Streifen auf der Seite "Aufgaben" das Ergebnis:
+  "OK" verschwindet nach 10 Sekunden, Fehler, Konflikte und Abbruch bleiben
+  stehen, bis man auf den Streifen oder sein ✕ klickt.
 
 Quelle und Ziel tauschen
   Rechtsklick auf eine Aufgabe > "Quelle und Ziel tauschen …" oder in
