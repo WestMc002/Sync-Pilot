@@ -100,7 +100,7 @@ namespace SyncPilot
             list.Columns.Add(Ui.Get(TextId.DeletedWord), Theme.P(82), HorizontalAlignment.Right);
             list.Columns.Add(Ui.Get(TextId.ConflictsWord), Theme.P(86), HorizontalAlignment.Right);
             list.Columns.Add(Ui.Get(TextId.ErrorsWord), Theme.P(74), HorizontalAlignment.Right);
-            list.Columns.Add(Ui.Get(TextId.ColDuration), Theme.P(96), HorizontalAlignment.Right);
+            list.Columns.Add(Ui.Get(TextId.ColDuration), Theme.P(120), HorizontalAlignment.Right); // Platz für „12 Min. 52 Sek.“
             list.FillColumn = 1;   // Ordner bekommt die restliche Breite, keine waagrechte Bildlaufleiste
             list.FillMin = 200;
             // Ordner: beim Darüberfahren die vollständigen Pfade
@@ -166,8 +166,9 @@ namespace SyncPilot
                 list.Items.Add(it);
             }
             list.EndUpdate();
-            // Ordner bekommt den restlichen Platz (mindestens 160); abgeschnittene Einträge zeigt der Hinweis beim Darüberfahren
-            list.FillMin = 160;
+            // Ordner bekommt den restlichen Platz (mindestens 140, sonst reicht die breitere Spalte „Dauer“ bei
+            // Standardgröße nicht mehr ohne waagrechte Bildlaufleiste); abgeschnittene Einträge zeigt der Hinweis beim Darüberfahren
+            list.FillMin = 140;
             list.Stretch();
             empty.Visible = entries.Count == 0;
             if (RestoreNext)
