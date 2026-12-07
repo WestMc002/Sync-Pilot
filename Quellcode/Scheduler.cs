@@ -103,6 +103,11 @@ namespace SyncPilot
         /// </summary>
         static string RegisterElevated(string taskName, string xml, string oldTask, SyncJob seal)
         {
+            // Lässt sich eine Datei für den Prüfwert nicht lesen, wird die Aufgabe ohne Prüfwert eingetragen;
+            // JobSeal.Ensure danach meldet die Datei
+            string sealScript = "";
+            if (seal != null)
+                try { sealScript = JobSeal.Script(new[] { seal }); } catch (JobSeal.SealFileException) { sealScript = ""; }
             string ps =
                 "$ErrorActionPreference = 'Stop'\r\n" +
                 "$xml = " + JobSeal.Ps(xml) + "\r\n" +
@@ -116,7 +121,7 @@ namespace SyncPilot
                 "  try { $w = New-Object IO.StreamWriter($fs, [Text.Encoding]::Unicode); $w.Write($xml); $w.Flush() } finally { $fs.Dispose() }\r\n" +
                 "  try { & $sch /Create /F /TN $tn /XML $file | Out-Null; $rc = $LASTEXITCODE } finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }\r\n" +
                 "  if ($rc -ne 0) { exit $rc }\r\n" +
-                (seal != null ? JobSeal.Script(new[] { seal }) : "") +
+                sealScript +
                 "  exit 0\r\n" +
                 "} catch { exit 1 }";
             int rc = JobSeal.RunElevated(ps);

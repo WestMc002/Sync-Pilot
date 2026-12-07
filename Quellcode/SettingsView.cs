@@ -34,7 +34,7 @@ namespace SyncPilot
         readonly ChoiceBox cbLanguage, cbLogDays, cbAfterAll;
         static readonly string[] AfterAllKeys = { "Nichts", "Herunterfahren", "Ruhezustand", "Energiesparen" };
         static readonly int[] LogDayChoices = { 7, 14, 30, 90, 180, 365, 0 };
-        readonly ToggleSwitch tBackground, tAutostart, tAskBg, tAdmin, tExplorer, tWeb, tHttps, tInternet;
+        readonly ToggleSwitch tBackground, tAutostart, tAskBg, tAwake, tAdmin, tExplorer, tWeb, tHttps, tInternet;
         readonly ToggleSwitch tRememberPos, tAutoCheck, tAutoInstall;
         // „Mit Windows starten“ beim Aufbau: das Tray-Menü kann es inzwischen geändert haben, Speichern übernimmt es
         // nur, wenn es auf dieser Seite umgeschaltet wurde
@@ -125,12 +125,14 @@ namespace SyncPilot
             tAutostart = Row(cBack, Ui.Get(TextId.SetAutostart), Ui.Get(TextId.SetAutostartDesc));
             // Rückfrage beim Speichern von Aufgaben mit Ereignissen (dort per „Nicht mehr fragen“ abschaltbar)
             tAskBg = Row(cBack, Ui.Get(TextId.SetAskBg), Ui.Get(TextId.SetAskBgDesc));
+            tAwake = Row(cBack, Ui.Get(TextId.SetPreventSleep), Ui.Get(TextId.SetPreventSleepDesc));
             tAdmin = Row(cBack, Ui.Get(TextId.SetAlwaysAdmin),
                 Ui.Get(Elevation.IsAdmin ? TextId.SetAdminNow : TextId.SetAdminNot) + " " + Ui.Get(TextId.SetAlwaysAdminDesc));
             tBackground.Checked = s.Background;
             tAutostart.Checked = s.Autostart;
             autostartWas = s.Autostart;
             tAskBg.Checked = !s.NoAskBackground;
+            tAwake.Checked = s.PreventSleep;
             tAdmin.Checked = s.AlwaysAdmin;
 
             // ---------- Explorer (Fachkarte) ----------
@@ -289,6 +291,7 @@ namespace SyncPilot
             tBackground.CheckedChanged += delegate { MarkDirty(); };
             tAutostart.CheckedChanged += delegate { MarkDirty(); };
             tAskBg.CheckedChanged += delegate { MarkDirty(); };
+            tAwake.CheckedChanged += delegate { MarkDirty(); };
             tAdmin.CheckedChanged += delegate
             {
                 // Beim Einschalten kurz erklären: Meist reicht „Mit Administratorrechten ausführen“ je Aufgabe
@@ -1063,6 +1066,7 @@ namespace SyncPilot
             s.UpdateCheck = tAutoCheck.Checked;
             s.AutoUpdate = tAutoCheck.Checked && tAutoInstall.Checked;
             s.NoAskBackground = !tAskBg.Checked;
+            s.PreventSleep = tAwake.Checked;
             bool adminNow = tAdmin.Checked && !s.AlwaysAdmin && !Elevation.IsAdmin;
             s.AlwaysAdmin = tAdmin.Checked;
             s.ExplorerEntry = tExplorer.Checked;

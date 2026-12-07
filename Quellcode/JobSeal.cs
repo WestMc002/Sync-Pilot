@@ -807,17 +807,36 @@ namespace SyncPilot
             return false;
         }
 
+        /// <summary>
+        /// Eine Datei, deren Inhalt in den Prüfwert eingeht, ließ sich nicht lesen. Dann gibt es keinen Prüfwert:
+        /// Speichern meldet die Datei, beim Laden bzw. vor dem Lauf gilt der Prüfwert als ungültig (Regel „Prüfwerte über
+        /// Einstellungen“ vom 06.12.2026, Vorbild Monitor Dimmer 2.95, ActionSeal.FileHash, SealFileException.Unreadable).
+        /// </summary>
+        public class SealFileException : Exception
+        {
+            public readonly string FilePath;
+            public SealFileException(string path, string reason)
+                : base(Ui.Get(TextId.SealFileUnreadable, Ui.Quote(path), reason)) { FilePath = path; }
+        }
+
+        /// <summary>
+        /// SHA-256 des Dateiinhalts. Nur mit FileShare.Read geöffnet, damit der Prüfwert keinen Zwischenstand abbildet, den
+        /// ein anderes Programm gerade schreibt; ein Freigabekonflikt zählt als Lesefehler. Lesefehler gehen nie als
+        /// Ersatztext in den Prüfwert ein (sonst würde ein vorübergehend unlesbarer Zustand bestätigt), sondern brechen
+        /// die Berechnung ab. Eine fehlende bzw. zwischendurch gelöschte Datei zählt als „fehlt“.
+        /// </summary>
         static string FileHash(string path)
         {
             try
             {
-                FileInfo fi = new FileInfo(path);
-                if (!fi.Exists) return "fehlt";
+                if (!File.Exists(path)) return "fehlt";
                 using (SHA256 sha = SHA256.Create())
-                using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
                     return BitConverter.ToString(sha.ComputeHash(fs)).Replace("-", "");
             }
-            catch (Exception ex) { return "unlesbar:" + ex.GetType().Name; }
+            catch (FileNotFoundException) { return "fehlt"; }
+            catch (DirectoryNotFoundException) { return "fehlt"; }
+            catch (Exception ex) { throw new SealFileException(path, ex.Message.TrimEnd('.', ' ')); }
         }
 
         static RegistryKey Base() { return RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64); }
@@ -835,10 +854,13 @@ namespace SyncPilot
             catch { return null; }
         }
 
+        /// <summary>Passt der gespeicherte Prüfwert? Lässt sich eine Datei dafür nicht lesen, nein.</summary>
         public static bool Valid(SyncJob j)
         {
             string s = Stored(j.Id);
-            return s != null && string.Equals(s, Hash(j), StringComparison.OrdinalIgnoreCase);
+            if (s == null) return false;
+            try { return string.Equals(s, Hash(j), StringComparison.OrdinalIgnoreCase); }
+            catch (SealFileException) { return false; }
         }
 
         /// <summary>Braucht diese Aufgabe einen Prüfwert? Ja, wenn sie mit Administratorrechten laufen kann.</summary>
@@ -860,8 +882,11 @@ namespace SyncPilot
             // Inhalt der Befehle und Skripte: weitere Shell-Aufrufe nur mit -NoProfile bzw. /d, sonst nicht mit Adminrechten
             string problem = ScriptProblem(j);
             if (problem != null) throw new SyncException(Ui.Get(TextId.NotAsAdminX, problem));
-            if (Valid(j)) return;
-            throw new SyncException(Stored(j.Id) == null
+            string stored = Stored(j.Id), now;
+            try { now = Hash(j); }
+            catch (SealFileException ex) { throw new SyncException(Ui.Get(TextId.NotAsAdminX, ex.Message)); }
+            if (stored != null && string.Equals(stored, now, StringComparison.OrdinalIgnoreCase)) return;
+            throw new SyncException(stored == null
                 ? Ui.Get(TextId.SealNotConfirmed)
                 : Ui.Get(TextId.SealChangedRun));
         }
@@ -948,13 +973,21 @@ namespace SyncPilot
         }
 
         /// <summary>PowerShell-Zeilen, die die Prüfwerte schreiben (laufen mit Administratorrechten).</summary>
+        /// <remarks>Wirft SealFileException, wenn sich eine Datei für den Prüfwert nicht lesen lässt.</remarks>
         public static string Script(IEnumerable<SyncJob> jobs)
+        {
+            Dictionary<string, string> hashes = new Dictionary<string, string>();
+            foreach (SyncJob j in jobs) hashes[j.Id] = Hash(j);
+            return Script(hashes);
+        }
+
+        static string Script(Dictionary<string, string> hashes)
         {
             StringBuilder s = new StringBuilder();
             s.Append("$sealRoot = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine','Registry64')\r\n");
             s.Append("$sealKey = $sealRoot.CreateSubKey(" + Ps(KeyPath) + ")\r\n");
-            foreach (SyncJob j in jobs)
-                s.Append("$sealKey.SetValue(" + Ps(j.Id) + ", " + Ps(Hash(j)) + ")\r\n");
+            foreach (KeyValuePair<string, string> h in hashes)
+                s.Append("$sealKey.SetValue(" + Ps(h.Key) + ", " + Ps(h.Value) + ")\r\n");
             s.Append("$sealKey.Close(); $sealRoot.Close()\r\n");
             return s.ToString();
         }
@@ -966,18 +999,22 @@ namespace SyncPilot
         public static string Save(ICollection<SyncJob> jobs)
         {
             if (jobs.Count == 0 || Demo.Active) return null;
+            // Erst alle Prüfwerte berechnen: Lässt sich eine Datei nicht lesen, wird nichts gespeichert und die Datei gemeldet
+            Dictionary<string, string> hashes = new Dictionary<string, string>();
+            try { foreach (SyncJob j in jobs) hashes[j.Id] = Hash(j); }
+            catch (SealFileException ex) { return ex.Message + "."; }
             if (Elevation.IsAdmin)
             {
                 try
                 {
                     using (RegistryKey root = Base())
                     using (RegistryKey k = root.CreateSubKey(KeyPath))
-                        foreach (SyncJob j in jobs) k.SetValue(j.Id, Hash(j));
+                        foreach (KeyValuePair<string, string> h in hashes) k.SetValue(h.Key, h.Value);
                     return null;
                 }
                 catch (Exception ex) { return ex.Message; }
             }
-            int rc = RunElevated("$ErrorActionPreference = 'Stop'\r\ntry {\r\n" + Script(jobs) + "exit 0\r\n} catch { exit 1 }");
+            int rc = RunElevated("$ErrorActionPreference = 'Stop'\r\ntry {\r\n" + Script(hashes) + "exit 0\r\n} catch { exit 1 }");
             if (rc == 0) return null;
             return rc == -1 ? Ui.Get(TextId.SealNoConsent) : Ui.Get(TextId.SealSaveFailedJs, rc);
         }

@@ -773,18 +773,22 @@ namespace SyncPilot
         void StartSync(bool ask)
         {
             if (busy || an == null || (an.CountActive == 0 && !job.ScriptsAlways)) return;
+            an.ConfirmedDeletes = null; // eine Bestätigung gilt nur für diesen Start
             string warn = Engine.SafetyCheck(an);
             if (warn != null)
             {
                 DialogResult r = MessageBox.Show(Ui.Get(TextId.Attention) + ": " + warn + ".\n\n" + Ui.Get(TextId.SyncAnyway), "Sync Pilot",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
                 if (r != DialogResult.Yes) return;
+                // Bestätigt sind genau diese Löschungen: legt das Skript „Vorher“ weitere an, bricht der Lauf ab
+                an.ConfirmedDeletes = Engine.DeleteKeys(an);
             }
             else if (ask && !RecycleAll() && an.CountDeletes > 0)
             {
                 DialogResult r = MessageBox.Show(Ui.Get(TextId.PermanentDeleteAsk, an.CountDeletes.ToString("N0")),
                     "Sync Pilot", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (r != DialogResult.Yes) return;
+                an.ConfirmedDeletes = Engine.DeleteKeys(an);
             }
 
             busy = true;

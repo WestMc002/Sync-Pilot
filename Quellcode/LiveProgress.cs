@@ -41,6 +41,8 @@ namespace SyncPilot
             LiveProgress p = new LiveProgress(job);
             lock (running) running[job.Id] = p;
             current = p;
+            // Solange etwas läuft, nicht in den Standby (Einstellung „Standby während des Abgleichs verhindern“)
+            p.awake = StayAwake.Acquire();
             return p;
         }
 
@@ -52,7 +54,11 @@ namespace SyncPilot
                 if (running.TryGetValue(jobId, out p) && p == this) running.Remove(jobId);
             }
             if (current == this) current = null;
+            if (awake) { awake = false; StayAwake.Release(); }
         }
+
+        /// <summary>Zählt bei <see cref="StayAwake"/> mit (genau einmal freigeben).</summary>
+        bool awake;
 
         internal readonly object sync = new object();
         readonly string jobId;

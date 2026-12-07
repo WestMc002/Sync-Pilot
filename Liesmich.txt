@@ -231,7 +231,13 @@ Für Profis (je Aufgabe)
   Nach dem Skript "Vorher" liest Sync Pilot beide Seiten neu ein und
   synchronisiert nach dem aktuellen Stand (vom Skript gelöschte oder neu
   angelegte Dateien, z. B. eine frische Datenbanksicherung, sind damit
-  berücksichtigt). Von Hand geänderte Aktionen bleiben erhalten.
+  berücksichtigt). Von Hand geänderte Aktionen bleiben erhalten. Löst der
+  neue Stand den Sicherheitsstopp aus (z. B. viele Löschungen), wird nicht
+  synchronisiert. Wurden vorher Löschungen bestätigt (Warnung oder
+  Rückfrage zum endgültigen Löschen), gilt die Bestätigung nur für genau
+  die damals geplanten Löschungen; sollen nach dem Skript weitere Dateien
+  gelöscht werden, bricht der Lauf ab (die zusätzlichen Löschungen stehen
+  im Protokoll).
   Skripte: Rückgabewert ungleich 0 gilt als Fehler des Laufs (roter Status,
   Hinweis im Infobereich). Pfade mit Leerzeichen brauchen keine Anführungs-
   zeichen. Ist "nur bei Änderungen" aus, heißt die Schaltfläche in der
@@ -403,7 +409,10 @@ Administratorrechte
   bricht der Lauf mit einem Hinweis ab, und beim nächsten Start fragt Sync
   Pilot, ob die Aufgaben bestätigt werden sollen. Bei Änderungen von außen
   die Aufgabe vorher öffnen und prüfen. Wer eine Skriptdatei selbst ändert,
-  bestätigt danach einfach neu.
+  bestätigt danach einfach neu. Lässt sich eine Skriptdatei dabei nicht
+  lesen (z. B. weil ein anderes Programm sie gerade schreibt), entsteht kein
+  Prüfwert: Sync Pilot nennt die Datei, und die Aufgabe läuft so lange nicht
+  mit Administratorrechten, bis sie erneut bestätigt ist.
   Mit Administratorrechten startet Sync Pilot Skripte und Programme nur aus
   geschützten Ordnern (Besitzer und Schreibrecht nur Administratoren bzw.
   SYSTEM, z. B. unter "Programme" oder Windows). Ein selbst angelegter Ordner
@@ -631,6 +640,14 @@ Seite "Einstellungen"
   Mit Windows starten          Startet nach der Anmeldung unsichtbar im
                                Infobereich ("Sync Pilot.exe" /tray). Auch
                                im Menü des Symbols umschaltbar (gilt sofort).
+  Standby während des          Standard an: Solange ein Abgleich oder eine
+  Abgleichs verhindern         Analyse läuft (auch nach Zeitplan, bei
+                               Ereignissen oder vom Handy), geht der PC nicht
+                               von selbst in den Standby; der Bildschirm darf
+                               ausgehen. Zuklappen, "Energie sparen" von Hand
+                               und ein fast leerer Akku wirken weiter. Als
+                               Administrator zeigt "powercfg /requests" den
+                               Eintrag "Sync Pilot: Abgleich läuft".
   Fenster                      Größe und "maximiert" merkt sich Sync Pilot
                                von selbst; das Fenster öffnet immer mittig
                                auf dem Bildschirm, auf dem es zuletzt war.

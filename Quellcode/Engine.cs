@@ -146,6 +146,11 @@ namespace SyncPilot
         public List<PlanItem> All = new List<PlanItem>();
         public List<PlanItem> Actions = new List<PlanItem>();
         public List<string> ScanErrors = new List<string>();
+        /// <summary>
+        /// Löschungen, die der Benutzer in der Vorschau ausdrücklich bestätigt hat (Löschwarnung oder „endgültig
+        /// löschen?“), sonst null. Ändert das Skript „Vorher“ den Plan, darf danach nichts zusätzlich gelöscht werden.
+        /// </summary>
+        public HashSet<string> ConfirmedDeletes;
         /// <summary>Einträge mit Pfad ab 260 Zeichen (auf einer der beiden lokalen Seiten): werden abgeglichen, aber Hinweis.</summary>
         public List<string> LongPaths = new List<string>();
         public int FilesA, FilesB;
@@ -1345,6 +1350,20 @@ namespace SyncPilot
             return german ? Ui.German(id, del.ToString("N0")) : Ui.Get(id, del.ToString("N0"));
         }
 
+        /// <summary>Löschung samt Seite als Schlüssel (Groß-/Kleinschreibung zählt: auf FTP/SFTP sind das verschiedene Dateien).</summary>
+        public static string DeleteKey(PlanItem x)
+        {
+            return (x.Chosen == ActionKind.LoeschenA ? "A|" : "B|") + (x.IsDir ? "D|" : "F|") + x.Rel;
+        }
+
+        /// <summary>Alle geplanten Löschungen des Plans als Schlüssel (für die Bindung einer Bestätigung).</summary>
+        public static HashSet<string> DeleteKeys(Analysis an)
+        {
+            HashSet<string> r = new HashSet<string>(StringComparer.Ordinal);
+            foreach (PlanItem x in an.Actions) if (x.IsDelete) r.Add(DeleteKey(x));
+            return r;
+        }
+
         public static string ActionText(ActionKind k, bool isDir)
         {
             switch (k)
@@ -1898,7 +1917,10 @@ namespace SyncPilot
         /// <summary>
         /// Nach dem Skript vor dem Kopieren beide Seiten neu einlesen und den Plan ersetzen. Von Hand geänderte
         /// Aktionen (Rechtsklick) bleiben erhalten, wenn sich am Eintrag nichts geändert hat. Löst die neue Analyse
-        /// den Sicherheitsstopp aus (z. B. viele Löschungen), wird nicht synchronisiert.
+        /// den Sicherheitsstopp aus (z. B. viele Löschungen), wird nicht synchronisiert. Wurden Löschungen bestätigt
+        /// (Löschwarnung bzw. „Trotzdem“ auf dem Handy oder Rückfrage zum endgültigen Löschen), gilt die Bestätigung nur
+        /// für genau die damals geplanten Löschungen (Eintrag und Seite): Kommen nach dem Skript weitere hinzu, wird
+        /// ebenfalls nicht synchronisiert.
         /// </summary>
         static void Reanalyze(Analysis an, Func<bool> cancel, Action<int, int, string> progress, Logger log)
         {
@@ -1914,6 +1936,9 @@ namespace SyncPilot
             int before = an.Actions.Count(x => x.Chosen != ActionKind.Keine && x.Chosen != ActionKind.Konflikt);
             int after = fresh.Actions.Count(x => x.Chosen != ActionKind.Keine && x.Chosen != ActionKind.Konflikt);
             bool wasSafe = Engine.SafetyCheck(an) == null;
+            // Bestätigte Löschungen: aus der Vorschau; war der Plan warnpflichtig, lief er nur mit Bestätigung
+            // (Vorschau oder „Trotzdem“ auf dem Handy) – dann gilt sie für genau die jetzt geplanten Löschungen
+            HashSet<string> confirmedDeletes = an.ConfirmedDeletes ?? (wasSafe ? null : Engine.DeleteKeys(an));
             an.All = fresh.All;
             an.Actions = fresh.Actions;
             an.ScanErrors = fresh.ScanErrors;
@@ -1927,8 +1952,26 @@ namespace SyncPilot
             log.Line(after != before
                 ? Ui.German(after == 1 ? TextId.LgRescan1Before : TextId.LgRescanNBefore, after, before)
                 : Ui.German(after == 1 ? TextId.LgRescan1 : TextId.LgRescanN, after));
-            string warn = Engine.SafetyCheck(an);
-            if (warn != null && wasSafe) throw new SyncException(Ui.Get(TextId.SafetyStopAfterScript) + " " + warn);
+            // Bestätigung gilt nur für die damals geplanten Löschungen (Eintrag und Seite) – auch wenn der neue Stand
+            // selbst nicht warnpflichtig ist
+            if (confirmedDeletes != null)
+            {
+                List<string> extra = new List<string>();
+                foreach (PlanItem x in an.Actions)
+                    if (x.IsDelete && !confirmedDeletes.Contains(Engine.DeleteKey(x))) extra.Add(x.Rel);
+                if (extra.Count > 0)
+                {
+                    foreach (string rel in extra.Take(20)) log.Line("Hinweis: " + Ui.German(TextId.LgUnconfirmedDelete, rel));
+                    if (extra.Count > 20) log.Line("Hinweis: " + Ui.German(TextId.LgMoreN, extra.Count - 20));
+                    throw new SyncException(Ui.Get(TextId.SafetyStopAfterScript) + " " +
+                        (extra.Count == 1 ? Ui.Get(TextId.SafetyMoreDeletes1) : Ui.Get(TextId.SafetyMoreDeletesN, extra.Count.ToString("N0"))));
+                }
+            }
+            if (wasSafe)
+            {
+                string warn = Engine.SafetyCheck(an);
+                if (warn != null) throw new SyncException(Ui.Get(TextId.SafetyStopAfterScript) + " " + warn);
+            }
         }
 
         /// <summary>

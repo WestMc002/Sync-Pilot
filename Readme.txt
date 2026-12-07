@@ -228,7 +228,12 @@ For experts (per job)
   After the "Before" script, Sync Pilot reads both sides again and syncs
   according to the current state (files deleted or created by the script,
   e.g. a fresh database backup, are taken into account). Actions changed
-  by hand are kept.
+  by hand are kept. If the new state triggers the safety stop (e.g. many
+  deletions), nothing is synced. If deletions were confirmed before (the
+  warning or the question about deleting permanently), the confirmation
+  only applies to exactly the deletions planned at that time; if further
+  files are to be deleted after the script, the run stops (the additional
+  deletions are listed in the log).
   Scripts: an exit code other than 0 counts as an error of the run (red
   status, notice in the notification area). Paths with spaces do not need
   quotes. If "only if there is something to do" is off, the button in the
@@ -393,7 +398,10 @@ Administrator rights
   stops with a notice, and at the next start Sync Pilot asks whether the
   jobs should be confirmed. After changes from outside, open and check
   the job first. If you change a script file yourself, simply confirm
-  again afterwards.
+  again afterwards. If a script file cannot be read at that moment (e.g.
+  because another program is writing it), no check value is created:
+  Sync Pilot names the file, and the job does not run with administrator
+  rights until it has been confirmed again.
   With administrator rights, Sync Pilot only starts scripts and programs
   from protected folders (owner and write access only administrators or
   SYSTEM, e.g. under "Program Files" or Windows). A folder you created
@@ -622,6 +630,13 @@ Page "Settings"
   Start with Windows   Starts invisibly in the notification area after
                        sign-in ("Sync Pilot.exe" /tray). Can also be
                        switched in the icon's menu (applies at once).
+  Prevent sleep while  On by default: while a sync or analysis is running
+  syncing              (also by schedule, on events or from the phone),
+                       the PC does not go to sleep on its own; the screen
+                       may turn off. Closing the lid, choosing Sleep by
+                       hand and an almost empty battery still work. As
+                       administrator, "powercfg /requests" shows the
+                       entry "Sync Pilot: sync in progress".
   Window               Sync Pilot remembers size and "maximized" by
                        itself; the window always opens centered on the
                        screen it was on last. "Remember window position"

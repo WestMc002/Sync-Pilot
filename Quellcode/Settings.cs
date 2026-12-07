@@ -41,6 +41,9 @@ namespace SyncPilot
         public bool HideDisabled;
         /// <summary>Sync Pilot immer mit Administratorrechten starten (Windows fragt bei jedem Start nach).</summary>
         public bool AlwaysAdmin;
+        /// <summary>Solange ein Abgleich oder eine Analyse läuft, geht der Rechner nicht von selbst in den Standby. Standard: an.</summary>
+        [XmlElement("StandbyVerhindern")]
+        public bool PreventSleep = true;
         /// <summary>Zugeklappte Gruppen.</summary>
         public List<string> CollapsedGroups = new List<string>();
         /// <summary>Beim Start auf GitHub nach einer neuen Version sehen (höchstens einmal täglich).</summary>
