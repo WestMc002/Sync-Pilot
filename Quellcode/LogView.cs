@@ -418,11 +418,8 @@ namespace SyncPilot
             empty.Visible = false;
             listCard.Controls.Add(empty);
             empty.BringToFront();
-            listCard.Resize += delegate
-            {
-                list.SetBounds(1, Theme.P(6), listCard.Width - 2, listCard.Height - Theme.P(12));
-                empty.SetBounds(1, Theme.P(60), listCard.Width - 2, Theme.P(40));
-            };
+            listCard.HostList(list);
+            listCard.Resize += delegate { empty.SetBounds(1, Theme.P(60), listCard.Width - 2, Theme.P(40)); };
 
             // Rechtsklick: Datei öffnen, vergleichen, im Ordner zeigen
             ModernMenuBuilder mb = new ModernMenuBuilder(this);

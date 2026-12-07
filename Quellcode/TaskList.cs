@@ -45,33 +45,81 @@ namespace SyncPilot
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Height = Theme.P(34);
             Cursor = Cursors.Hand;
-            BackColor = Theme.Surface;
+            BackColor = HeadBg;
         }
+
+        /// <summary>Hintergrund des Kopfs: zwischen Liste und Fensterhintergrund, damit er sich von den Zeilen absetzt.</summary>
+        public static Color HeadBg { get { return Theme.Blend(Theme.Surface, Theme.Bg, 0.5f); } }
+
+        /// <summary>Spalte unter der Maus (-1 = keine): leicht hinterlegt, damit klar ist, dass ein Klick sortiert.</summary>
+        int hover = -1;
+
+        int ColumnAt(int x)
+        {
+            Rectangle[] c = Cols();
+            for (int i = 0; i < c.Length; i++)
+                if (x >= c[i].Left - Theme.P(6) && x < c[i].Right + Theme.P(6)) return i;
+            return -1;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int h = ColumnAt(e.X);
+            if (h != hover) { hover = h; Invalidate(); }
+            Cursor = h >= 0 ? Cursors.Hand : Cursors.Default;
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (hover != -1) { hover = -1; Invalidate(); }
+        }
+
+        /// <summary>Breite, mit der die Zeilen ihre Spalten rechnen (0 = eigene Breite).</summary>
+        public int ColumnWidth;
 
         Rectangle[] Cols()
         {
             Rectangle ic, n, f, s, l, a;
-            TaskColumns.Compute(Width, out ic, out n, out f, out s, out l, out a, Height);
+            TaskColumns.Compute(ColumnWidth > 0 ? ColumnWidth : Width, out ic, out n, out f, out s, out l, out a, Height);
             return new Rectangle[] { n, f, s, l };
         }
 
         protected override void OnMouseClick(MouseEventArgs e)
         {
             base.OnMouseClick(e);
-            Rectangle[] c = Cols();
-            for (int i = 0; i < c.Length; i++)
-                if (e.X >= c[i].Left - Theme.P(6) && e.X < c[i].Right + Theme.P(6)) { owner.SortBy(i); return; }
+            int i = ColumnAt(e.X);
+            if (i >= 0) owner.SortBy(i);
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            using (SolidBrush b = new SolidBrush(Theme.Surface)) g.FillRectangle(b, ClientRectangle);
+            using (SolidBrush b = new SolidBrush(HeadBg)) g.FillRectangle(b, ClientRectangle);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
             Rectangle[] c = Cols();
+            // Text wie bisher mit dem normalen Innenabstand von TextRenderer zeichnen, damit er bündig über den
+            // Zeilen steht; gemessen wird ohne Abstand, der linke Abstand kommt dazu
+            TextFormatFlags tf = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
+            TextFormatFlags np = tf | TextFormatFlags.NoPadding;
+            int gap = Theme.P(5), gw = Theme.P(12), ph = Theme.P(24);
             for (int i = 0; i < c.Length; i++)
             {
-                string t = Titles[i] + (owner.SortColumn == i ? (owner.SortDesc ? "  ▾" : "  ▴") : "");
-                Theme.DrawText(g, t, Theme.Small, c[i], owner.SortColumn == i ? Theme.Text : Theme.TextDim, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                bool active = owner.SortColumn == i;
+                int tw = TextRenderer.MeasureText(g, Titles[i], Theme.Small, Size.Empty, np).Width;
+                int pl = Math.Max(0, (TextRenderer.MeasureText(g, Titles[i], Theme.Small, Size.Empty, tf).Width - tw) / 2);
+                int tx = c[i].X + pl;
+                // Darüberfahren: Name samt Sortierpfeil leicht hinterlegt
+                if (hover == i)
+                    Theme.FillRound(g, new Rectangle(tx - Theme.P(6), (Height - ph) / 2, tw + gap + gw + Theme.P(12), ph), Theme.P(4), Theme.Hover);
+                Theme.DrawText(g, Titles[i], Theme.Small, c[i], active ? Theme.Text : Theme.TextDim, tf);
+                // Sortierpfeil aus der Fluent-Schrift: aktive Spalte dunkel, beim Darüberfahren grau als Hinweis
+                if (active || hover == i)
+                {
+                    string glyph = active ? (owner.SortDesc ? "\uE70D" : "\uE70E") : "\uE70E";
+                    Theme.DrawGlyph(g, glyph, 7f, new Rectangle(tx + tw + gap, 0, gw, Height), active ? Theme.Text : Theme.TextDim, TextFormatFlags.Left);
+                }
             }
             using (Pen p = new Pen(Theme.Border)) g.DrawLine(p, 0, Height - 1, Width, Height - 1);
         }

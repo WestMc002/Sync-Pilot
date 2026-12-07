@@ -940,17 +940,95 @@ namespace SyncPilot
                 strip.SetBounds(pad, y, W - 2 * pad, strip.Height);
                 y = strip.Bottom + Theme.P(12);
             }
+            int listBottom = Math.Max(y + 10, H - Theme.P(16));
             if (listHead.Visible)
             {
-                listHead.SetBounds(pad, y, W - 2 * pad, listHead.Height);
-                y = listHead.Bottom;
+                // Listenansicht: Kopf und Liste als eine Karte mit Rahmen und runden Ecken (der Rahmen gehört zur
+                // Seite, Kopf und Liste liegen 1 Pixel innen und sind an den Ecken passend abgerundet)
+                frame = new Rectangle(pad - 1, y, W - 2 * pad + 2, listBottom - y);
+                listHead.SetBounds(frame.X + 1, frame.Y + 1, frame.Width - 2, listHead.Height);
+                // unten Luft bis zum Rahmen (12 × Skalierung, die Karte ist dort weiß wie die Zeilen)
+                list.SetBounds(frame.X + 1, listHead.Bottom, frame.Width - 2, Math.Max(10, frame.Bottom - 1 - Theme.P(12) - listHead.Bottom));
+                SetRegion(listHead, false);
+                if (list.Region != null) { Region old = list.Region; list.Region = null; old.Dispose(); }
+                Invalidate(new Rectangle(frame.X - 1, frame.Y - 1, frame.Width + 2, frame.Height + 2));
             }
-            list.SetBounds(pad - 1, y, W - 2 * pad + 2, Math.Max(10, H - y - Theme.P(16)));
+            else
+            {
+                if (!frame.IsEmpty) { frame = Rectangle.Empty; Invalidate(); }
+                list.SetBounds(pad - 1, y, W - 2 * pad + 2, Math.Max(10, listBottom - y));
+                if (list.Region != null) { Region old = list.Region; list.Region = null; old.Dispose(); }
+            }
             empty.SetBounds(pad, y + Theme.P(40), W - 2 * pad, Theme.P(60));
             empty.Visible = items.Count == 0;
             empty.Text = Main.Jobs.Count == 0 ? Ui.Get(TextId.NoJobsYet) : Ui.Get(TextId.NoJobMatches);
             if (empty.Visible) empty.BringToFront();
             LayoutCards();
+        }
+
+        /// <summary>Rahmen der Karte aus Spaltenkopf und Liste (nur in der Listenansicht).</summary>
+        Rectangle frame;
+        int Radius { get { return Theme.P(8); } }
+
+        /// <summary>Region mit abgerundeten Ecken oben (Kopf) bzw. unten (Liste), passend innerhalb des Rahmens.</summary>
+        void SetRegion(Control c, bool bottom)
+        {
+            int r = Math.Max(1, Radius - 1), d = 2 * r, w = c.Width, h = c.Height;
+            if (w < d || h < d) return;
+            using (GraphicsPath p = new GraphicsPath())
+            {
+                if (bottom)
+                {
+                    p.AddLine(0, 0, w, 0);
+                    p.AddArc(w - d, h - d, d, d, 0, 90);
+                    p.AddArc(0, h - d, d, d, 90, 90);
+                }
+                else
+                {
+                    p.AddArc(0, 0, d, d, 180, 90);
+                    p.AddArc(w - d, 0, d, d, 270, 90);
+                    p.AddLine(w, h, 0, h);
+                }
+                p.CloseFigure();
+                Region old = c.Region;
+                c.Region = new Region(p);
+                if (old != null) old.Dispose();
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (frame.IsEmpty || !listHead.Visible) return;
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            // Innenfläche: oben in der Farbe des Kopfs, sonst wie die Liste – an den Ecken, wo Kopf und Liste
+            // abgeschnitten sind, sieht man diese Fläche, also dieselbe Farbe
+            using (GraphicsPath p = Theme.Round(new Rectangle(frame.X, frame.Y, frame.Width - 1, frame.Height - 1), Radius))
+            {
+                using (SolidBrush b = new SolidBrush(Theme.Surface)) g.FillPath(b, p);
+                Region clip = g.Clip;
+                g.SetClip(new Rectangle(frame.X, frame.Y, frame.Width, listHead.Bottom - frame.Y));
+                using (SolidBrush b = new SolidBrush(TaskListHeader.HeadBg)) g.FillPath(b, p);
+                // unter der senkrechten Bildlaufleiste die Spur bis zum Rahmen fortsetzen (sonst endet sie über dem
+                // Abstand unten), an der runden Ecke abgeschnitten
+                int sb = list.VerticalScroll.Visible ? list.Width - list.ClientSize.Width : 0;
+                int below = frame.Bottom - 1 - list.Bottom;
+                if (sb > 0 && below > 0)
+                {
+                    // erst in ein Bild (der Windows-Stil zeichnet über ein HDC und kennt die runde Ecke nicht), dann mit
+                    // Ausschnitt auf die Seite
+                    using (Bitmap bmp = new Bitmap(sb, below))
+                    using (Region rg = new Region(p))
+                    {
+                        using (Graphics bg = Graphics.FromImage(bmp)) Card.PaintTrack(bg, new Rectangle(0, 0, sb, below), list.Handle);
+                        g.Clip = rg;
+                        g.DrawImageUnscaled(bmp, list.Right - sb, list.Bottom);
+                    }
+                }
+                g.Clip = clip;
+                using (Pen pen = new Pen(Theme.Border)) g.DrawPath(pen, p);
+            }
         }
 
         void LayoutCards()
@@ -974,6 +1052,8 @@ namespace SyncPilot
             int w = list.ClientSize.Width;
             if (total > list.Height) w = list.Width - SystemInformation.VerticalScrollBarWidth - Theme.P(2);
             int y = list.AutoScrollPosition.Y;
+            // Spaltenkopf mit derselben Breite rechnen wie die Zeilen (mit Bildlaufleiste schmaler)
+            if (lm && listHead.ColumnWidth != Math.Max(Theme.P(200), w)) { listHead.ColumnWidth = Math.Max(Theme.P(200), w); listHead.Invalidate(); }
             list.SuspendLayout();
             foreach (Control c in items)
             {
@@ -982,6 +1062,7 @@ namespace SyncPilot
             }
             list.AutoScrollMinSize = new Size(0, total);
             list.ResumeLayout();
+            if (!frame.IsEmpty) Invalidate(new Rectangle(frame.X, list.Bottom - 1, frame.Width, frame.Bottom - list.Bottom + 2));
             if (keepY > 0) list.AutoScrollPosition = new Point(0, keepY);
             RestoreScroll();
         }

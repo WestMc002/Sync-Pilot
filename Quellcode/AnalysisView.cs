@@ -137,7 +137,7 @@ namespace SyncPilot
             list.CustomDraw = DrawCell;
             list.DoubleClick += delegate { ShowSelected(); };
             listCard.Controls.Add(list);
-            listCard.Resize += delegate { list.SetBounds(1, Theme.P(6), listCard.Width - 2, listCard.Height - Theme.P(12)); };
+            listCard.HostList(list);
 
             ModernMenuBuilder mb = new ModernMenuBuilder(this);
             menu = mb.CreateMenu();

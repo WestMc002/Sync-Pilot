@@ -375,7 +375,164 @@ namespace SyncPilot
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
             Theme.FillRound(g, r, Theme.P(8), Theme.Surface);
+            // Karte mit Liste: oben in der Farbe des Spaltenkopfs (an den abgerundeten Ecken sieht man die Karte)
+            if (hosted != null && hosted.Visible)
+            {
+                int hh = hosted.HeaderHeight;
+                if (hh > 0)
+                    using (GraphicsPath p = Theme.Round(r, Theme.P(8)))
+                    {
+                        Region clip = g.Clip;
+                        g.SetClip(new Rectangle(0, 0, Width, 1 + Math.Max(1, hh - ThemedListView.HeaderGap)));
+                        using (SolidBrush b = new SolidBrush(ThemedListView.HeadBg)) g.FillPath(b, p);
+                        g.Clip = clip;
+                    }
+            }
             Theme.DrawRound(g, r, Theme.P(8), Theme.Border, 1f);
+        }
+
+        ThemedListView hosted;
+        Panel corner, cornerBottom;
+
+        [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern IntPtr OpenThemeData(IntPtr hwnd, string classList);
+        [System.Runtime.InteropServices.DllImport("uxtheme.dll")]
+        static extern int CloseThemeData(IntPtr theme);
+        [System.Runtime.InteropServices.DllImport("uxtheme.dll")]
+        static extern int DrawThemeBackground(IntPtr theme, IntPtr hdc, int part, int state, ref RECT r, IntPtr clip);
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct RECT { public int Left, Top, Right, Bottom; }
+
+        /// <summary>
+        /// Spur der senkrechten Bildlaufleiste im Stil von Windows zeichnen (hell bzw. dunkel wie die Liste), damit die
+        /// Leiste optisch bis zum unteren Rahmen der Karte reicht.
+        /// </summary>
+        void PaintTrack(Graphics g, Rectangle r) { PaintTrack(g, r, hosted.Handle); }
+
+        public static void PaintTrack(Graphics g, Rectangle r, IntPtr owner)
+        {
+            bool done = false;
+            IntPtr theme = IntPtr.Zero;
+            IntPtr hdc = IntPtr.Zero;
+            try
+            {
+                theme = OpenThemeData(owner, Theme.Dark ? "DarkMode_Explorer::ScrollBar" : "ScrollBar");
+                if (theme != IntPtr.Zero)
+                {
+                    // nach unten verlängert, damit kein Ende der Spur (Pfeilbereich) gezeichnet wird
+                    RECT rc = new RECT { Left = r.Left, Top = r.Top - r.Height, Right = r.Right, Bottom = r.Bottom + r.Height };
+                    hdc = g.GetHdc();
+                    done = DrawThemeBackground(theme, hdc, 7, 1, ref rc, IntPtr.Zero) == 0; // SBP_LOWERTRACKVERT, SCRS_NORMAL
+                }
+            }
+            catch { done = false; }
+            finally
+            {
+                if (hdc != IntPtr.Zero) g.ReleaseHdc(hdc);
+                if (theme != IntPtr.Zero) CloseThemeData(theme);
+            }
+            if (!done) using (SolidBrush b = new SolidBrush(SystemColors.ScrollBar)) g.FillRectangle(b, r);
+        }
+
+        /// <summary>
+        /// Liste füllt die Karte bis auf den Rahmen (wie Spaltenkopf und Liste auf der Seite „Aufgaben“): ohne Rand
+        /// oben und unten, Ecken passend abgerundet. Über der senkrechten Bildlaufleiste setzt ein kleines Feld den
+        /// Spaltenkopf bis zum Rand fort (die Leiste reicht sonst bis ganz nach oben und unterbricht den Kopf).
+        /// </summary>
+        public void HostList(ThemedListView list)
+        {
+            hosted = list;
+            corner = new Panel();
+            corner.BackColor = ThemedListView.HeadBg;
+            corner.Visible = false;
+            corner.Paint += delegate (object s, PaintEventArgs e)
+            {
+                // Kopf bis zur Linie, darunter der weiße Streifen bzw. über der Bildlaufleiste schon deren Spur
+                int lineY = Math.Max(0, corner.Height - ThemedListView.HeaderGap - 1);
+                using (Pen p = new Pen(Theme.Border)) e.Graphics.DrawLine(p, 0, lineY, corner.Width, lineY);
+                int below = corner.Height - lineY - 1;
+                if (below > 0 && hosted != null)
+                {
+                    int sb = hosted.Width - hosted.ClientSize.Width;
+                    using (SolidBrush b = new SolidBrush(Theme.Surface)) e.Graphics.FillRectangle(b, 0, lineY + 1, corner.Width, below);
+                    if (sb > 0) PaintTrack(e.Graphics, new Rectangle(corner.Width - sb, lineY + 1, sb, below));
+                }
+            };
+            Controls.Add(corner);
+            corner.BringToFront();
+            cornerBottom = new Panel();
+            cornerBottom.Visible = false;
+            cornerBottom.Paint += delegate (object s, PaintEventArgs e) { PaintTrack(e.Graphics, cornerBottom.ClientRectangle); };
+            Controls.Add(cornerBottom);
+            cornerBottom.BringToFront();
+            Resize += delegate { LayoutHosted(); };
+            list.ScrollBarChanged += delegate { LayoutHosted(); };
+            list.HandleCreated += delegate { LayoutHosted(); };
+        }
+
+        void LayoutHosted()
+        {
+            if (hosted == null) return;
+            // Unten etwas Luft bis zum Rahmen (die Karte ist dort weiß wie die Zeilen), oben bündig am Rahmen. Die Liste
+            // ist genau so hoch wie der Kopf plus ganze Zeilen: So ist unten nie eine Zeile angeschnitten; die letzte
+            // Zeile hat keine Trennlinie, darunter nur 4 × Skalierung – die Karte wird dafür passend kürzer.
+            int gap = Theme.P(4);
+            int r = Math.Max(1, Theme.P(8) - 1), w = Width - 2, h = Height - 2 - gap;
+            int rh = hosted.RowHeight, hh0 = hosted.HeaderHeight;
+            if (rh > 0 && hh0 > 0 && h > hh0 + rh)
+            {
+                h = hh0 + (h - hh0) / rh * rh;
+                // Der Rest unter der letzten ganzen Zeile käme sonst als (fast) leere Zeile in die Karte: die Karte
+                // selbst wird so viel kürzer, darunter ist der Fensterhintergrund. Der Abstand bleibt immer gleich.
+                int want = h + 2 + gap;
+                if (Height > want) { Height = want; return; } // Resize ruft LayoutHosted erneut auf
+            }
+            if (w < 2 * r || h < 2 * r) return;
+            hosted.SetBounds(1, 1, w, h);
+            // Umriss = Innenfläche der Karte (oben und, da der Abstand unten kleiner als die Rundung ist, auch unten
+            // abgerundet), in die Koordinaten der Liste verschoben
+            SetRegion(hosted, Theme.Round(new Rectangle(0, 0, w, Height - 2), r));
+            // tatsächliche Breite der Leiste (SystemInformation kennt nur die Breite bei Programmstart bzw. 100 %)
+            int sb = hosted.VScrollVisible ? Math.Max(0, w - hosted.ClientSize.Width) : 0, hh = hosted.HeaderHeight;
+            if (sb > 0 && hh > 0)
+            {
+                // ein paar Pixel nach links über das Ende der Spaltenköpfe: dort zeichnet Windows sonst einen weißen Rest
+                int ov = Theme.P(4), cw = sb + ov;
+                corner.SetBounds(1 + w - cw, 1, cw, hh);
+                using (GraphicsPath p = new GraphicsPath())
+                {
+                    int d = 2 * r;
+                    p.AddLine(0, 0, cw - r, 0);
+                    p.AddArc(cw - d, 0, d, d, 270, 90);
+                    p.AddLine(cw, hh, 0, hh);
+                    p.CloseFigure();
+                    SetRegion(corner, (GraphicsPath)p.Clone());
+                }
+                corner.Visible = true;
+                corner.BringToFront();
+                corner.Invalidate();
+            }
+            else corner.Visible = false;
+            // unter der Bildlaufleiste die Spur bis zum Rahmen fortsetzen (unten rechts passend abgerundet)
+            int below = Height - 2 - h;
+            if (sb > 0 && below > 0)
+            {
+                cornerBottom.SetBounds(1 + w - sb, 1 + h, sb, below);
+                SetRegion(cornerBottom, Theme.Round(new Rectangle(-(w - sb), -h, w, Height - 2), r));
+                cornerBottom.Visible = true;
+                cornerBottom.BringToFront();
+                cornerBottom.Invalidate();
+            }
+            else cornerBottom.Visible = false;
+            Invalidate();
+        }
+
+        static void SetRegion(Control c, GraphicsPath p)
+        {
+            Region old = c.Region;
+            c.Region = new Region(p);
+            p.Dispose();
+            if (old != null) old.Dispose();
         }
     }
 
@@ -485,6 +642,29 @@ namespace SyncPilot
         protected override void WndProc(ref Message m)
         {
             base.WndProc(ref m);
+            if ((m.Msg == 0x000F || m.Msg == 0x0005) && IsHandleCreated) // WM_PAINT, WM_SIZE
+            {
+                bool v = VScrollVisible;
+                // Zeilen dazugekommen bzw. gescrollt: Windows verschiebt beim Scrollen das alte Bild, die Zeile, die
+                // bisher unten stand (ohne Trennlinie), braucht jetzt ihre Linie – dann alles neu zeichnen
+                int count = VirtualMode ? VirtualListSize : Items.Count;
+                int topIndex = m.Msg == 0x000F && View == View.Details ? (int)SendMessage(Handle, 0x1027, IntPtr.Zero, IntPtr.Zero) : lastTopIndex; // LVM_GETTOPINDEX
+                if (count != lastCount || topIndex != lastTopIndex)
+                {
+                    bool redraw = lastCount > 0 || lastTopIndex != topIndex;
+                    lastCount = count;
+                    lastTopIndex = topIndex;
+                    if (redraw) Invalidate();
+                }
+                int rh = RowHeight, hh = HeaderHeight;
+                if (v != lastVScroll || rh != lastRowHeight || hh != lastHeaderHeight)
+                {
+                    lastVScroll = v;
+                    lastRowHeight = rh;
+                    lastHeaderHeight = hh;
+                    if (ScrollBarChanged != null) BeginInvoke((Action)delegate { if (ScrollBarChanged != null) ScrollBarChanged(this, EventArgs.Empty); });
+                }
+            }
             // Der dunkle Windows-Stil zeichnet unter der letzten Zeile senkrechte Spaltenlinien – die freie
             // Fläche danach einfarbig übermalen (hell und dunkel gleich)
             if (m.Msg == 0x000F && View == View.Details && IsHandleCreated)
@@ -514,6 +694,52 @@ namespace SyncPilot
 
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
         struct RECT { public int Left, Top, Right, Bottom; }
+
+        /// <summary>Hintergrund der Spaltenköpfe, wie auf der Seite „Aufgaben“.</summary>
+        public static Color HeadBg { get { return TaskListHeader.HeadBg; } }
+
+        /// <summary>Weiße Luft unter dem Spaltenkopf (gleich viel wie unter der letzten Zeile der Karte).</summary>
+        public static int HeaderGap { get { return Theme.P(4); } }
+
+        /// <summary>Höhe der Spaltenköpfe in Pixeln (0 = unbekannt).</summary>
+        public int HeaderHeight
+        {
+            get
+            {
+                if (!IsHandleCreated || View != View.Details) return 0;
+                try
+                {
+                    IntPtr header = SendMessage(Handle, 0x101F, IntPtr.Zero, IntPtr.Zero); // LVM_GETHEADER
+                    RECT hr;
+                    if (header != IntPtr.Zero && GetWindowRect(header, out hr)) return hr.Bottom - hr.Top;
+                }
+                catch { }
+                return 0;
+            }
+        }
+
+        /// <summary>Senkrechte Bildlaufleiste sichtbar?</summary>
+        public bool VScrollVisible { get { return IsHandleCreated && (GetWindowLong(Handle, -16) & 0x00200000) != 0; } }
+
+        /// <summary>Die senkrechte Bildlaufleiste ist erschienen oder verschwunden bzw. die Zeilenhöhe ist bekannt geworden.</summary>
+        public event EventHandler ScrollBarChanged;
+        bool lastVScroll;
+        int lastRowHeight, lastHeaderHeight, lastCount, lastTopIndex;
+
+        /// <summary>Zeilenhöhe in Pixeln (0 = noch keine Zeile da).</summary>
+        public int RowHeight
+        {
+            get
+            {
+                try
+                {
+                    int rows = VirtualMode ? VirtualListSize : Items.Count;
+                    if (!IsHandleCreated || View != View.Details || rows == 0) return 0;
+                    return GetItemRect(0).Height;
+                }
+                catch { return 0; }
+            }
+        }
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
@@ -676,7 +902,7 @@ namespace SyncPilot
                 if (x >= r.Left && x < r.Right)
                 {
                     string t = Columns[i].Text;
-                    SetTip("h" + i, Cut(t, Theme.Bold, r.Right - r.Left) ? t : null);
+                    SetTip("h" + i, Cut(t, Theme.Small, r.Right - r.Left) ? t : null);
                     return;
                 }
             }
@@ -728,6 +954,30 @@ namespace SyncPilot
                     try { owner.HeaderHover(m.HWnd, -1); } catch { }
                 }
                 base.WndProc(ref m);
+                // HDM_LAYOUT: Spaltenköpfe so hoch wie auf der Seite „Aufgaben“ (34 × Skalierung) statt der Höhe aus der
+                // Schrift. HDLAYOUT = { RECT* prc; WINDOWPOS* pwpos }; cy im WINDOWPOS setzen und den restlichen Bereich
+                // für die Zeilen (prc->top) entsprechend verschieben.
+                if (m.Msg == 0x1205 && m.LParam != IntPtr.Zero)
+                {
+                    try
+                    {
+                        IntPtr prc = System.Runtime.InteropServices.Marshal.ReadIntPtr(m.LParam);
+                        IntPtr pwpos = System.Runtime.InteropServices.Marshal.ReadIntPtr(m.LParam, IntPtr.Size);
+                        if (prc != IntPtr.Zero && pwpos != IntPtr.Zero)
+                        {
+                            int offY = 2 * IntPtr.Size + 4, offCy = 2 * IntPtr.Size + 12;
+                            int y = System.Runtime.InteropServices.Marshal.ReadInt32(pwpos, offY);
+                            int cy = System.Runtime.InteropServices.Marshal.ReadInt32(pwpos, offCy);
+                            int want = Theme.P(34) + HeaderGap;
+                            if (cy > 0 && cy < want)
+                            {
+                                System.Runtime.InteropServices.Marshal.WriteInt32(pwpos, offCy, want);
+                                System.Runtime.InteropServices.Marshal.WriteInt32(prc, 4, y + want); // RECT.top
+                            }
+                        }
+                    }
+                    catch { }
+                }
             }
         }
 
@@ -763,11 +1013,16 @@ namespace SyncPilot
 
         protected override void OnDrawColumnHeader(DrawListViewColumnHeaderEventArgs e)
         {
-            using (SolidBrush b = new SolidBrush(Theme.Surface2)) e.Graphics.FillRectangle(b, e.Bounds);
-            using (Pen p = new Pen(Theme.Border)) e.Graphics.DrawLine(p, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
-            Rectangle r = new Rectangle(e.Bounds.X + Theme.P(12), e.Bounds.Y, e.Bounds.Width - Theme.P(20), e.Bounds.Height);
+            // wie der Spaltenkopf auf der Seite „Aufgaben“: leicht grau, Namen grau in kleiner Schrift
+            // unter der Linie ein schmaler weißer Streifen: gleiche Luft über der ersten Zeile wie unter der letzten
+            int gap = HeaderGap;
+            Rectangle head = new Rectangle(e.Bounds.X, e.Bounds.Y, e.Bounds.Width, Math.Max(1, e.Bounds.Height - gap));
+            using (SolidBrush b = new SolidBrush(HeadBg)) e.Graphics.FillRectangle(b, head);
+            using (SolidBrush b = new SolidBrush(Theme.Surface)) e.Graphics.FillRectangle(b, e.Bounds.X, head.Bottom, e.Bounds.Width, e.Bounds.Bottom - head.Bottom);
+            using (Pen p = new Pen(Theme.Border)) e.Graphics.DrawLine(p, head.Left, head.Bottom - 1, head.Right, head.Bottom - 1);
+            Rectangle r = new Rectangle(head.X + Theme.P(12), head.Y, head.Width - Theme.P(20), head.Height);
             TextFormatFlags al = e.Header.TextAlign == HorizontalAlignment.Right ? TextFormatFlags.Right : TextFormatFlags.Left;
-            Theme.DrawText(e.Graphics, e.Header.Text, Theme.Bold, r, Theme.TextDim, al);
+            Theme.DrawText(e.Graphics, e.Header.Text, Theme.Small, r, Theme.TextDim, al);
         }
 
         protected override void OnDrawItem(DrawListViewItemEventArgs e)
@@ -779,8 +1034,11 @@ namespace SyncPilot
             bool sel = e.Item.Selected;
             Color bg = sel ? Theme.SelBg : Theme.Surface;
             using (SolidBrush b = new SolidBrush(bg)) e.Graphics.FillRectangle(b, e.Bounds);
-            using (Pen p = new Pen(Theme.Blend(Theme.Surface, Theme.Border, 0.6f)))
-                e.Graphics.DrawLine(p, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+            // Trennlinie nur zwischen den Zeilen: nicht unter der letzten Zeile und nicht unter der untersten sichtbaren
+            // (die Liste ist genau Kopf plus ganze Zeilen hoch, darunter folgt gleich der Rahmen der Karte)
+            if (e.ItemIndex < (VirtualMode ? VirtualListSize : Items.Count) - 1 && e.Bounds.Bottom < ClientSize.Height)
+                using (Pen p = new Pen(Theme.Blend(Theme.Surface, Theme.Border, 0.6f)))
+                    e.Graphics.DrawLine(p, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
             if (sel && e.ColumnIndex == 0)
                 using (SolidBrush ab = new SolidBrush(Theme.Accent))
                     e.Graphics.FillRectangle(ab, e.Bounds.X, e.Bounds.Y + Theme.P(8), Theme.P(3), Math.Max(2, e.Bounds.Height - Theme.P(16)));
