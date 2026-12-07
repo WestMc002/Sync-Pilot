@@ -2381,10 +2381,14 @@ function Test-Installer {
   if (-not (Get-Process -Id $Installer -ErrorAction SilentlyContinue)) { $script:endConfirmed = $true; return $false }
   if ($InstallerStart -ne 0) {
     $t = Get-StartTicks ([IntPtr]::Zero) $Installer
-    if ($t -ne 0 -and $t -ne $InstallerStart) { $script:endConfirmed = $true; return $false }
-    return $true
+    if ($t -ne 0) {
+      if ($t -ne $InstallerStart) { $script:endConfirmed = $true; return $false }
+      return $true
+    }
+    # Startzeit jetzt nicht mehr lesbar: nicht vergleichbar, also wie unten ungeklaert (Frist bzw. Lebenszeichen)
   }
-  # Identitaet ungeklaert (kein Handle, keine Startzeit): Ein Prozess mit dieser ID beweist nichts. Dann zaehlt nur
+  # Identitaet ungeklaert (kein Handle, Startzeiten nicht vergleichbar, auch wenn die erste Startzeit lesbar war):
+  # Ein Prozess mit dieser ID beweist nichts. Dann zaehlt nur
   # noch die Ergebnisdatei dieses Versuchs (oben) oder das Lebenszeichen des erhoehten Skripts im geschuetzten
   # Arbeitsordner (Abweichung Sync Pilot, weil das Update bis zu 30 Minuten auf Abgleiche wartet): weiter warten,
   # solange es hoechstens 2 Minuten alt ist. Ohne Lebenszeichen endet das Warten nach 2 Minuten, und ohne Ergebnis
