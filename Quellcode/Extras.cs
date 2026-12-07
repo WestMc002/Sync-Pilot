@@ -12,6 +12,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Threading;
+using System.Runtime.InteropServices;
 
 namespace SyncPilot
 {
@@ -124,6 +125,31 @@ namespace SyncPilot
             catch { return false; } // z. B. Startzeit eines fremden Prozesses nicht lesbar: als belegt werten
         }
 
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern IntPtr OpenProcess(int access, bool inherit, int id);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GetProcessTimes(IntPtr h, out long creation, out long exit, out long kernel, out long user);
+        [DllImport("kernel32.dll")]
+        static extern bool CloseHandle(IntPtr h);
+
+        /// <summary>
+        /// Startzeit eines Prozesses (UTC-Ticks), 0 = nicht lesbar. Über PROCESS_QUERY_LIMITED_INFORMATION: geht anders
+        /// als Process.StartTime auch bei Prozessen mit Administratorrechten (Process.StartTime verlangt vollen Zugriff).
+        /// </summary>
+        static long StartTicks(int id)
+        {
+            IntPtr h = OpenProcess(0x1000, false, id);
+            if (h == IntPtr.Zero) return 0;
+            try
+            {
+                long c, e, k, u;
+                if (!GetProcessTimes(h, out c, out e, out k, out u) || c == 0) return 0;
+                return DateTime.FromFileTimeUtc(c).Ticks;
+            }
+            catch { return 0; }
+            finally { CloseHandle(h); }
+        }
+
         static bool OrphanedHere(Process self, string user, string pid, string start)
         {
             int id;
@@ -138,9 +164,17 @@ namespace SyncPilot
                 catch (ArgumentException) { return true; } // Prozess läuft nicht mehr
                 using (other)
                 {
-                    if (other.HasExited) return true;
-                    // wiederverwendete Prozess-ID: andere Startzeit = nicht der Prozess, der die Sperre angelegt hat
-                    return other.StartTime.ToUniversalTime().Ticks != ticks;
+                    // Die Prozess-ID gehört inzwischen einem anderen Programm (Windows vergibt IDs schnell neu):
+                    // verwaist. Der Name kommt aus der Prozessliste und ist auch ohne Zugriffsrechte lesbar.
+                    string own = Path.GetFileNameWithoutExtension(self.MainModule.FileName);
+                    string name = null;
+                    try { name = other.ProcessName; } catch { }
+                    if (name != null && !name.Equals(own, StringComparison.OrdinalIgnoreCase)) return true;
+                    // ein Sync-Pilot-Prozess (bzw. Name unbekannt): über die Startzeit unterscheiden, ob es noch der
+                    // Prozess ist, der die Sperre angelegt hat (wiederverwendete Prozess-ID = andere Startzeit)
+                    long t = StartTicks(id);
+                    if (t != 0) return t != ticks;
+                    return false; // nicht prüfbar: im Zweifel belegt (dann gilt die Frist von StaleHours)
                 }
             }
             // ältere Sperrdatei ohne Prozessangaben: nur bei gleichem Konto und ohne anderen Sync-Pilot-Prozess
@@ -153,6 +187,16 @@ namespace SyncPilot
                 q.Dispose();
             }
             return !others;
+        }
+
+        /// <summary>
+        /// Wer sperrt diese Aufgabe gerade (z. B. „PC2 (seit 07.12.2026 23:10)“), null = frei, verwaist, keine
+        /// Sperrdatei oder von diesem Programm selbst. Für die Statusanzeige; liest im Netzwerk, also nicht im UI-Thread.
+        /// </summary>
+        public static string OwnerOf(SyncJob job)
+        {
+            string p = PathOf(job);
+            return p == null ? null : Owner(p);
         }
 
         /// <summary>Vor der Analyse: wirft SyncException, wenn gerade ein anderer PC diese Aufgabe abgleicht.</summary>

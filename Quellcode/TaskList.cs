@@ -413,6 +413,7 @@ namespace SyncPilot
             // Status
             if (Job.Disabled) { stText = Ui.Get(TextId.Disabled); stFg = Theme.Neutral; stBg = Theme.NeutralBg; }
             if (owner.IsRunningNow(Job)) { stText = Ui.Get(TextId.RunningNow); stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
+            else if (owner.LockedByNow(Job) != null) { stText = Ui.Get(TextId.LockedNow); stFg = Theme.Warn; stBg = Theme.WarnBg; }
             int maxChip = st.Width;
             string chip = stText;
             while (chip.Length > 3 && Theme.ChipWidth(g, chip, Theme.Small) > maxChip) chip = chip.Substring(0, chip.Length - 2) + "…";

@@ -215,7 +215,10 @@ For experts (per job)
     orphaned immediately if the Sync Pilot process that created it is no
     longer running (e.g. after a crash). As with Easy2Sync, only the
     existence of the file counts - so both programs lock each other if
-    they use the same file.
+    they use the same file. If a job is currently locked by another PC or
+    program, the "Jobs" page shows the status "Locked" (checked about
+    every 15 seconds); who holds the lock and since when is shown on the
+    job's page.
   Command before and after copying: runs with cmd.exe (e.g. net stop mysql
     or "C:\Scripts\Done.bat"), output and exit code are shown in the log.
     Join several commands with " & ". Variables: %SYNCPILOT_A%,

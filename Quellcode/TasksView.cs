@@ -110,6 +110,7 @@ namespace SyncPilot
             TasksView.Status(Last, out stText, out stFg, out stBg);
             if (Job.Disabled) { stText = Ui.Get(TextId.Disabled); stFg = Theme.Neutral; stBg = Theme.NeutralBg; }
             if (owner.IsRunningNow(Job)) { stText = Ui.Get(TextId.RunningNow); stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
+            else if (owner.LockedByNow(Job) != null) { stText = Ui.Get(TextId.LockedNow); stFg = Theme.Warn; stBg = Theme.WarnBg; }
 
             int d = Theme.P(36), ix = Theme.P(14), iy = (Height - d) / 2;
             bool ok = TasksView.StatusKind(Last) <= 1;
@@ -351,6 +352,9 @@ namespace SyncPilot
                     Invalidate(true);
                 }
             }
+            // Sperrdateien (Abgleich auf einem anderen PC oder in einem anderen Programm): etwa alle 15 Sekunden im
+            // Hintergrund nachsehen, weil sie oft im Netzwerk liegen
+            if (ticks % 105 == 0) ScanLocks();
             if (++ticks % 60 == 0 && !busy)
             {
                 DateTime s = Store.HistoryStamp();
@@ -397,6 +401,48 @@ namespace SyncPilot
         }
 
         string runSig = "";
+        Dictionary<string, string> lockedBy = new Dictionary<string, string>();
+        int lockScan;
+
+        /// <summary>Gesperrt von einem anderen PC bzw. Programm (Text „PC (seit …)“), sonst null.</summary>
+        public string LockedByNow(SyncJob job)
+        {
+            string who;
+            return lockedBy.TryGetValue(job.Id, out who) ? who : null;
+        }
+
+        void ScanLocks()
+        {
+            List<SyncJob> jobs = Main.Jobs.Where(j => !string.IsNullOrEmpty(j.LockFile) && !j.Disabled).ToList();
+            if (jobs.Count == 0) { if (lockedBy.Count > 0) { lockedBy = new Dictionary<string, string>(); Invalidate(true); } return; }
+            if (Interlocked.Exchange(ref lockScan, 1) == 1) return;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                Dictionary<string, string> found = new Dictionary<string, string>();
+                try
+                {
+                    foreach (SyncJob j in jobs)
+                    {
+                        string who = null;
+                        try { who = LockFiles.OwnerOf(j); } catch { }
+                        if (who != null) found[j.Id] = who;
+                    }
+                }
+                finally { Interlocked.Exchange(ref lockScan, 0); }
+                try
+                {
+                    if (IsDisposed || !IsHandleCreated) return;
+                    BeginInvoke((Action)delegate
+                    {
+                        string before = string.Join("|", lockedBy.OrderBy(k => k.Key).Select(k => k.Key + "=" + k.Value).ToArray());
+                        string after = string.Join("|", found.OrderBy(k => k.Key).Select(k => k.Key + "=" + k.Value).ToArray());
+                        lockedBy = found;
+                        if (before != after) Invalidate(true);
+                    });
+                }
+                catch { }
+            });
+        }
 
         public bool IsRunningNow(SyncJob job)
         {

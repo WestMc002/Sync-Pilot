@@ -219,7 +219,10 @@ Für Profis (je Aufgabe)
     diesem PC gilt sofort als verwaist, wenn der Sync-Pilot-Prozess, der sie
     angelegt hat, nicht mehr läuft (z. B. nach einem Absturz). Wie bei Easy2Sync
     zählt nur, ob die Datei existiert – beide Programme sperren sich also
-    gegenseitig, wenn sie dieselbe Datei verwenden.
+    gegenseitig, wenn sie dieselbe Datei verwenden. Ist eine Aufgabe gerade
+    von einem anderen PC oder Programm gesperrt, zeigt die Seite "Aufgaben"
+    beim Status "Gesperrt" (wird etwa alle 15 Sekunden geprüft); wer sperrt
+    und seit wann, steht auf der Seite der Aufgabe.
   Befehl vor und nach dem Kopieren: läuft mit cmd.exe (z. B. net stop mysql
     oder "C:\Skripte\Fertig.bat"), Ausgabe und Rückgabewert stehen im
     Protokoll. Mehrere Befehle mit " & " verbinden. Variablen:
