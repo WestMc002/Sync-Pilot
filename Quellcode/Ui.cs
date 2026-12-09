@@ -204,6 +204,10 @@ namespace SyncPilot
         RowHeightCompact,
         RowHeightNormal,
         RowHeightLarge,
+        TipSortName,
+        TipSortView,
+        SortedNameAsc,
+        SortedNameDesc,
         SetExplorer,
         SetExplorerDesc,
         SecImport,
@@ -1829,6 +1833,14 @@ namespace SyncPilot
             { TextId.RowHeightCompact, new Translation("Kompakt", "Compact") },
             { TextId.RowHeightNormal, new Translation("Normal", "Normal") },
             { TextId.RowHeightLarge, new Translation("Groß", "Large") },
+            { TextId.TipSortName, new Translation(
+                "Nach Name sortieren (erneut klicken: umgekehrt). Die Reihenfolge lässt sich danach weiter per Ziehen ändern.",
+                "Sort by name (click again: reverse). You can still change the order by dragging afterwards.") },
+            { TextId.TipSortView, new Translation(
+                "Ansicht nach {0} sortieren (erneut klicken: umgekehrt, ein drittes Mal: eigene Reihenfolge)",
+                "Sort the view by {0} (click again: reverse, a third time: your own order)") },
+            { TextId.SortedNameAsc, new Translation("Liste sortiert: Name (A–Z).", "List sorted: name (A–Z).") },
+            { TextId.SortedNameDesc, new Translation("Liste sortiert: Name (Z–A).", "List sorted: name (Z–A).") },
             { TextId.SetExplorer, new Translation("Im Rechtsklickmenü von Ordnern", "In the right-click menu of folders") },
             { TextId.SetExplorerDesc, new Translation(
                 "Rechtsklick auf Ordner A › Sync Pilot › „Als Ordner A wählen“, dann Rechtsklick auf Ordner B › „Mit … abgleichen“. Unter Windows 11 bei „Weitere Optionen anzeigen“.",

@@ -1206,7 +1206,8 @@ namespace SyncPilot
             r["version"] = Ui.DisplayVersion; // Anzeige nur Haupt.Neben
             r["pc"] = Environment.MachineName; // Info: "Verbunden mit"
             r["year"] = DateTime.Now.Year;
-            r["jobs"] = list;
+            r["jobs"] = list; // in der eigenen Reihenfolge (wie im Fenster)
+            r["groups"] = TaskOrder.Ordered(jobs.Select(TaskOrder.KeyOf)); // Reihenfolge der Gruppen ("" = ohne Gruppe)
             r["groupRun"] = GroupRun.Info();
             return WebResponse_.Json(r);
         }

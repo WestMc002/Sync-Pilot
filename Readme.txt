@@ -299,7 +299,17 @@ Job list: tiles, list, groups, filters
   shows them again (remembered).
   At the top right, switch between tiles and compact list (remembered).
   The list shows name, folders (or labels like "PC ⇄ NAS"), status and
-  last run; a click on a column header sorts.
+  last run.
+  Order: jobs are kept in your own order, which Sync Pilot saves (also
+  used on the phone). Drag a job (or all selected ones) to another
+  place; a line shows where it will go. Drag whole groups by their
+  header. A click on "Name" sorts the list permanently by name (A–Z,
+  again Z–A); afterwards you can still change the order by dragging.
+  The arrow at "Name" is shown only while the order matches the
+  sorting. A click on "Folders", "Status" or "Last run" only sorts the view
+  (again: reverse, a third time: back to your own order). On the first
+  start of version 1.145 or later, the jobs are sorted alphabetically
+  once, as the list looked before.
   In front of the folders, tiles, list and phone page show the
   connection: "Local" (also USB), "SMB" (network share or network drive),
   "FTP", "FTPS" or "SFTP". Encrypted connections have a lock behind the
@@ -311,7 +321,8 @@ Job list: tiles, list, groups, filters
   different groups. If there are no groups yet, "Grouped" optionally
   creates them from names like "Sync PC <-> NAS (Documents)".
   Moving: drag a job (or all selected ones) with the mouse onto a group
-  header or onto a job of the other group.
+  header (it is placed there alphabetically) or to a specific place
+  between the jobs of the other group.
   Or right-click > "Move to group" > existing group, "No group" or "New
   group …" (applies to all selected jobs).
   Filters: All, Scheduled (also start on events), Errors / conflicts, Not

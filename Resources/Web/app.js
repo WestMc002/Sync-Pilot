@@ -275,6 +275,7 @@
       if (d.pc) $('info-pc').textContent = d.pc;
       $('copyright').textContent = '© ' + (d.year || new Date().getFullYear()) + ' Günther Schoder';
       state.jobs = d.jobs || [];
+      state.groups = d.groups || [];
       state.groupRun = d.groupRun;
       renderGroupRun(d.groupRun);
       renderJobs();
@@ -447,23 +448,28 @@
       box.appendChild(el('div', 'card empty muted', t('noJobMatches')));
       return;
     }
-    var byName = function (a, b) { return a.name.localeCompare(b.name, LANG, { sensitivity: 'base' }); };
+    // Aufgaben und Gruppen in der eigenen Reihenfolge wie im Programm (die Liste kommt schon so vom Server)
     var grouped = state.jobs.some(function (j) { return j.group; });
     if (!grouped) {
       var all = el('div', 'card group');
-      shown.slice().sort(byName).forEach(function (j) { all.appendChild(jobRow(j)); });
+      shown.forEach(function (j) { all.appendChild(jobRow(j)); });
       box.appendChild(all);
       return;
     }
     var names = [];
     shown.forEach(function (j) { if (names.indexOf(j.group) < 0) names.push(j.group); });
+    var order = state.groups || [];
     names.sort(function (a, b) {
+      var ia = order.indexOf(a), ib = order.indexOf(b);
+      if (ia >= 0 && ib >= 0) return ia - ib;
+      if (ia >= 0) return -1;
+      if (ib >= 0) return 1;
       if (!a) return 1;
       if (!b) return -1;
       return a.localeCompare(b, LANG, { sensitivity: 'base' });
     });
     names.forEach(function (g) {
-      var js = shown.filter(function (j) { return j.group === g; }).sort(byName);
+      var js = shown.filter(function (j) { return j.group === g; });
       var label = g || t('noGroup');
       var closed = state.collapsed.indexOf(label) >= 0;
       var card = el('section', 'card group' + (closed ? ' closed' : ''));

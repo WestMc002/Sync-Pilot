@@ -50,6 +50,16 @@ namespace SyncPilot
         /// <summary>Solange ein Abgleich oder eine Analyse läuft, geht der Rechner nicht von selbst in den Standby. Standard: an.</summary>
         [XmlElement("StandbyVerhindern")]
         public bool PreventSleep = true;
+        /// <summary>
+        /// Eigene Reihenfolge der Gruppen (per Ziehen bzw. „Nach Name sortieren“ festgelegt); "" = „Ohne Gruppe“.
+        /// Gruppen, die hier fehlen, folgen alphabetisch, „Ohne Gruppe“ zuletzt. Die Reihenfolge der Aufgaben
+        /// selbst ist die Reihenfolge in der Aufgabendatei.
+        /// </summary>
+        [XmlArray("Gruppenreihenfolge")]
+        public List<string> GroupOrder = new List<string>();
+        /// <summary>1 = Aufgaben haben eine eigene Reihenfolge (beim ersten Start einmal alphabetisch sortiert).</summary>
+        [XmlElement("ReihenfolgeVersion")]
+        public int TaskOrderVersion;
         /// <summary>Zugeklappte Gruppen.</summary>
         public List<string> CollapsedGroups = new List<string>();
         /// <summary>Beim Start auf GitHub nach einer neuen Version sehen (höchstens einmal täglich).</summary>
@@ -117,6 +127,7 @@ namespace SyncPilot
                     {
                         AppSettings s = (AppSettings)new XmlSerializer(typeof(AppSettings)).Deserialize(fs);
                         if (s.WebSessions == null) s.WebSessions = new List<string>();
+                        if (s.GroupOrder == null) s.GroupOrder = new List<string>();
                         if (s.WebPort <= 0 || s.WebPort > 65535) s.WebPort = 8090;
                         return s;
                     }

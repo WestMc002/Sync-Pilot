@@ -71,7 +71,7 @@ namespace SyncPilot
                 TaskDrag.Begin(this, owner, Job);
             };
             MouseUp += delegate { down = false; };
-            TaskDrag.Target(this, owner, delegate { return TasksView.GroupOf(Job); });
+            TaskDrag.Target(this, owner);
             // Menü der Aufgabe: Rechtsklick auf die Karte (an der Mausposition)
             MouseUp += delegate (object s, MouseEventArgs e)
             {
@@ -172,8 +172,16 @@ namespace SyncPilot
         readonly TaskListHeader listHead;
         string chip = "all";
         TaskRow anchorRow;
-        public int SortColumn;
+        /// <summary>
+        /// -1 = eigene Reihenfolge (per Ziehen bzw. „Nach Name sortieren“ festgelegt, gespeichert); sonst eine
+        /// vorübergehende Ansicht nach Ordner, Status oder Zuletzt (erneut klicken: umgekehrt, ein drittes Mal: zurück).
+        /// </summary>
+        public int SortColumn = -1;
+        readonly Panel dropLine;
+        int dropIndex = -1;
         public bool SortDesc;
+        /// <summary>Eigene Reihenfolge entspricht dem Namen: 1 = A–Z, -1 = Z–A, 0 = nein (Sortierpfeil am Namen).</summary>
+        public int NameOrder { get; private set; }
         static readonly ModernToolTip BarTip = new ModernToolTip();
         readonly System.Windows.Forms.Timer timer;
         List<HistoryEntry> history;
@@ -212,6 +220,13 @@ namespace SyncPilot
             list.BackColor = Theme.Bg;
             list.HandleCreated += delegate { Theme.DarkScroll(list); };
             list.Resize += delegate { LayoutCards(); };
+            // Reihenfolge per Ziehen: Linie an der Einfügestelle; auch die freie Fläche der Liste nimmt Abgelegtes an
+            dropLine = new Panel();
+            dropLine.BackColor = Theme.Accent;
+            dropLine.Visible = false;
+            list.Controls.Add(dropLine);
+            TaskDrag.Target(list, this);
+            TaskDrag.Target(dropLine, this);
             // Luft über der ersten bzw. unter der letzten Zeile ist getönt, wenn dort eine Gruppenzeile steht –
             // das hängt von der Bildlaufposition ab, deshalb beim Scrollen neu zeichnen
             list.Scroll += delegate { InvalidateGaps(); };
@@ -514,6 +529,8 @@ namespace SyncPilot
 
         IEnumerable<SyncJob> Sorted(IEnumerable<SyncJob> jobs)
         {
+            // eigene Reihenfolge: wie in der Aufgabendatei (jobs kommt schon in dieser Reihenfolge)
+            if (SortColumn < 0) return jobs.ToList();
             IOrderedEnumerable<SyncJob> o;
             switch (SortColumn)
             {
@@ -540,8 +557,8 @@ namespace SyncPilot
             selected.IntersectWith(shown.Select(j => j.Id));
             if (grouped)
             {
-                List<string> groups = shown.Select(GroupOf).Distinct(StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(g => g == NoGroup ? 1 : 0).ThenBy(g => g, StringComparer.CurrentCultureIgnoreCase).ToList();
+                // Gruppen in der eigenen Reihenfolge (Ziehen bzw. „Nach Name sortieren“)
+                List<string> groups = TaskOrder.Ordered(shown.Select(TaskOrder.KeyOf)).Select(TaskOrder.Display).ToList();
                 foreach (string g in groups)
                 {
                     List<SyncJob> js = shown.Where(j => string.Equals(GroupOf(j), g, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -554,6 +571,8 @@ namespace SyncPilot
                 }
             }
             else foreach (SyncJob j in Sorted(shown)) items.Add(MakeItem(j, lm));
+            NameOrder = TaskOrder.IsNameSorted(Main.Jobs, true) ? 1 : TaskOrder.IsNameSorted(Main.Jobs, false) ? -1 : 0;
+            if (listHead != null) listHead.Invalidate();
             foreach (Control c in items) list.Controls.Add(c);
             list.BackColor = lm ? Theme.Surface : Theme.Bg;
             list.ResumeLayout();
@@ -717,8 +736,6 @@ namespace SyncPilot
 
         public string DropGroup { get; private set; }
 
-        public bool CanDragGroups { get { return Grouped; } }
-
         /// <summary>Gezogen werden alle ausgewählten Aufgaben, wenn die gezogene dazugehört, sonst nur sie.</summary>
         public string[] DragIds(SyncJob job)
         {
@@ -749,6 +766,212 @@ namespace SyncPilot
             list.AutoScrollPosition = new Point(0, y);
         }
 
+        // ---------- Reihenfolge per Ziehen ----------
+
+        static SyncJob JobOf(Control c)
+        {
+            TaskRow r = c as TaskRow;
+            if (r != null) return r.Job;
+            TaskCard k = c as TaskCard;
+            return k != null ? k.Job : null;
+        }
+
+        /// <summary>Ziehen beendet (abgelegt oder abgebrochen): Markierungen weg.</summary>
+        public void EndDrag()
+        {
+            dropIndex = -1;
+            dropLine.Visible = false;
+            SetDropGroup(null);
+        }
+
+        /// <summary>Maus hat ein Steuerelement der Liste verlassen (gleich danach meldet sich meist das nächste).</summary>
+        public void DragLeft()
+        {
+            Point p = list.PointToClient(Control.MousePosition);
+            if (!list.ClientRectangle.Contains(p)) EndDrag();
+        }
+
+        void ShowDropLine(int y)
+        {
+            int h = Math.Max(2, Theme.P(2));
+            dropLine.SetBounds(Theme.P(8), Math.Max(0, Math.Min(list.ClientSize.Height - h, y - h / 2)), Math.Max(10, list.ClientSize.Width - Theme.P(16)), h);
+            dropLine.Visible = true;
+            dropLine.BringToFront();
+        }
+
+        /// <summary>
+        /// Während des Ziehens: Einfügestelle bestimmen und zeigen. Aufgaben: zwischen zwei Einträgen (Linie) oder
+        /// auf einem Gruppenkopf (in diese Gruppe, abgerundete Fläche). Gruppen: vor bzw. nach einer anderen Gruppe.
+        /// </summary>
+        public bool DragOverAt(Point screen, string[] ids, string group)
+        {
+            if (items.Count == 0 || (ids == null && group == null)) { EndDrag(); return false; }
+            Point p = list.PointToClient(screen);
+            if (ids != null)
+            {
+                foreach (Control c in items)
+                {
+                    TaskGroupHeader h = c as TaskGroupHeader;
+                    if (h != null && p.Y >= h.Top && p.Y < h.Bottom)
+                    {
+                        dropIndex = -1;
+                        dropLine.Visible = false;
+                        SetDropGroup(h.Group);
+                        return true;
+                    }
+                }
+                SetDropGroup(null);
+                int k = items.Count;
+                for (int i = 0; i < items.Count; i++)
+                    if (p.Y < items[i].Top + items[i].Height / 2) { k = i; break; }
+                dropIndex = k;
+                ShowDropLine(k < items.Count ? items[k].Top : items[items.Count - 1].Bottom);
+                return true;
+            }
+            // ganze Gruppe: Blöcke aus Gruppenkopf und seinen Einträgen
+            SetDropGroup(null);
+            List<int> heads = new List<int>();
+            for (int i = 0; i < items.Count; i++) if (items[i] is TaskGroupHeader) heads.Add(i);
+            if (heads.Count == 0) { EndDrag(); return false; }
+            for (int n = 0; n < heads.Count; n++)
+            {
+                int start = heads[n], end = n + 1 < heads.Count ? heads[n + 1] : items.Count;
+                int top = items[start].Top, bottom = items[end - 1].Bottom;
+                if (p.Y < bottom || n == heads.Count - 1)
+                {
+                    bool before = p.Y < (top + bottom) / 2;
+                    dropIndex = before ? start : end;
+                    ShowDropLine(before ? top : bottom);
+                    return true;
+                }
+            }
+            EndDrag();
+            return false;
+        }
+
+        /// <summary>Abgelegt: an der zuletzt gezeigten Stelle einfügen und sofort speichern.</summary>
+        public void DropAt(string[] ids, string group)
+        {
+            string into = DropGroup;
+            int k = dropIndex;
+            EndDrag();
+            if (ids != null)
+            {
+                if (into != null) MoveToGroup(ids, into);
+                else if (k >= 0) MoveJobs(ids, k);
+            }
+            else if (group != null && k >= 0) MoveGroupTo(group, k);
+        }
+
+        /// <summary>
+        /// Aufgaben an die Stelle k der Anzeige verschieben (ggf. in eine andere Gruppe). Was gerade zu sehen ist,
+        /// wird die neue eigene Reihenfolge (auch wenn die Ansicht vorher nach einer anderen Spalte sortiert war);
+        /// ausgeblendete bzw. zugeklappte Aufgaben behalten ihren Platz.
+        /// </summary>
+        void MoveJobs(string[] ids, int k)
+        {
+            bool grouped = Grouped;
+            HashSet<string> idset = new HashSet<string>(ids);
+            List<SyncJob> disp = items.Select(JobOf).Where(j => j != null).ToList();
+            List<SyncJob> moving = disp.Where(j => idset.Contains(j.Id)).ToList();
+            if (moving.Count == 0) return;
+            // Zielgruppe: Gruppe des Eintrags direkt über der Einfügestelle (Gruppenkopf oder nicht gezogene Aufgabe)
+            string targetGroup = null;
+            if (grouped)
+            {
+                for (int i = Math.Min(k, items.Count) - 1; i >= 0 && targetGroup == null; i--)
+                {
+                    TaskGroupHeader h = items[i] as TaskGroupHeader;
+                    if (h != null) { targetGroup = h.Group; break; }
+                    SyncJob j = JobOf(items[i]);
+                    if (j != null && !idset.Contains(j.Id)) targetGroup = GroupOf(j);
+                }
+                for (int i = k; i < items.Count && targetGroup == null; i++)
+                {
+                    TaskGroupHeader h = items[i] as TaskGroupHeader;
+                    if (h != null) { targetGroup = h.Group; break; }
+                    SyncJob j = JobOf(items[i]);
+                    if (j != null && !idset.Contains(j.Id)) targetGroup = GroupOf(j);
+                }
+            }
+            // gleicher Name in der Zielgruppe ist nicht erlaubt: diese bleiben, wo sie sind
+            List<string> skipped = new List<string>();
+            if (targetGroup != null)
+            {
+                string key = TaskOrder.KeyOfDisplay(targetGroup);
+                foreach (SyncJob j in moving.ToList())
+                {
+                    if (string.Equals(GroupOf(j), targetGroup, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (Main.Jobs.Any(o => o != j && !moving.Contains(o) && string.Equals(o.Name, j.Name, StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(TaskOrder.KeyOf(o), key, StringComparison.OrdinalIgnoreCase)))
+                    { skipped.Add(j.Name); moving.Remove(j); }
+                }
+            }
+            if (moving.Count > 0)
+            {
+                // Anker: erste nicht gezogene Aufgabe ab der Einfügestelle (in derselben Gruppe)
+                SyncJob before = null;
+                for (int i = k; i < items.Count; i++)
+                {
+                    if (grouped && items[i] is TaskGroupHeader) break;
+                    SyncJob j = JobOf(items[i]);
+                    if (j != null && !moving.Contains(j)) { before = j; break; }
+                }
+                List<SyncJob> rest = disp.Where(j => !moving.Contains(j)).ToList();
+                int pos;
+                if (before != null) pos = rest.IndexOf(before);
+                else if (targetGroup != null)
+                {
+                    int last = rest.FindLastIndex(j => string.Equals(GroupOf(j), targetGroup, StringComparison.OrdinalIgnoreCase));
+                    pos = last >= 0 ? last + 1 : rest.Count;
+                }
+                else pos = rest.Count;
+                rest.InsertRange(pos, moving);
+                int changed = 0;
+                if (targetGroup != null)
+                {
+                    string key = TaskOrder.KeyOfDisplay(targetGroup);
+                    foreach (SyncJob j in moving)
+                        if (!string.Equals(GroupOf(j), targetGroup, StringComparison.OrdinalIgnoreCase))
+                        { j.Group = key.Length == 0 ? null : key; changed++; }
+                }
+                // in die Plätze der angezeigten Aufgaben zurückschreiben
+                HashSet<SyncJob> set = new HashSet<SyncJob>(rest);
+                int n = 0;
+                for (int i = 0; i < Main.Jobs.Count && n < rest.Count; i++)
+                    if (set.Contains(Main.Jobs[i])) Main.Jobs[i] = rest[n++];
+                SortColumn = -1;
+                SortDesc = false;
+                if (!Demo.Active) Main.SaveJobs();
+                if (changed > 0)
+                {
+                    AppSettings.Current.CollapsedGroups.RemoveAll(x => string.Equals(x, targetGroup, StringComparison.OrdinalIgnoreCase));
+                    AppSettings.Current.Save();
+                    Main.ShowNotice(changed == 1 ? Ui.Get(TextId.MovedOne, Ui.Quote(targetGroup)) : Ui.Get(TextId.MovedMany, changed, Ui.Quote(targetGroup)), true);
+                }
+            }
+            if (skipped.Count > 0)
+                MessageBox.Show(Ui.Get(TextId.GroupNameExists, Ui.Quote(targetGroup)) + "\n\n" +
+                    string.Join("\n", skipped.Select(x => "• " + x)) + "\n\n" + Ui.Get(TextId.PleaseRenameFirst), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            // erst nach dem Ziehen neu aufbauen (Quelle und Ziel werden dabei ersetzt)
+            BeginInvoke((MethodInvoker)delegate { Rebuild(); });
+        }
+
+        /// <summary>Ganze Gruppe vor den Gruppenkopf an Stelle k (bzw. ans Ende) verschieben.</summary>
+        void MoveGroupTo(string group, int k)
+        {
+            string key = TaskOrder.KeyOfDisplay(group), beforeKey = null;
+            for (int i = k; i < items.Count; i++)
+            {
+                TaskGroupHeader h = items[i] as TaskGroupHeader;
+                if (h != null) { beforeKey = TaskOrder.KeyOfDisplay(h.Group); break; }
+            }
+            if (string.Equals(beforeKey, key, StringComparison.OrdinalIgnoreCase)) return;
+            TaskOrder.MoveGroup(Main.Jobs, key, beforeKey);
+            AppSettings.Current.Save();
+            BeginInvoke((MethodInvoker)delegate { Rebuild(); });
+        }
+
         public void MoveToGroup(string[] ids, string group)
         {
             string target = string.Equals(group, NoGroup, StringComparison.OrdinalIgnoreCase) ? null : group;
@@ -766,7 +989,23 @@ namespace SyncPilot
             }
             if (moved > 0)
             {
-                Main.SaveJobs();
+                // die verschobenen Aufgaben alphabetisch in die Zielgruppe einordnen (vor die erste Aufgabe der
+                // Gruppe mit größerem Namen, sonst ans Ende der Gruppe); die übrige Reihenfolge bleibt
+                StringComparer byName = StringComparer.CurrentCultureIgnoreCase;
+                List<SyncJob> movedJobs = Main.Jobs.Where(x => ids.Contains(x.Id) && string.Equals(GroupOf(x), group, StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(x => x.Name, byName).ToList();
+                Main.Jobs.RemoveAll(movedJobs.Contains);
+                foreach (SyncJob mj in movedJobs)
+                {
+                    int at = Main.Jobs.FindIndex(x => string.Equals(GroupOf(x), group, StringComparison.OrdinalIgnoreCase) && byName.Compare(x.Name, mj.Name) > 0);
+                    if (at < 0)
+                    {
+                        int last = Main.Jobs.FindLastIndex(x => string.Equals(GroupOf(x), group, StringComparison.OrdinalIgnoreCase));
+                        at = last >= 0 ? last + 1 : Main.Jobs.Count;
+                    }
+                    Main.Jobs.Insert(at, mj);
+                }
+                if (!Demo.Active) Main.SaveJobs();
                 // aufgeklappt lassen, damit man sieht, wo die Aufgabe gelandet ist
                 AppSettings.Current.CollapsedGroups.RemoveAll(x => string.Equals(x, group, StringComparison.OrdinalIgnoreCase));
                 AppSettings.Current.TaskGrouped = true;
@@ -780,10 +1019,33 @@ namespace SyncPilot
             BeginInvoke((MethodInvoker)delegate { LoadHistory(); Rebuild(); });
         }
 
+        /// <summary>
+        /// Klick auf einen Spaltenkopf. „Name“ stellt die eigene Reihenfolge dauerhaft um (A–Z, erneut Z–A; danach
+        /// lässt sie sich weiter per Ziehen ändern). Ordner, Status und Zuletzt sortieren nur die Ansicht: erneut
+        /// klicken dreht die Richtung, ein drittes Mal zeigt wieder die eigene Reihenfolge.
+        /// </summary>
         public void SortBy(int col)
         {
-            if (SortColumn == col) SortDesc = !SortDesc;
+            if (col == TaskColumns.Name) { SortByName(); return; }
+            if (SortColumn == col)
+            {
+                if (!SortDesc) SortDesc = true;
+                else { SortColumn = -1; SortDesc = false; }
+            }
             else { SortColumn = col; SortDesc = false; }
+            BeginInvoke((MethodInvoker)delegate { Rebuild(); });
+        }
+
+        /// <summary>Eigene Reihenfolge dauerhaft nach Name (A–Z; ist sie schon A–Z, dann Z–A), Gruppen ebenso.</summary>
+        public void SortByName()
+        {
+            bool asc = !TaskOrder.IsNameSorted(Main.Jobs, true);
+            TaskOrder.SortByName(Main.Jobs, asc);
+            if (!Demo.Active) Main.SaveJobs();
+            AppSettings.Current.Save();
+            SortColumn = -1;
+            SortDesc = false;
+            Main.ShowNotice(Ui.Get(asc ? TextId.SortedNameAsc : TextId.SortedNameDesc), true);
             BeginInvoke((MethodInvoker)delegate { Rebuild(); });
         }
 

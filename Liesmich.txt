@@ -307,7 +307,18 @@ Aufgabenliste: Kacheln, Liste, Gruppen, Filter
   sie aus bzw. wieder ein (wird gemerkt).
   Oben rechts zwischen Kacheln und kompakter Liste umschalten (wird
   gemerkt). Die Liste zeigt Name, Ordner (bzw. Bezeichnungen wie
-  "PC ⇄ NAS"), Status und letzten Lauf; Klick auf einen Spaltenkopf sortiert.
+  "PC ⇄ NAS"), Status und letzten Lauf.
+  Reihenfolge: Die Aufgaben stehen in einer eigenen Reihenfolge, die
+  Sync Pilot speichert (gilt auch auf dem Handy). Aufgabe (bzw. alle
+  ausgewählten) mit der Maus an eine andere Stelle ziehen, eine Linie
+  zeigt die Einfügestelle; ganze Gruppen am Gruppenkopf ziehen. Klick
+  auf "Name" ordnet die Liste dauerhaft nach Name (A–Z, erneut Z–A),
+  danach lässt sie sich weiter per Ziehen ändern; der Pfeil am Namen
+  steht nur, solange die Reihenfolge der Sortierung entspricht. Klick
+  auf "Ordner", "Status" oder "Zuletzt" sortiert nur die Ansicht
+  (erneut: umgekehrt, ein drittes Mal: wieder die eigene Reihenfolge).
+  Beim ersten Start ab Version 1.145 werden die Aufgaben einmal
+  alphabetisch geordnet, so wie die Liste vorher aussah.
   Vor den Ordnern steht in Kacheln, Liste und auf dem Handy die Verbindung:
   "Lokal" (auch USB), "SMB" (Netzwerkfreigabe bzw. Netzlaufwerk), "FTP",
   "FTPS" oder "SFTP". Verschlüsselte Verbindungen haben dahinter ein
@@ -319,7 +330,8 @@ Aufgabenliste: Kacheln, Liste, Gruppen, Filter
   in verschiedenen Gruppen erlaubt. Gibt es noch keine Gruppen, bildet
   "Gruppiert" sie auf Wunsch aus Namen wie "Sync PC <-> NAS (Dokumente)".
   Verschieben: Aufgabe (bzw. alle ausgewählten) mit der Maus auf einen
-  Gruppenkopf oder eine Aufgabe der anderen Gruppe ziehen.
+  Gruppenkopf ziehen (wird dort alphabetisch eingeordnet) oder an eine
+  bestimmte Stelle zwischen die Aufgaben der anderen Gruppe.
   Oder Rechtsklick > "In Gruppe verschieben" > vorhandene Gruppe, "Ohne
   Gruppe" oder "Neue Gruppe …" (gilt für alle ausgewählten Aufgaben).
   Filter: Alle, Mit Zeitplan (auch Start bei Ereignissen), Fehler /

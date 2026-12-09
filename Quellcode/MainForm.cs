@@ -144,6 +144,8 @@ namespace SyncPilot
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Jobs = new List<SyncJob>();
             }
+            // eigene Reihenfolge der Aufgaben: beim ersten Start einmal alphabetisch (wie die Liste vorher aussah)
+            if (TaskOrder.Init(Jobs) && !Demo.Active) SaveJobs();
             // Programm verschoben? Zeitpläne auf den neuen Ort umstellen
             if (Scheduler.RepairAfterMove(Jobs)) SaveJobs();
             // ältere Zeitpläne (Täglich, Stündlich) auf die neue Aufgabenplanung umstellen

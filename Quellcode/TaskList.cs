@@ -4,6 +4,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -62,11 +64,19 @@ namespace SyncPilot
             return -1;
         }
 
+        static readonly ModernToolTip Tip = new ModernToolTip();
+
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
             int h = ColumnAt(e.X);
-            if (h != hover) { hover = h; Invalidate(); }
+            if (h != hover)
+            {
+                hover = h;
+                Invalidate();
+                // Hinweis: „Name“ stellt die Reihenfolge dauerhaft um, die anderen Spalten sortieren nur die Ansicht
+                Tip.SetToolTip(this, h < 0 ? null : h == TaskColumns.Name ? Ui.Get(TextId.TipSortName) : Ui.Get(TextId.TipSortView, Ui.Quote(Titles[h])));
+            }
             Cursor = h >= 0 ? Cursors.Hand : Cursors.Default;
         }
 
@@ -109,7 +119,9 @@ namespace SyncPilot
             int gap = Theme.P(5), gw = Theme.P(12), ph = Theme.P(24);
             for (int i = 0; i < c.Length; i++)
             {
-                bool active = owner.SortColumn == i;
+                // Name: Pfeil, solange die eigene Reihenfolge der Sortierung nach Name entspricht (nach dem Ziehen weg)
+                bool byName = i == TaskColumns.Name && owner.SortColumn < 0 && owner.NameOrder != 0;
+                bool active = owner.SortColumn == i || byName;
                 int tw = TextRenderer.MeasureText(g, Titles[i], Theme.Small, Size.Empty, np).Width;
                 int tx = c[i].X + (i == TaskColumns.Name ? namePad : 0);
                 // Darüberfahren: Name samt Sortierpfeil leicht hinterlegt
@@ -119,7 +131,8 @@ namespace SyncPilot
                 // Sortierpfeil aus der Fluent-Schrift: aktive Spalte dunkel, beim Darüberfahren grau als Hinweis
                 if (active || hover == i)
                 {
-                    string glyph = active ? (owner.SortDesc ? "\uE70D" : "\uE70E") : "\uE70E";
+                    bool desc = byName ? owner.NameOrder < 0 : owner.SortDesc;
+                    string glyph = active ? (desc ? "\uE70D" : "\uE70E") : "\uE70E";
                     Theme.DrawGlyph(g, glyph, 7f, new Rectangle(tx + tw + gap, 0, gw, Height), active ? Theme.Text : Theme.TextDim, TextFormatFlags.Left);
                 }
             }
@@ -128,10 +141,13 @@ namespace SyncPilot
     }
 
     /// <summary>Kopf einer Gruppe: Klick klappt auf/zu, rechts „Gruppe synchronisieren“.</summary>
-    /// <summary>Aufgaben per Drag &amp; Drop in eine andere Gruppe schieben (Zeilen, Kacheln, Gruppenköpfe).</summary>
+    /// <summary>
+    /// Ziehen in der Aufgabenliste (Regel „Listen in Karten“ › Reihenfolge per Drag and Drop): Aufgaben an eine
+    /// andere Stelle, auch in eine andere Gruppe (auf einen Gruppenkopf: dort alphabetisch eingeordnet), und ganze Gruppen.
+    /// </summary>
     public static class TaskDrag
     {
-        public const string Format = "SyncPilot.JobIds";
+        public const string Format = "SyncPilot.JobIds", GroupFormat = "SyncPilot.Group";
 
         /// <summary>Ziehen beginnen, sobald die Maus bei gedrückter Taste weit genug bewegt wurde.</summary>
         public static bool Moved(Point down, Point now)
@@ -142,36 +158,40 @@ namespace SyncPilot
 
         public static void Begin(Control src, TasksView owner, SyncJob job)
         {
-            if (!owner.CanDragGroups) return;
             string[] ids = owner.DragIds(job);
             DataObject d = new DataObject();
             d.SetData(Format, string.Join("|", ids));
             d.SetData(DataFormats.UnicodeText, ids.Length == 1 ? job.Name : Ui.Get(TextId.JobCountMany, ids.Length));
             try { src.DoDragDrop(d, DragDropEffects.Move); }
-            finally { owner.SetDropGroup(null); }
+            finally { owner.EndDrag(); }
         }
 
-        /// <summary>Steuerelement als Ziel: Ablegen verschiebt in dessen Gruppe.</summary>
-        public static void Target(Control target, TasksView owner, Func<string> groupOf)
+        /// <summary>Eine ganze Gruppe ziehen (am Gruppenkopf).</summary>
+        public static void BeginGroup(Control src, TasksView owner, string group)
+        {
+            DataObject d = new DataObject();
+            d.SetData(GroupFormat, group);
+            d.SetData(DataFormats.UnicodeText, group);
+            try { src.DoDragDrop(d, DragDropEffects.Move); }
+            finally { owner.EndDrag(); }
+        }
+
+        /// <summary>Steuerelement der Liste als Ziel: die Einfügestelle ergibt sich aus der Mausposition.</summary>
+        public static void Target(Control target, TasksView owner)
         {
             target.AllowDrop = true;
             DragEventHandler over = delegate (object s, DragEventArgs e)
             {
-                string[] ids = Ids(e.Data);
-                string g = groupOf();
-                bool ok = ids != null && owner.CanDragGroups && owner.WouldMove(ids, g);
-                e.Effect = ok ? DragDropEffects.Move : DragDropEffects.None;
-                owner.SetDropGroup(ok ? g : null);
-                owner.DragScroll(new Point(e.X, e.Y));
+                Point at = new Point(e.X, e.Y);
+                e.Effect = owner.DragOverAt(at, Ids(e.Data), GroupOf(e.Data)) ? DragDropEffects.Move : DragDropEffects.None;
+                owner.DragScroll(at);
             };
             target.DragEnter += over;
             target.DragOver += over;
-            target.DragLeave += delegate { owner.SetDropGroup(null); };
+            target.DragLeave += delegate { owner.DragLeft(); };
             target.DragDrop += delegate (object s, DragEventArgs e)
             {
-                string[] ids = Ids(e.Data);
-                owner.SetDropGroup(null);
-                if (ids != null) owner.MoveToGroup(ids, groupOf());
+                owner.DropAt(Ids(e.Data), GroupOf(e.Data));
             };
         }
 
@@ -180,6 +200,99 @@ namespace SyncPilot
             if (d == null || !d.GetDataPresent(Format)) return null;
             string v = d.GetData(Format) as string;
             return string.IsNullOrEmpty(v) ? null : v.Split('|');
+        }
+
+        static string GroupOf(IDataObject d)
+        {
+            if (d == null || !d.GetDataPresent(GroupFormat)) return null;
+            return d.GetData(GroupFormat) as string;
+        }
+    }
+
+    /// <summary>
+    /// Eigene Reihenfolge der Aufgaben und Gruppen. Aufgaben: Reihenfolge in der Aufgabendatei. Gruppen:
+    /// AppSettings.GroupOrder (Schlüssel "" = „Ohne Gruppe“); fehlende Gruppen folgen alphabetisch, „Ohne Gruppe“ zuletzt.
+    /// </summary>
+    public static class TaskOrder
+    {
+        static readonly StringComparer Cmp = StringComparer.CurrentCultureIgnoreCase;
+
+        public static string KeyOf(SyncJob j) { return string.IsNullOrWhiteSpace(j.Group) ? "" : j.Group.Trim(); }
+
+        /// <summary>Anzeigename einer Gruppe („Ohne Gruppe“ für den leeren Schlüssel).</summary>
+        public static string Display(string key) { return string.IsNullOrEmpty(key) ? Ui.Get(TextId.NoGroup) : key; }
+
+        /// <summary>Schlüssel zu einem Anzeigenamen (Gegenstück zu Display).</summary>
+        public static string KeyOfDisplay(string display)
+        {
+            return string.Equals(display, Ui.Get(TextId.NoGroup), StringComparison.OrdinalIgnoreCase) ? "" : (display ?? "").Trim();
+        }
+
+        static int IndexIn(List<string> order, string key)
+        {
+            int i = order.FindIndex(x => string.Equals(x ?? "", key, StringComparison.OrdinalIgnoreCase));
+            return i < 0 ? int.MaxValue : i;
+        }
+
+        /// <summary>Gruppenschlüssel in der eigenen Reihenfolge.</summary>
+        public static List<string> Ordered(IEnumerable<string> keys)
+        {
+            List<string> order = AppSettings.Current.GroupOrder ?? new List<string>();
+            return keys.Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(k => IndexIn(order, k)).ThenBy(k => k.Length == 0 ? 1 : 0).ThenBy(k => k, Cmp).ToList();
+        }
+
+        /// <summary>Entspricht die eigene Reihenfolge dem Namen (Aufgaben und benannte Gruppen)?</summary>
+        public static bool IsNameSorted(List<SyncJob> jobs, bool asc)
+        {
+            for (int i = 1; i < jobs.Count; i++)
+            {
+                int c = Cmp.Compare(jobs[i - 1].Name, jobs[i].Name);
+                if (asc ? c > 0 : c < 0) return false;
+            }
+            List<string> g = Ordered(jobs.Select(KeyOf)).Where(k => k.Length > 0).ToList();
+            for (int i = 1; i < g.Count; i++)
+            {
+                int c = Cmp.Compare(g[i - 1], g[i]);
+                if (asc ? c > 0 : c < 0) return false;
+            }
+            return jobs.Count > 1 || g.Count > 1;
+        }
+
+        /// <summary>Aufgaben und Gruppen dauerhaft nach Name ordnen („Ohne Gruppe“ bleibt zuletzt).</summary>
+        public static void SortByName(List<SyncJob> jobs, bool asc)
+        {
+            List<SyncJob> sorted = (asc ? jobs.OrderBy(j => j.Name, Cmp) : jobs.OrderByDescending(j => j.Name, Cmp)).ToList();
+            jobs.Clear();
+            jobs.AddRange(sorted);
+            List<string> named = jobs.Select(KeyOf).Where(k => k.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            named = (asc ? named.OrderBy(k => k, Cmp) : named.OrderByDescending(k => k, Cmp)).ToList();
+            named.Add("");
+            AppSettings.Current.GroupOrder = named;
+        }
+
+        /// <summary>Gruppe verschieben: vor die Gruppe beforeKey (null = ans Ende).</summary>
+        public static void MoveGroup(List<SyncJob> jobs, string key, string beforeKey)
+        {
+            List<string> all = Ordered(jobs.Select(KeyOf).Concat(new[] { key }));
+            all.RemoveAll(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
+            int at = beforeKey == null ? -1 : all.FindIndex(k => string.Equals(k, beforeKey, StringComparison.OrdinalIgnoreCase));
+            if (at < 0) all.Add(key); else all.Insert(at, key);
+            AppSettings.Current.GroupOrder = all;
+        }
+
+        /// <summary>
+        /// Beim ersten Start mit eigener Reihenfolge: Aufgaben und Gruppen einmal alphabetisch ordnen (so wie die
+        /// Liste vorher aussah). Rückgabe: true, wenn die Aufgabendatei neu gespeichert werden muss.
+        /// </summary>
+        public static bool Init(List<SyncJob> jobs)
+        {
+            AppSettings s = AppSettings.Current;
+            if (s.TaskOrderVersion >= 1 || jobs == null) return false;
+            SortByName(jobs, true);
+            s.TaskOrderVersion = 1;
+            s.Save();
+            return true;
         }
     }
 
@@ -248,6 +361,9 @@ namespace SyncPilot
         readonly TasksView owner;
         bool hoverLink;
         Rectangle link;
+        // ganze Gruppe ziehen (Reihenfolge der Gruppen); nach dem Ziehen kein Auf-/Zuklappen
+        Point downAt;
+        bool down, dragged;
 
         public TaskGroupHeader(TasksView owner, string group, bool listMode)
         {
@@ -260,12 +376,31 @@ namespace SyncPilot
             BackColor = listMode ? Theme.Surface2 : Theme.Bg;
             AccessibleRole = AccessibleRole.Grouping;
             AccessibleName = group;
-            TaskDrag.Target(this, owner, delegate { return Group; });
+            TaskDrag.Target(this, owner);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left) { down = true; dragged = false; downAt = e.Location; }
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            down = false;
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+            if (down && e.Button == MouseButtons.Left && TaskDrag.Moved(downAt, e.Location))
+            {
+                down = false;
+                dragged = true;
+                TaskDrag.BeginGroup(this, owner, Group);
+                return;
+            }
             bool h = CanRun && link.Contains(e.Location);
             if (h != hoverLink) { hoverLink = h; Invalidate(); }
         }
@@ -280,6 +415,7 @@ namespace SyncPilot
         {
             base.OnMouseClick(e);
             if (e.Button != MouseButtons.Left) return;
+            if (dragged) { dragged = false; return; }
             if (CanRun && link.Contains(e.Location)) owner.RunGroup(Group);
             else owner.ToggleGroup(Group);
         }
@@ -352,7 +488,7 @@ namespace SyncPilot
             tipText = job.FolderA + "\n" + (job.Mode == SyncMode.Abgleichen ? "⇄ " : "→ ") + job.FolderB +
                 "\n" + Connections.Tip(job) + "\n\n" + Ui.Get(TextId.TipTile);
             Tip.SetToolTip(this, tipText);
-            TaskDrag.Target(this, owner, delegate { return TasksView.GroupOf(Job); });
+            TaskDrag.Target(this, owner);
         }
 
         int HitAction(Point p)
