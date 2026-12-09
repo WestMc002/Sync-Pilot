@@ -241,6 +241,8 @@ namespace SyncPilot
         public bool Collapsed;
         public string Info = "";
         public bool CanRun = true;
+        /// <summary>Letzter Eintrag der Liste: keine Trennlinie darunter (Regel „Listen in Karten“).</summary>
+        public bool LastInList;
         readonly TasksView owner;
         bool hoverLink;
         Rectangle link;
@@ -304,7 +306,8 @@ namespace SyncPilot
             }
             Theme.DrawText(g, Info, Theme.Small, new Rectangle(x, 0, Math.Max(10, link.Left - x - Theme.P(8)), Height), Theme.TextDim,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            using (Pen p = new Pen(Theme.Border)) g.DrawLine(p, 0, Height - 1, Width, Height - 1);
+            if (!LastInList)
+                using (Pen p = new Pen(Theme.Border)) g.DrawLine(p, 0, Height - 1, Width, Height - 1);
             // Ziel beim Ziehen: Rahmen in Akzentfarbe und Hinweis
             if (string.Equals(owner.DropGroup, Group, StringComparison.OrdinalIgnoreCase))
             {
@@ -321,6 +324,8 @@ namespace SyncPilot
     {
         public readonly SyncJob Job;
         public bool Selected;
+        /// <summary>Letzte Zeile der Liste: keine Trennlinie darunter (Regel „Listen in Karten“).</summary>
+        public bool LastInList;
         readonly TasksView owner;
         bool hover;
         int hotAction = -1; // 0 = Analysieren, 1 = Synchronisieren
@@ -486,7 +491,8 @@ namespace SyncPilot
             }
             if (Focused)
                 using (Pen p = new Pen(Theme.Accent)) { p.DashStyle = DashStyle.Dot; g.DrawRectangle(p, 1, 1, Width - 3, Height - 3); }
-            using (Pen p = new Pen(Theme.Border)) g.DrawLine(p, Theme.P(12), Height - 1, Width - Theme.P(12), Height - 1);
+            if (!LastInList)
+                using (Pen p = new Pen(Theme.Border)) g.DrawLine(p, Theme.P(12), Height - 1, Width - Theme.P(12), Height - 1);
         }
 
         void DrawAction(Graphics g, Rectangle r, string glyph, bool hot, bool enabled)

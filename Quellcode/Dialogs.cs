@@ -41,6 +41,26 @@ namespace SyncPilot
         }
 
         /// <summary>
+        /// Rückfrage mit eigenen Schaltflächen (links nach rechts wie angegeben). Rückgabe: Index der gewählten
+        /// Schaltfläche; Esc bzw. X wählen die letzte (sie sollte deshalb „nichts tun“ bedeuten).
+        /// </summary>
+        public static int Choose(IWin32Window owner, string text, MessageBoxIcon icon, string[] labels, int def)
+        {
+            if (labels == null || labels.Length == 0 || labels.Length > 5) throw new ArgumentException("labels");
+            if (owner == null) owner = DefaultOwner();
+            using (MsgDialog d = new MsgDialog(text, "Sync Pilot", MessageBoxButtons.OK, icon, MessageBoxDefaultButton.Button1, null, labels, def))
+            {
+                if (owner != null) d.StartPosition = FormStartPosition.CenterParent;
+                Form of = owner as Form;
+                if (of != null && !of.IsDisposed && of.Visible) { try { of.Activate(); } catch { } }
+                DialogResult r = owner != null ? d.ShowDialog(owner) : d.ShowDialog();
+                if (of != null && !of.IsDisposed && of.Visible) { try { of.Activate(); } catch { } }
+                int i = Array.IndexOf(MsgDialog.ChoiceResults(labels.Length), r);
+                return i < 0 ? labels.Length - 1 : i;
+            }
+        }
+
+        /// <summary>
         /// Besitzer für Meldungen ohne Angabe: das aktive Fenster; ist keines aktiv (z. B. weil das Programm während
         /// einer Netzwerkprüfung kurz "nicht reagiert" hat), das sichtbare Hauptfenster. Ohne Besitzer würde das
         /// Hauptfenster nach der Meldung hinter anderen Programmen verschwinden.
@@ -67,6 +87,23 @@ namespace SyncPilot
 
         public MsgDialog(string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon,
                          MessageBoxDefaultButton def, string checkText)
+            : this(text, caption, buttons, icon, def, checkText, null, 0)
+        {
+        }
+
+        /// <summary>Ergebnisse für eigene Schaltflächen: die letzte ist immer Cancel (Esc/X).</summary>
+        public static DialogResult[] ChoiceResults(int n)
+        {
+            DialogResult[] pool = { DialogResult.Yes, DialogResult.No, DialogResult.Abort, DialogResult.Retry };
+            DialogResult[] r = new DialogResult[n];
+            for (int i = 0; i < n - 1; i++) r[i] = pool[i];
+            r[n - 1] = DialogResult.Cancel;
+            return r;
+        }
+
+        /// <summary>customLabels: eigene Schaltflächen statt buttons (Auswertung über MessageBox.Choose).</summary>
+        public MsgDialog(string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon,
+                         MessageBoxDefaultButton def, string checkText, string[] customLabels, int customDefault)
             : base(string.IsNullOrEmpty(caption) ? "Sync Pilot" : caption)
         {
             this.buttons = buttons;
@@ -133,6 +170,12 @@ namespace SyncPilot
                 default: labels = new[] { Ui.Get(TextId.Ok) }; results = new[] { DialogResult.OK }; break;
             }
             int defIndex = def == MessageBoxDefaultButton.Button3 ? 2 : def == MessageBoxDefaultButton.Button2 ? 1 : 0;
+            if (customLabels != null)
+            {
+                labels = customLabels;
+                results = ChoiceResults(customLabels.Length);
+                defIndex = customDefault;
+            }
             if (defIndex >= labels.Length) defIndex = 0;
             FlatButton[] btns = new FlatButton[labels.Length];
             int bx = W - pad;

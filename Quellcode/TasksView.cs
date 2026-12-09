@@ -947,10 +947,18 @@ namespace SyncPilot
                 // Seite, Kopf und Liste liegen 1 Pixel innen und sind an den Ecken passend abgerundet)
                 frame = new Rectangle(pad - 1, y, W - 2 * pad + 2, listBottom - y);
                 listHead.SetBounds(frame.X + 1, frame.Y + 1, frame.Width - 2, listHead.Height);
-                // unten Luft bis zum Rahmen (12 × Skalierung, die Karte ist dort weiß wie die Zeilen)
-                list.SetBounds(frame.X + 1, listHead.Bottom, frame.Width - 2, Math.Max(10, frame.Bottom - 1 - Theme.P(12) - listHead.Bottom));
+                // unten Luft bis zum Rahmen (4 × Skalierung wie in Verlauf, Protokoll und Analyse; die Karte ist dort
+                // weiß wie die Zeilen, unter der letzten Zeile steht keine Trennlinie)
+                list.SetBounds(frame.X + 1, listHead.Bottom, frame.Width - 2, Math.Max(10, frame.Bottom - 1 - Theme.P(4) - listHead.Bottom));
                 SetRegion(listHead, false);
-                if (list.Region != null) { Region old = list.Region; list.Region = null; old.Dispose(); }
+                // Der Abstand unten ist kleiner als die Rundung: Umriss der Liste = Innenfläche der Karte (unten
+                // abgerundet), in die Koordinaten der Liste verschoben
+                {
+                    Region old = list.Region;
+                    using (GraphicsPath rp = Theme.Round(new Rectangle(0, frame.Y + 1 - list.Top, frame.Width - 2, frame.Height - 2), Math.Max(1, Radius - 1)))
+                        list.Region = new Region(rp);
+                    if (old != null) old.Dispose();
+                }
                 Invalidate(new Rectangle(frame.X - 1, frame.Y - 1, frame.Width + 2, frame.Height + 2));
             }
             else
@@ -1055,8 +1063,15 @@ namespace SyncPilot
             // Spaltenkopf mit derselben Breite rechnen wie die Zeilen (mit Bildlaufleiste schmaler)
             if (lm && listHead.ColumnWidth != Math.Max(Theme.P(200), w)) { listHead.ColumnWidth = Math.Max(Theme.P(200), w); listHead.Invalidate(); }
             list.SuspendLayout();
+            Control lastItem = items.Count > 0 ? items[items.Count - 1] : null;
             foreach (Control c in items)
             {
+                // In der Listenansicht keine Trennlinie unter dem letzten Eintrag
+                bool last = lm && c == lastItem;
+                TaskRow row = c as TaskRow;
+                TaskGroupHeader gh = c as TaskGroupHeader;
+                if (row != null && row.LastInList != last) { row.LastInList = last; row.Invalidate(); }
+                if (gh != null && gh.LastInList != last) { gh.LastInList = last; gh.Invalidate(); }
                 c.SetBounds(lm ? 0 : 1, y, Math.Max(Theme.P(200), lm ? w : w - 2), c.Height);
                 y += c.Height + Gap(c, lm);
             }

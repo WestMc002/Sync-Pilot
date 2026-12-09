@@ -1542,6 +1542,33 @@ namespace SyncPilot
             if (!exitRequested && tray != null && e.CloseReason == CloseReason.UserClosing && AppSettings.Current.Background)
             {
                 e.Cancel = true;
+                // Läuft gerade ein Abgleich, nicht stillschweigend verschwinden: Hinweis, dass Sync Pilot im
+                // Infobereich weiterläuft, mit der Wahl, abzubrechen und zu beenden oder das Fenster offen zu lassen
+                if (RunsBusy())
+                {
+                    int c = MessageBox.Choose(this, Ui.Get(TextId.CloseWhileBusy), MessageBoxIcon.Information,
+                        new[] { Ui.Get(TextId.KeepRunningInTray), Ui.Get(TextId.CancelSyncAndQuit), Ui.Get(TextId.Back) }, 0);
+                    if (c == 2) return; // Fenster bleibt offen
+                    if (c == 1)
+                    {
+                        exitRequested = true;
+                        if ((current != null && current.Busy) || BatchRun.Active)
+                        {
+                            // erst abbrechen, nach dem Abbruch schließt sich das Fenster (ViewIdle)
+                            closeAfterCancel = true;
+                            if (current != null && current.Busy) current.RequestCancel();
+                            BatchRun.RequestCancel();
+                        }
+                        else BeginInvoke(new Action(Close)); // automatisch bzw. per Handy gestartete Läufe enden mit dem Programm
+                        return;
+                    }
+                    Hide();
+                    UpdateTray();
+                    trayHintShown = true;
+                    balloonIsUpdate = false;
+                    tray.ShowBalloonTip(3000, "Sync Pilot", Ui.Get(TextId.SyncContinuesInTray), ToolTipIcon.Info);
+                    return;
+                }
                 Hide();
                 UpdateTray();
                 if (!trayHintShown)

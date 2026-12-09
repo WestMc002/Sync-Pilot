@@ -632,7 +632,10 @@ Page "Settings"
                        When the window is closed, Sync Pilot keeps running
                        at the bottom right. To quit completely: "Exit" at
                        the bottom left (below "Settings"), Ctrl+Q or
-                       right-click the icon > Exit.
+                       right-click the icon > Exit. If a sync is running
+                       when you close the window, Sync Pilot asks: keep
+                       running in the notification area, cancel the sync
+                       and exit, or go back to the window.
   Start with Windows   Starts invisibly in the notification area after
                        sign-in ("Sync Pilot.exe" /tray). Can also be
                        switched in the icon's menu (applies at once).

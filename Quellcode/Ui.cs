@@ -143,6 +143,10 @@ namespace SyncPilot
         Error,
         SaveFailed,
         RunsInTray,
+        CloseWhileBusy,
+        KeepRunningInTray,
+        CancelSyncAndQuit,
+        SyncContinuesInTray,
         BusyCancelQuit,
         NoZip,
         NetUnreachable,
@@ -1730,6 +1734,14 @@ namespace SyncPilot
             { TextId.RunsInTray, new Translation(
                 "Läuft im Infobereich weiter. Beenden über das Symbol (Rechtsklick).",
                 "Keeps running in the notification area. Exit via the icon (right-click).") },
+            { TextId.CloseWhileBusy, new Translation(
+                "Gerade läuft noch ein Abgleich. Beim Schließen geht Sync Pilot in den Infobereich (Symbol unten rechts) und arbeitet dort weiter, bis der Abgleich fertig ist.\n\nBeenden kannst du Sync Pilot später über das Symbol (Rechtsklick › Beenden).",
+                "A sync is still running. When closed, Sync Pilot moves to the notification area (icon at the bottom right) and keeps working there until the sync has finished.\n\nYou can exit Sync Pilot later via the icon (right-click › Exit).") },
+            { TextId.KeepRunningInTray, new Translation("Im Infobereich weiterlaufen", "Keep running in the notification area") },
+            { TextId.CancelSyncAndQuit, new Translation("Abgleich abbrechen und beenden", "Cancel sync and exit") },
+            { TextId.SyncContinuesInTray, new Translation(
+                "Der Abgleich läuft im Infobereich weiter. Beenden über das Symbol (Rechtsklick).",
+                "The sync keeps running in the notification area. Exit via the icon (right-click).") },
             { TextId.BusyCancelQuit, new Translation("Es läuft noch ein Vorgang. Abbrechen und beenden?", "An operation is still running. Cancel and exit?") },
             { TextId.NoZip, new Translation("Im Release ist keine passende ZIP-Datei.", "No matching ZIP file is attached to the release.") },
             { TextId.NetUnreachable, new Translation("Nicht erreichbar.", "Unreachable.") },

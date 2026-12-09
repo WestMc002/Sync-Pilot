@@ -642,7 +642,10 @@ Seite "Einstellungen"
                                unten rechts weiter. Komplett beenden: links
                                unten "Beenden" (unter "Einstellungen"),
                                Strg+Q oder Rechtsklick auf das Symbol >
-                               Beenden.
+                               Beenden. Läuft beim Schließen gerade ein
+                               Abgleich, fragt Sync Pilot nach: im
+                               Infobereich weiterlaufen, Abgleich abbrechen
+                               und beenden oder zurück zum Fenster.
   Mit Windows starten          Startet nach der Anmeldung unsichtbar im
                                Infobereich ("Sync Pilot.exe" /tray). Auch
                                im Menü des Symbols umschaltbar (gilt sofort).
