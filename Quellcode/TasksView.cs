@@ -212,6 +212,10 @@ namespace SyncPilot
             list.BackColor = Theme.Bg;
             list.HandleCreated += delegate { Theme.DarkScroll(list); };
             list.Resize += delegate { LayoutCards(); };
+            // Luft über der ersten bzw. unter der letzten Zeile ist getönt, wenn dort eine Gruppenzeile steht –
+            // das hängt von der Bildlaufposition ab, deshalb beim Scrollen neu zeichnen
+            list.Scroll += delegate { InvalidateGaps(); };
+            list.MouseWheel += delegate { BeginInvoke((MethodInvoker)InvalidateGaps); };
 
             empty = Ui.WrapLabel(Ui.Get(TextId.NoJobsYet),
                 Theme.Body, Theme.TextDim, Theme.Bg);
@@ -949,7 +953,9 @@ namespace SyncPilot
                 listHead.SetBounds(frame.X + 1, frame.Y + 1, frame.Width - 2, listHead.Height);
                 // unten Luft bis zum Rahmen (4 × Skalierung wie in Verlauf, Protokoll und Analyse; die Karte ist dort
                 // weiß wie die Zeilen, unter der letzten Zeile steht keine Trennlinie)
-                list.SetBounds(frame.X + 1, listHead.Bottom, frame.Width - 2, Math.Max(10, frame.Bottom - 1 - Theme.P(4) - listHead.Bottom));
+                // oben ebenso 4 × Skalierung Luft zwischen Kopf und erster Zeile (Regel „Listen in Karten“)
+                int top = listHead.Bottom + Theme.P(4);
+                list.SetBounds(frame.X + 1, top, frame.Width - 2, Math.Max(10, frame.Bottom - 1 - Theme.P(4) - top));
                 SetRegion(listHead, false);
                 // Der Abstand unten ist kleiner als die Rundung: Umriss der Liste = Innenfläche der Karte (unten
                 // abgerundet), in die Koordinaten der Liste verschoben
@@ -977,6 +983,27 @@ namespace SyncPilot
         /// <summary>Rahmen der Karte aus Spaltenkopf und Liste (nur in der Listenansicht).</summary>
         Rectangle frame;
         int Radius { get { return Theme.P(8); } }
+
+        /// <summary>Luft über und unter der Liste neu zeichnen (Farbe hängt von der ersten bzw. letzten sichtbaren Zeile ab).</summary>
+        void InvalidateGaps()
+        {
+            if (frame.IsEmpty) return;
+            Invalidate(new Rectangle(frame.X, listHead.Bottom, frame.Width, list.Top - listHead.Bottom));
+            Invalidate(new Rectangle(frame.X, list.Bottom, frame.Width, frame.Bottom - list.Bottom + 1));
+        }
+
+        /// <summary>
+        /// Farbe der Luft über (top) bzw. unter der Liste: die der Gruppenzeile, wenn sie dort direkt angrenzt
+        /// (ganz nach oben bzw. unten gescrollt), sonst die Kartenfarbe.
+        /// </summary>
+        Color GapColor(bool top)
+        {
+            if (items.Count == 0 || !ListMode) return Theme.Surface;
+            TaskGroupHeader gh = (top ? items[0] : items[items.Count - 1]) as TaskGroupHeader;
+            if (gh == null) return Theme.Surface;
+            bool touches = top ? gh.Top == 0 : gh.Bottom == list.ClientSize.Height;
+            return touches ? gh.BackColor : Theme.Surface;
+        }
 
         /// <summary>Region mit abgerundeten Ecken oben (Kopf) bzw. unten (Liste), passend innerhalb des Rahmens.</summary>
         void SetRegion(Control c, bool bottom)
@@ -1018,10 +1045,26 @@ namespace SyncPilot
                 Region clip = g.Clip;
                 g.SetClip(new Rectangle(frame.X, frame.Y, frame.Width, listHead.Bottom - frame.Y));
                 using (SolidBrush b = new SolidBrush(TaskListHeader.HeadBg)) g.FillPath(b, p);
+                g.Clip = clip;
+                // Luft unter dem Kopf und unter der letzten Zeile: getönt, wenn dort eine Gruppenzeile angrenzt
+                int sb = list.VerticalScroll.Visible ? list.Width - list.ClientSize.Width : 0;
+                int above = list.Top - listHead.Bottom;
+                int below = frame.Bottom - 1 - list.Bottom;
+                using (Region rg = new Region(p))
+                {
+                    g.Clip = rg;
+                    Color ca = GapColor(true), cb = GapColor(false);
+                    if (above > 0 && ca != Theme.Surface)
+                        using (SolidBrush b = new SolidBrush(ca)) g.FillRectangle(b, list.Left, listHead.Bottom, list.Width - sb, above);
+                    if (below > 0 && cb != Theme.Surface)
+                        using (SolidBrush b = new SolidBrush(cb)) g.FillRectangle(b, list.Left, list.Bottom, list.Width - sb, below);
+                    g.Clip = clip;
+                }
+                // über der senkrechten Bildlaufleiste beginnt deren Spur schon unter dem Kopf
+                if (sb > 0 && above > 0)
+                    Card.PaintTrack(g, new Rectangle(list.Right - sb, listHead.Bottom, sb, above), list.Handle);
                 // unter der senkrechten Bildlaufleiste die Spur bis zum Rahmen fortsetzen (sonst endet sie über dem
                 // Abstand unten), an der runden Ecke abgeschnitten
-                int sb = list.VerticalScroll.Visible ? list.Width - list.ClientSize.Width : 0;
-                int below = frame.Bottom - 1 - list.Bottom;
                 if (sb > 0 && below > 0)
                 {
                     // erst in ein Bild (der Windows-Stil zeichnet über ein HDC und kennt die runde Ecke nicht), dann mit
@@ -1077,7 +1120,7 @@ namespace SyncPilot
             }
             list.AutoScrollMinSize = new Size(0, total);
             list.ResumeLayout();
-            if (!frame.IsEmpty) Invalidate(new Rectangle(frame.X, list.Bottom - 1, frame.Width, frame.Bottom - list.Bottom + 2));
+            InvalidateGaps();
             if (keepY > 0) list.AutoScrollPosition = new Point(0, keepY);
             RestoreScroll();
         }

@@ -635,9 +635,9 @@ Seite "Einstellungen"
   Der Webserver startet dabei nur neu, wenn nötig (Ein/Aus, Port, HTTPS,
   Zertifikat). Auch ein neues Kennwort und "Alle Handys abmelden" gelten
   erst beim Speichern.
-  Anordnung: Karten "Allgemein", "Start und Hintergrund", Explorer und
-  Handy-Zugriff, "Fenster", "Updates", "Sichern und Wiederherstellen"; in
-  breiten Fenstern zweispaltig.
+  Anordnung: Karten "Allgemein", "Start und Hintergrund", "Darstellung",
+  Explorer und Handy-Zugriff, "Fenster", "Updates", "Sichern und
+  Wiederherstellen"; in breiten Fenstern zweispaltig.
   Im Infobereich weiterlaufen  Beim Schließen des Fensters läuft Sync Pilot
                                unten rechts weiter. Komplett beenden: links
                                unten "Beenden" (unter "Einstellungen"),
@@ -657,6 +657,10 @@ Seite "Einstellungen"
                                und ein fast leerer Akku wirken weiter. Als
                                Administrator zeigt "powercfg /requests" den
                                Eintrag "Sync Pilot: Abgleich läuft".
+  Zeilenhöhe                   Karte "Darstellung": Höhe der Zeilen in der
+                               Aufgabenliste (Listenansicht): Kompakt,
+                               Normal (Standard) oder Groß. Gilt nur auf
+                               diesem PC.
   Fenster                      Größe und "maximiert" merkt sich Sync Pilot
                                von selbst; das Fenster öffnet immer mittig
                                auf dem Bildschirm, auf dem es zuletzt war.

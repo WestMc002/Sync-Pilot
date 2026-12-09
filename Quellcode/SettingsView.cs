@@ -28,10 +28,11 @@ namespace SyncPilot
         // der Inhalt nach oben „wegrutschen“, unten blieb eine große leere Fläche.)
         readonly Panel content;
         readonly Label title;
-        readonly Card cBack, cExplorer, cLogs, cPhone, cTls, cNet, cOpen, cWindow, cUpdates, cImport;
+        readonly Card cBack, cLook, cExplorer, cLogs, cPhone, cTls, cNet, cOpen, cWindow, cUpdates, cImport;
         /// <summary>Feste Reihenfolge der Karten (Globale Richtlinien, Einstellungen › Einheitliche Anordnung).</summary>
         readonly Card[] cards;
-        readonly ChoiceBox cbLanguage, cbLogDays, cbAfterAll;
+        readonly ChoiceBox cbLanguage, cbLogDays, cbAfterAll, cbRowHeight;
+        static readonly int[] RowHeightChoices = { 40, 44, 48 };
         static readonly string[] AfterAllKeys = { "Nichts", "Herunterfahren", "Ruhezustand", "Energiesparen" };
         static readonly int[] LogDayChoices = { 7, 14, 30, 90, 180, 365, 0 };
         readonly ToggleSwitch tBackground, tAutostart, tAskBg, tAwake, tAdmin, tExplorer, tWeb, tHttps, tInternet;
@@ -134,6 +135,15 @@ namespace SyncPilot
             tAskBg.Checked = !s.NoAskBackground;
             tAwake.Checked = s.PreventSleep;
             tAdmin.Checked = s.AlwaysAdmin;
+
+            // ---------- Darstellung (Fachkarte): Zeilenhöhe der Aufgabenliste ----------
+            cLook = Section(Ui.Get(TextId.SecAppearance));
+            cbRowHeight = Ui.Combo();
+            cbRowHeight.AccessibleName = Ui.Get(TextId.RowHeightLabel);
+            cbRowHeight.Items.AddRange(new object[] { Ui.Get(TextId.RowHeightCompact), Ui.Get(TextId.RowHeightNormal), Ui.Get(TextId.RowHeightLarge) });
+            cbRowHeight.SelectedIndex = Math.Max(0, Array.IndexOf(RowHeightChoices, s.ListRowHeight));
+            cbRowHeight.SelectedIndexChanged += delegate { MarkDirty(); };
+            ComboRow(cLook, Ui.Get(TextId.RowHeightLabel), Ui.Get(TextId.RowHeightDesc), cbRowHeight);
 
             // ---------- Explorer (Fachkarte) ----------
             cExplorer = Section(Ui.Get(TextId.SecExplorer));
@@ -284,7 +294,7 @@ namespace SyncPilot
             sameWidth = new FlatButton[] { btnExp, btnInp, btnImp, btnData };
 
             // feste Reihenfolge: Allgemein, Start und Hintergrund, Fachkarten, Fenster, Updates, Sichern und Wiederherstellen
-            cards = new Card[] { cLogs, cBack, cExplorer, cPhone, cTls, cNet, cOpen, cWindow, cUpdates, cImport };
+            cards = new Card[] { cLogs, cBack, cLook, cExplorer, cPhone, cTls, cNet, cOpen, cWindow, cUpdates, cImport };
             for (int i = 0; i < cards.Length; i++) cards[i].TabIndex = i + 1;
             foreach (Card c in cards) c.Resize += delegate { LayoutAll(); };
 
@@ -1072,6 +1082,7 @@ namespace SyncPilot
             s.ExplorerEntry = tExplorer.Checked;
             s.LogDays = logDays;
             s.AfterAll = AfterAllKeys[Math.Max(0, Math.Min(AfterAllKeys.Length - 1, cbAfterAll.SelectedIndex))];
+            s.RowHeight = RowHeightChoices[Math.Max(0, Math.Min(RowHeightChoices.Length - 1, cbRowHeight.SelectedIndex))];
             string langKey = cbLanguage.SelectedIndex == 1 ? "DE" : cbLanguage.SelectedIndex == 2 ? "EN" : "Auto";
             bool langChanged = !string.Equals(langKey, s.Language ?? "Auto", StringComparison.OrdinalIgnoreCase);
             s.Language = langKey;

@@ -37,6 +37,12 @@ namespace SyncPilot
         public bool TaskList;
         /// <summary>Aufgaben nach Gruppe ordnen (nur wenn mindestens eine Aufgabe eine Gruppe hat).</summary>
         public bool TaskGrouped = true;
+        /// <summary>Zeilenhöhe der Aufgabenliste (Listenansicht) in Einheiten: 40 Kompakt, 44 Normal, 48 Groß. Nur lokal.</summary>
+        [XmlElement("Zeilenhoehe")]
+        public int RowHeight = 44;
+
+        /// <summary>Gültige Zeilenhöhe (unbekannte Werte aus der Datei gelten als Normal).</summary>
+        public int ListRowHeight { get { return RowHeight == 40 || RowHeight == 48 ? RowHeight : 44; } }
         /// <summary>Deaktivierte Aufgaben in der Aufgabenliste ausblenden.</summary>
         public bool HideDisabled;
         /// <summary>Sync Pilot immer mit Administratorrechten starten (Windows fragt bei jedem Start nach).</summary>

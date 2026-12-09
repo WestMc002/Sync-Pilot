@@ -625,9 +625,9 @@ Page "Settings"
   message appears at the top. The web server only restarts when needed
   (on/off, port, HTTPS, certificate). A new password and "Sign out all
   phones" also only take effect when saving.
-  Layout: cards "General", "Startup and background", Explorer and phone
-  access, "Window", "Updates", "Backup and restore"; two columns in wide
-  windows.
+  Layout: cards "General", "Startup and background", "Appearance",
+  Explorer and phone access, "Window", "Updates", "Backup and restore";
+  two columns in wide windows.
   Keep running in the notification area
                        When the window is closed, Sync Pilot keeps running
                        at the bottom right. To quit completely: "Exit" at
@@ -646,6 +646,9 @@ Page "Settings"
                        hand and an almost empty battery still work. As
                        administrator, "powercfg /requests" shows the
                        entry "Sync Pilot: sync in progress".
+  Row height           Card "Appearance": height of the rows in the task
+                       list (list view): Compact, Normal (default) or
+                       Large. Applies to this PC only.
   Window               Sync Pilot remembers size and "maximized" by
                        itself; the window always opens centered on the
                        screen it was on last. "Remember window position"

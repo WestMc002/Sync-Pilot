@@ -99,21 +99,23 @@ namespace SyncPilot
             using (SolidBrush b = new SolidBrush(HeadBg)) g.FillRectangle(b, ClientRectangle);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Rectangle[] c = Cols();
-            // Text wie bisher mit dem normalen Innenabstand von TextRenderer zeichnen, damit er bündig über den
-            // Zeilen steht; gemessen wird ohne Abstand, der linke Abstand kommt dazu
+            // Jeder Titel beginnt genau dort, wo der Inhalt der Spalte in den Zeilen beginnt (Regel „Listen in
+            // Karten“): beim Namen der Text (mit dem Innenabstand, den TextRenderer dort links lässt), bei Ordner,
+            // Status und Zuletzt der linke Rand von Verbindungs-Plakette, Status-Plakette bzw. Uhr
             TextFormatFlags tf = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
             TextFormatFlags np = tf | TextFormatFlags.NoPadding;
+            int namePad = Math.Max(0, (TextRenderer.MeasureText(g, "A", Theme.Body, Size.Empty, tf).Width -
+                TextRenderer.MeasureText(g, "A", Theme.Body, Size.Empty, np).Width) / 2);
             int gap = Theme.P(5), gw = Theme.P(12), ph = Theme.P(24);
             for (int i = 0; i < c.Length; i++)
             {
                 bool active = owner.SortColumn == i;
                 int tw = TextRenderer.MeasureText(g, Titles[i], Theme.Small, Size.Empty, np).Width;
-                int pl = Math.Max(0, (TextRenderer.MeasureText(g, Titles[i], Theme.Small, Size.Empty, tf).Width - tw) / 2);
-                int tx = c[i].X + pl;
+                int tx = c[i].X + (i == TaskColumns.Name ? namePad : 0);
                 // Darüberfahren: Name samt Sortierpfeil leicht hinterlegt
                 if (hover == i)
                     Theme.FillRound(g, new Rectangle(tx - Theme.P(6), (Height - ph) / 2, tw + gap + gw + Theme.P(12), ph), Theme.P(4), Theme.Hover);
-                Theme.DrawText(g, Titles[i], Theme.Small, c[i], active ? Theme.Text : Theme.TextDim, tf);
+                Theme.DrawText(g, Titles[i], Theme.Small, new Rectangle(tx, 0, Math.Max(0, c[i].Right - tx), Height), active ? Theme.Text : Theme.TextDim, np);
                 // Sortierpfeil aus der Fluent-Schrift: aktive Spalte dunkel, beim Darüberfahren grau als Hinweis
                 if (active || hover == i)
                 {
@@ -252,7 +254,8 @@ namespace SyncPilot
             this.owner = owner;
             Group = group;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            Height = Theme.P(listMode ? 38 : 40);
+            // Listenansicht: so hoch wie die Zeilen (Einstellung „Zeilenhöhe“, Standard 44)
+            Height = Theme.P(listMode ? AppSettings.Current.ListRowHeight : 40);
             Cursor = Cursors.Hand;
             BackColor = listMode ? Theme.Surface2 : Theme.Bg;
             AccessibleRole = AccessibleRole.Grouping;
@@ -341,7 +344,8 @@ namespace SyncPilot
             Job = job;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                      ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
-            Height = Theme.P(40);
+            // Zeilenhöhe nach der Einstellung (Kompakt 40, Normal 44, Groß 48)
+            Height = Theme.P(AppSettings.Current.ListRowHeight);
             BackColor = Theme.Surface;
             AccessibleRole = AccessibleRole.ListItem;
             AccessibleName = job.Name;
