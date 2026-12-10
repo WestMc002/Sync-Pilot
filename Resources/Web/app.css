@@ -88,8 +88,11 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .conn .warnlock { color: var(--warn); }
 .gsync, .jsync { flex: none; color: var(--accent-text); margin-right: 4px; }
 .gsync:disabled, .jsync:disabled { color: var(--muted); opacity: .5; cursor: default; }
-.jrow { display: flex; align-items: center; border-top: 1px solid var(--border); }
-.jrow:first-child, .ghead + .jrow { border-top: 0; }
+.jrow { display: flex; align-items: center; position: relative; }
+/* Trennlinie oben an jeder Aufgabe, 12 px eingerückt wie im Fenster; nicht an der ersten Zeile und nicht unter dem Gruppenkopf
+   (der Gruppenkopf hat seine Linie über die volle Breite) */
+.jrow + .jrow::before, .run + .run::before, .item + .item::before, .lrow + .lrow::before {
+  content: ""; position: absolute; left: 12px; right: 12px; top: 0; height: 1px; background: var(--border); pointer-events: none; }
 .jrow.off .jtext { opacity: .6; }
 .jmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; font: inherit; color: var(--text);
   background: none; border: 0; padding: 8px 4px 8px 14px; min-height: 52px; cursor: pointer; }
@@ -139,8 +142,12 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .chips .n { opacity: .8; margin-left: 4px; }
 
+.list.compact { gap: 0; background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.list.compact:empty { display: none; }
+.list.compact > .card { border: 0; border-radius: 0; }
 .item { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; text-align: left; width: 100%;
   font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+.list.compact > .item, .list.compact > .run { position: relative; border: 0; border-radius: 0; min-height: 44px; }
 .item:hover { background: var(--hover); }
 .item .rel { font-size: 14px; word-break: break-all; }
 .item .sub { grid-column: 2; font-size: 12px; color: var(--muted); }
@@ -153,6 +160,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 
 .run { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; width: 100%; font: inherit; color: var(--text);
   background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+.run:hover:not(:disabled) { background: var(--hover); }
 .run:disabled { cursor: default; }
 .run .sub { font-size: 12px; color: var(--muted); }
 /* Ergebnis-Plakette nur so groß wie ihr Text, oben rechts (nicht über die ganze Zellenhöhe/-breite gezogen) */
@@ -175,8 +183,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   background: var(--card); color: var(--text); margin-bottom: 10px; }
 .loglist { background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .loglist:empty { display: none; }
-.lrow { padding: 8px 12px; border-top: 1px solid var(--border); }
-.lrow:first-child { border-top: 0; }
+.lrow { padding: 8px 12px; position: relative; }
 .lrow.err { background: var(--err-bg); }
 .lrow .lhead { display: flex; align-items: center; gap: 8px; }
 .lrow .time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }

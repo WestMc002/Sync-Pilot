@@ -72,11 +72,17 @@ jobs:
           New-Item -ItemType Directory -Path 'notes' -Force | Out-Null
           $all = @('${{ steps.ver.outputs.new }}') + ('${{ steps.ver.outputs.refresh }}' -split ' ') | Where-Object { $_ }
           foreach ($ver in $all) {
-            # "Änderungen" = Zeilen mit "- " aus dem neuesten Commit, dessen Titel genau diese Version nennt
+            # "Änderungen" = Zeilen mit "- " aus dem Commit mit genau dem Titel "Sync Pilot <Version> – Änderungen";
+            # andere Commits mit der Versionsnummer im Titel (z. B. Nachträge) zählen dafür nicht.
+            # Nur ältere Versionen ohne solchen Commit: neuester Commit, dessen Titel genau diese Version nennt
             # (1.126 darf nicht auf 1.1260 oder 1.126.2026.1205 passen)
-            $genau = '^[0-9a-f]+ Sync Pilot ' + [regex]::Escape($ver) + '(?=[ :]|$)'
+            $titel = 'Sync Pilot ' + $ver + ' – Änderungen'
             $sha = $null
-            $treffer = git log --format='%H %s' | Where-Object { $_ -match $genau } | Select-Object -First 1
+            $treffer = git log --format='%H %s' | Where-Object { $_.Substring($_.IndexOf(' ') + 1) -ceq $titel } | Select-Object -First 1
+            if (-not $treffer) {
+              $genau = '^[0-9a-f]+ Sync Pilot ' + [regex]::Escape($ver) + '(?=[ :]|$)'
+              $treffer = git log --format='%H %s' | Where-Object { $_ -match $genau } | Select-Object -First 1
+            }
             if ($treffer) { $sha = $treffer.Split(' ')[0] }
             if (-not $sha) { $sha = git rev-parse HEAD }
             # Text des Versions-Commits: Zeilen mit "- " auf Deutsch, danach eine Zeile "English:" und dieselben
