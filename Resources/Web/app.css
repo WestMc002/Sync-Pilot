@@ -136,7 +136,16 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .progress.indet > div { width: 30%; animation: slide 1.2s infinite ease-in-out; }
 @keyframes slide { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
 
-.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+/* Filterleiste ohne Scrollbalken (er stand sonst in der Lücke über der Liste); geht es seitlich weiter,
+   blendet der Rand weich aus (Klassen fade-l/fade-r setzt app.js je nach Bildlaufposition) */
+.chips::-webkit-scrollbar { display: none; }
+.chips.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.chips.fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+.chips.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
 .chips button { font: inherit; font-size: 13px; white-space: nowrap; min-height: 36px; padding: 0 12px; border-radius: 999px;
   border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer; }
 .chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }

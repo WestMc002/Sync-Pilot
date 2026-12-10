@@ -211,6 +211,7 @@
       b.classList.toggle('active', b.getAttribute('data-go') === tab);
     });
     window.scrollTo(0, 0);
+    fadeAllChips();
   }
 
   function route() {
@@ -902,6 +903,19 @@
   Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function (b) {
     b.addEventListener('click', function () { go(b.getAttribute('data-go')); });
   });
+  // Filterleisten: weicher Rand links bzw. rechts, solange es in diese Richtung weitergeht
+  function chipFade(box) {
+    var max = box.scrollWidth - box.clientWidth;
+    box.classList.toggle('fade-l', max > 1 && box.scrollLeft > 1);
+    box.classList.toggle('fade-r', max > 1 && box.scrollLeft < max - 1);
+  }
+  var chipBars = Array.prototype.slice.call(document.querySelectorAll('.chips'));
+  chipBars.forEach(function (box) {
+    box.addEventListener('scroll', function () { chipFade(box); }, { passive: true });
+    if (window.MutationObserver) new MutationObserver(function () { chipFade(box); }).observe(box, { childList: true, subtree: true, characterData: true });
+  });
+  window.addEventListener('resize', fadeAllChips);
+  function fadeAllChips() { if (chipBars) chipBars.forEach(chipFade); }
   window.addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) route(); else stopTimer(); });
   route();
