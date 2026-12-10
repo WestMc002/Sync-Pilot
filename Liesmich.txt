@@ -317,7 +317,7 @@ Aufgabenliste: Kacheln, Liste, Gruppen, Filter
   steht nur, solange die Reihenfolge der Sortierung entspricht. Klick
   auf "Ordner", "Status" oder "Zuletzt" sortiert nur die Ansicht
   (erneut: umgekehrt, ein drittes Mal: wieder die eigene Reihenfolge).
-  Beim ersten Start ab Version 1.145 werden die Aufgaben einmal
+  Beim ersten Start ab Version 1.146 werden die Aufgaben einmal
   alphabetisch geordnet, so wie die Liste vorher aussah.
   Vor den Ordnern steht in Kacheln, Liste und auf dem Handy die Verbindung:
   "Lokal" (auch USB), "SMB" (Netzwerkfreigabe bzw. Netzlaufwerk), "FTP",

@@ -595,9 +595,9 @@ namespace SyncPilot
 
         /// <summary>
         /// Höhe der unsichtbaren Leerzeile unter dem letzten Eintrag (globale Vorgabe vom 10.12.2026):
-        /// 6 × Skalierung beim Tray-Menü mit Kopf, 3 × Skalierung bei Menüs ohne Kopf (Kontext- und Untermenüs).
+        /// 6 × Skalierung beim Tray-Menü mit Kopf, 4 × Skalierung bei Menüs ohne Kopf (Kontext- und Untermenüs).
         /// </summary>
-        public const int BottomSpace = 6, BottomSpaceNoHeader = 3;
+        public const int BottomSpace = 6, BottomSpaceNoHeader = 4;
 
         /// <summary>Unten eine unsichtbare Leerzeile anhängen (Windows ignoriert Padding.Bottom bei Menüs).</summary>
         public static void AddBottomSpacer(ToolStrip strip, float scale)

@@ -308,7 +308,7 @@ Job list: tiles, list, groups, filters
   The arrow at "Name" is shown only while the order matches the
   sorting. A click on "Folders", "Status" or "Last run" only sorts the view
   (again: reverse, a third time: back to your own order). On the first
-  start of version 1.145 or later, the jobs are sorted alphabetically
+  start of version 1.146 or later, the jobs are sorted alphabetically
   once, as the list looked before.
   In front of the folders, tiles, list and phone page show the
   connection: "Local" (also USB), "SMB" (network share or network drive),
