@@ -810,6 +810,17 @@ namespace SyncPilot
         public bool ResultBad;
         public int Version;
         public DateTime AnalyzedAt;
+        /// <summary>Prüfwert der Aufgabeneinstellungen, mit denen die Analyse lief (JobSeal.SettingsHash).</summary>
+        public string JobKey;
+
+        /// <summary>
+        /// Passt die Analyse noch zur gespeicherten Aufgabe? Wurde die Aufgabe danach am PC geändert (andere Ordner,
+        /// Modus, Filter …), gehört der Plan zu einem alten Stand und darf nicht mehr laufen.
+        /// </summary>
+        public bool Matches(SyncJob current)
+        {
+            return An != null && JobKey != null && current != null && JobKey == JobSeal.SettingsHash(current);
+        }
 
         static readonly Dictionary<string, RemoteRun> Runs = new Dictionary<string, RemoteRun>();
 
@@ -850,6 +861,7 @@ namespace SyncPilot
                 if (Busy) return;
                 if (!keepResult) { Result = null; ResultBad = false; }
                 AnalyzedAt = DateTime.UtcNow;
+                JobKey = JobSeal.SettingsHash(job);
                 Phase = "analyse";
                 Status = Ui.Get(TextId.Analyzing);
                 Error = null;
@@ -879,19 +891,37 @@ namespace SyncPilot
                     }
                     return;
                 }
-                bool sync;
+                // gespeicherten Stand der Aufgabe vorher lesen (Dateizugriff nicht unter der Sperre); wurde sie während
+                // der Analyse am PC geändert, nicht automatisch abgleichen
+                SyncJob saved = null;
+                if (thenSync) { try { saved = Store.LoadJobs().FirstOrDefault(x => x.Id == job.Id); } catch { } }
+                // Plan veröffentlichen, prüfen und automatisch starten ohne Unterbrechung unter derselben Sperre: Sonst
+                // könnte eine andere Anfrage (z. B. „choose“) dazwischen die Auswahl ändern, und es liefe ein Plan, der
+                // so nicht geprüft wurde. StartSync wechselt noch unter dieser Sperre auf „sync“ (Monitor ist
+                // wiedereintrittsfähig), danach nimmt „choose“ keine Änderungen mehr an.
                 lock (this)
                 {
                     An = an;
                     Phase = "bereit";
                     Status = Ui.Get(TextId.AnalysisDone) + " · " + Fmt.Duration(an.Seconds);
                     Version++;
-                    sync = thenSync && (an.CountActive > 0 || (job.ScriptsAlways && an.CountUnknown == 0)) &&
-                           an.CountConflicts == 0 && Engine.SafetyCheck(an) == null;
+                    bool sync = thenSync && (an.CountActive > 0 || (job.ScriptsAlways && an.CountUnknown == 0)) &&
+                                an.CountConflicts == 0 && Engine.SafetyCheck(an) == null;
                     if (thenSync && !sync && an.CountActive > 0)
                         Status = an.CountConflicts > 0 ? Ui.Get(TextId.WebConflicts) : Ui.Get(TextId.WebTooManyDeletes);
+                    if (sync && saved != null && saved.Disabled)
+                    {
+                        // während der Analyse am PC deaktiviert: nur das Ergebnis zeigen, nicht abgleichen
+                        sync = false;
+                        Status = Ui.Get(TextId.JobIsDisabled);
+                    }
+                    else if (sync && !Matches(saved))
+                    {
+                        sync = false;
+                        Status = Ui.Get(TextId.JobChangedReanalyze);
+                    }
+                    if (sync) StartSync(job, an);
                 }
-                if (sync) StartSync(job);
             });
             t.IsBackground = true;
             t.Start();
@@ -899,10 +929,17 @@ namespace SyncPilot
 
         public void StartSync(SyncJob job)
         {
+            StartSync(job, null);
+        }
+
+        /// <summary>Startet den Abgleich mit dem aktuellen Plan; mit <paramref name="expected"/> nur, wenn genau dieser Plan noch gilt.</summary>
+        public void StartSync(SyncJob job, Analysis expected)
+        {
             Analysis current;
             lock (this)
             {
                 if (Phase == "analyse" || Phase == "sync" || An == null) return;
+                if (expected != null && !ReferenceEquals(An, expected)) return;
                 current = An;
                 Phase = "sync";
                 Status = Ui.Get(TextId.Syncing);
@@ -936,7 +973,10 @@ namespace SyncPilot
                 }
                 // danach neu analysieren, damit der aktuelle Stand (Konflikte, Übersprungenes) sichtbar ist
                 lock (this) Phase = "leer";
-                StartAnalysis(job, false, true);
+                // mit dem gespeicherten Stand der Aufgabe (sie kann inzwischen am PC geändert worden sein)
+                SyncJob fresh = null;
+                try { fresh = Store.LoadJobs().FirstOrDefault(x => x.Id == job.Id); } catch { }
+                StartAnalysis(fresh ?? job, false, true);
             });
             t.IsBackground = true;
             t.Start();
@@ -1059,6 +1099,8 @@ namespace SyncPilot
                         {
                             if (job.Disabled) return WebResponse_.Error(409, Ui.Get(TextId.JobIsDisabled));
                             if (run.An == null) return WebResponse_.Error(409, Ui.Get(TextId.AnalyzeFirst));
+                            // die Analyse gehört zu genau diesem Stand der Aufgabe (z. B. Ordner); geändert = neu analysieren
+                            if (!run.Matches(job)) return WebResponse_.Error(409, Ui.Get(TextId.JobChangedReanalyze));
                             object rev;
                             bool hasRev = body.TryGetValue("rev", out rev) && rev is int && (int)rev >= 0;
                             if (hasRev && (int)rev != run.Version)
@@ -1232,14 +1274,21 @@ namespace SyncPilot
                 r["result"] = run.Result;
                 r["resultBad"] = run.ResultBad;
                 r["version"] = run.Version;
-                r["name"] = job.Name;
-                r["a"] = job.FolderA;
-                r["b"] = job.FolderB;
-                r["modeText"] = job.ModeText;
-                r["nameA"] = job.SideName(true);
-                r["nameB"] = job.SideName(false);
                 Analysis an = run.An;
-                if (an != null && run.Phase != "analyse")
+                bool plan = an != null && run.Phase != "analyse";
+                // Solange ein Plan angezeigt wird, stammen Ordner und Modus aus genau diesem Plan, nicht aus der
+                // inzwischen vielleicht geänderten Aufgabe
+                SyncJob shown = plan && an.Job != null ? an.Job : job;
+                r["name"] = job.Name;
+                r["a"] = shown.FolderA;
+                r["b"] = shown.FolderB;
+                r["modeText"] = shown.ModeText;
+                r["nameA"] = shown.SideName(true);
+                r["nameB"] = shown.SideName(false);
+                bool stale = plan && !run.Busy && !run.Matches(job);
+                r["stale"] = stale;
+                if (stale) r["status"] = Ui.Get(TextId.JobChangedReanalyze);
+                if (plan)
                 {
                     r["filesA"] = an.FilesA;
                     r["filesB"] = an.FilesB;

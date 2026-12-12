@@ -1201,6 +1201,7 @@ namespace SyncPilot
         AnalyzeFirst,
         ListChangedCheck,
         AnalysisTooOld,
+        JobChangedReanalyze,
         ImageMissing,
         NotPossibleNow,
         NoEntriesChosen,
@@ -3246,6 +3247,9 @@ namespace SyncPilot
             { TextId.AnalysisTooOld, new Translation(
                 "Die Analyse ist älter als 15 Minuten – bitte neu analysieren.",
                 "The analysis is older than 15 minutes – please analyze again.") },
+            { TextId.JobChangedReanalyze, new Translation(
+                "Die Aufgabe wurde seit der Analyse geändert – bitte neu analysieren.",
+                "The job has been changed since the analysis – please analyze again.") },
             { TextId.ImageMissing, new Translation("Bild fehlt.", "Image missing.") },
             { TextId.NotPossibleNow, new Translation("Gerade nicht möglich.", "Not possible right now.") },
             { TextId.NoEntriesChosen, new Translation("Keine Einträge gewählt.", "No entries chosen.") },

@@ -331,7 +331,11 @@ Job list: tiles, list, groups, filters
   selected"; Ctrl+A selects all, Esc clears the selection; double-click
   edits, right-click opens the menu.
   Phone: the same filters, collapsible groups with a "Sync group" icon, a
-  compact row per job; tapping shows Analyze/Synchronize.
+  compact row per job; tapping shows Analyze/Synchronize. An analysis on
+  the phone is valid for 15 minutes and only for the state of the job it ran
+  with: if the job is changed on the PC afterwards (e.g. other folders), the
+  phone keeps showing the folders of the analysis, and syncing is only
+  possible after a new analysis.
 
 Filters (one pattern per line, like Easy2Sync)
   Do not sync (exclude list), separately for files and folders:

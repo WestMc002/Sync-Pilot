@@ -565,7 +565,7 @@
     var status = d.error ? d.error : d.status;
     if (d.result && !busy) status = d.result + (status ? ' · ' + status : '');
     $('an-status').textContent = status || (d.phase === 'leer' ? t('notAnalyzed') : '');
-    $('an-status').style.color = d.error || (d.result && d.resultBad) ? 'var(--err)' : '';
+    $('an-status').style.color = d.error || (d.result && d.resultBad) ? 'var(--err)' : d.stale ? 'var(--warn)' : '';
     $('an-a').textContent = d.a;
     $('an-b').textContent = d.b;
     $('an-mode').textContent = d.modeText;
@@ -580,7 +580,7 @@
     $('an-sync').hidden = busy;
     $('an-reanalyze').hidden = busy;
     $('an-cancel').hidden = !busy;
-    $('an-sync').disabled = !d.items || !d.active;
+    $('an-sync').disabled = !d.items || !d.active || !!d.stale; // Aufgabe seit der Analyse geändert: erst neu analysieren
 
     if (d.items && d.version !== state.anVersion) {
       state.anVersion = d.version;

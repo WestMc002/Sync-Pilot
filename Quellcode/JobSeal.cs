@@ -68,6 +68,37 @@ namespace SyncPilot
                 v = v ?? "";
                 b.Append(k).Append('=').Append(v.Length).Append(':').Append(v).Append('\n');
             };
+            AddFields(j, add);
+            // Skriptdateien: Ein bestätigter Aufruf nützt nichts, wenn die Datei dahinter ausgetauscht werden kann.
+            // Lässt sich der Befehl nicht in der Zeitgrenze zerlegen, passt der Prüfwert nie (läuft nicht mit Adminrechten).
+            List<string> files;
+            try { files = ScriptFiles(j.ScriptBefore, j).Concat(ScriptFiles(j.ScriptAfter, j)).ToList(); }
+            catch (RegexMatchTimeoutException) { return "nicht-pruefbar-" + Guid.NewGuid().ToString("N"); }
+            foreach (string file in files)
+                add("Datei " + file, file.StartsWith("?") ? "nicht gefunden" : SystemFile(file) ? "Windows/Programme" : FileHash(file));
+            using (SHA256 sha = SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(b.ToString()))).Replace("-", "").ToLowerInvariant();
+        }
+
+        /// <summary>
+        /// Prüfwert nur über die ausführungsrelevanten Einstellungen der Aufgabe (dieselben Felder wie <see cref="Hash"/>,
+        /// ohne Dateiinhalte, liest also keine Dateien). Bindet eine Analyse der Handy-Seite an den Stand der Aufgabe:
+        /// Wurde die Aufgabe danach geändert (z. B. andere Ordner), passt der Plan nicht mehr und darf nicht laufen.
+        /// </summary>
+        public static string SettingsHash(SyncJob j)
+        {
+            StringBuilder b = new StringBuilder("einstellungen1\n");
+            AddFields(j, delegate (string k, string v)
+            {
+                v = v ?? "";
+                b.Append(k).Append('=').Append(v.Length).Append(':').Append(v).Append('\n');
+            });
+            using (SHA256 sha = SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(b.ToString()))).Replace("-", "").ToLowerInvariant();
+        }
+
+        static void AddFields(SyncJob j, Action<string, string> add)
+        {
             List<FieldInfo> fields = new List<FieldInfo>(typeof(SyncJob).GetFields(BindingFlags.Public | BindingFlags.Instance));
             fields.Sort(delegate (FieldInfo x, FieldInfo y) { return string.CompareOrdinal(x.Name, y.Name); });
             foreach (FieldInfo f in fields)
@@ -84,15 +115,6 @@ namespace SyncPilot
                 }
                 else add(f.Name, Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture));
             }
-            // Skriptdateien: Ein bestätigter Aufruf nützt nichts, wenn die Datei dahinter ausgetauscht werden kann.
-            // Lässt sich der Befehl nicht in der Zeitgrenze zerlegen, passt der Prüfwert nie (läuft nicht mit Adminrechten).
-            List<string> files;
-            try { files = ScriptFiles(j.ScriptBefore, j).Concat(ScriptFiles(j.ScriptAfter, j)).ToList(); }
-            catch (RegexMatchTimeoutException) { return "nicht-pruefbar-" + Guid.NewGuid().ToString("N"); }
-            foreach (string file in files)
-                add("Datei " + file, file.StartsWith("?") ? "nicht gefunden" : SystemFile(file) ? "Windows/Programme" : FileHash(file));
-            using (SHA256 sha = SHA256.Create())
-                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(b.ToString()))).Replace("-", "").ToLowerInvariant();
         }
 
         static readonly string[] ScriptExt = { ".bat", ".cmd", ".ps1", ".exe", ".com", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".py", ".msi" };

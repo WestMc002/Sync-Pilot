@@ -341,7 +341,10 @@ Aufgabenliste: Kacheln, Liste, Gruppen, Filter
   Doppelklick bearbeitet, Rechtsklick öffnet das Menü.
   Handy: dieselben Filter, Gruppen zum Zuklappen mit Symbol "Gruppe
   synchronisieren", je Aufgabe eine kompakte Zeile; Tippen zeigt
-  Analysieren/Synchronisieren.
+  Analysieren/Synchronisieren. Eine Analyse auf dem Handy gilt 15 Minuten
+  und nur für den Stand der Aufgabe, mit dem sie lief: Wird die Aufgabe
+  danach am PC geändert (z. B. andere Ordner), zeigt das Handy weiter die
+  Ordner der Analyse, und Synchronisieren geht erst nach einer neuen Analyse.
 
 Filter (ein Muster pro Zeile, wie bei Easy2Sync)
   Nicht abgleichen (Negativliste), getrennt für Dateien und Ordner:
