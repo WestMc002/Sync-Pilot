@@ -62,6 +62,19 @@ namespace SyncPilot
         /// <summary>Prüfwert über die Einstellungen der Aufgabe und den Inhalt der Skriptdateien, die sie aufruft.</summary>
         public static string Hash(SyncJob j)
         {
+            string hash, parts;
+            Compute(j, out hash, out parts);
+            return hash;
+        }
+
+        /// <summary>
+        /// Prüfwert und Teil-Prüfwerte in einem Durchgang: Jede Skriptdatei wird genau einmal gelesen, beide Werte beschreiben
+        /// also denselben Dateistand (sonst könnte die Anzeige „was hat sich geändert“ einen anderen Stand meinen als der
+        /// gespeicherte Prüfwert). parts ist null, wenn sich die Skripte nicht zerlegen lassen.
+        /// </summary>
+        /// <remarks>Wirft SealFileException, wenn sich eine Datei nicht lesen lässt.</remarks>
+        static void Compute(SyncJob j, out string hash, out string parts)
+        {
             StringBuilder b = new StringBuilder("v2\n");
             Action<string, string> add = delegate (string k, string v)
             {
@@ -73,11 +86,16 @@ namespace SyncPilot
             // Lässt sich der Befehl nicht in der Zeitgrenze zerlegen, passt der Prüfwert nie (läuft nicht mit Adminrechten).
             List<string> files;
             try { files = ScriptFiles(j.ScriptBefore, j).Concat(ScriptFiles(j.ScriptAfter, j)).ToList(); }
-            catch (RegexMatchTimeoutException) { return "nicht-pruefbar-" + Guid.NewGuid().ToString("N"); }
+            catch (RegexMatchTimeoutException) { hash = "nicht-pruefbar-" + Guid.NewGuid().ToString("N"); parts = null; return; }
+            // jede Datei einmal lesen; Prüfwert (alle Aufrufe in Reihenfolge, wie bisher) und Teil-Prüfwerte daraus ableiten
+            Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (string file in files)
-                add("Datei " + file, file.StartsWith("?") ? "nicht gefunden" : SystemFile(file) ? "Windows/Programme" : FileHash(file));
+                if (!values.ContainsKey(file))
+                    values[file] = file.StartsWith("?") ? "nicht gefunden" : SystemFile(file) ? "Windows/Programme" : FileHash(file);
+            foreach (string file in files) add("Datei " + file, values[file]);
             using (SHA256 sha = SHA256.Create())
-                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(b.ToString()))).Replace("-", "").ToLowerInvariant();
+                hash = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(b.ToString()))).Replace("-", "").ToLowerInvariant();
+            parts = PartsText(j, files, values);
         }
 
         /// <summary>
@@ -95,6 +113,99 @@ namespace SyncPilot
             });
             using (SHA256 sha = SHA256.Create())
                 return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(b.ToString()))).Replace("-", "").ToLowerInvariant();
+        }
+
+        // ------------------------------------------------------------------ Teil-Prüfwerte (nur für die Meldung)
+
+        /// <summary>
+        /// Zusätzlich zum Prüfwert gespeichert: je ein Prüfwert für die Einstellungen und für jede Skriptdatei. Sie dienen
+        /// nur dazu, bei einer Abweichung zu sagen, WAS sich geändert hat; entschieden wird weiter nur über den Prüfwert.
+        /// Es werden nur Prüfwerte gespeichert, keine Inhalte. Unterschlüssel, damit die Werte je Aufgabe (Name = Id)
+        /// nicht mit den Prüfwerten selbst vermischt werden.
+        /// </summary>
+        const string PartsPath = KeyPath + @"\Teile";
+
+        /// <summary>Teil-Prüfwerte als Zeilen „Schlüssel Tab Wert“ aus den schon gelesenen Dateiprüfwerten.</summary>
+        static string PartsText(SyncJob j, List<string> files, Dictionary<string, string> values)
+        {
+            // je 16 Zeichen genügen, um eine Änderung zu erkennen (entschieden wird nicht darüber), und halten das Skript
+            // mit Administratorrechten kurz
+            Func<string, string> shortHash = delegate (string h) { return h != null && h.Length > 16 ? h.Substring(0, 16) : h; };
+            StringBuilder b = new StringBuilder();
+            b.Append("Einstellungen\t").Append(shortHash(SettingsHash(j))).Append('\n');
+            foreach (string file in files.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (file.IndexOf('\t') >= 0 || file.IndexOf('\n') >= 0) continue;
+                string v = values[file];
+                if (!file.StartsWith("?") && v != "Windows/Programme" && v != "fehlt") v = shortHash(v);
+                b.Append("Datei ").Append(file).Append('\t').Append(v).Append('\n');
+            }
+            return b.ToString();
+        }
+
+        static Dictionary<string, string> ParseParts(string text)
+        {
+            Dictionary<string, string> d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (string.IsNullOrEmpty(text) || text.Length > 65536) return d;
+            foreach (string line in text.Split('\n'))
+            {
+                int tab = line.IndexOf('\t');
+                if (tab > 0) d[line.Substring(0, tab)] = line.Substring(tab + 1);
+            }
+            return d;
+        }
+
+        static string StoredParts(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            try
+            {
+                using (RegistryKey root = Base())
+                using (RegistryKey k = root.OpenSubKey(PartsPath, false))
+                    return k == null ? null : k.GetValue(id) as string;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>
+        /// Was hat sich seit der Bestätigung geändert? Lesbarer Text (z. B. „Einstellungen der Aufgabe; Skriptdatei
+        /// C:\Skripte\a.cmd“) oder null, wenn das nicht feststellbar ist (Bestätigung aus einer älteren Version ohne
+        /// Teil-Prüfwerte, Datei nicht lesbar, Skripte nicht zerlegbar).
+        /// </summary>
+        public static string ChangedParts(SyncJob j, Snapshot snap)
+        {
+            string text;
+            return snap != null && snap.Parts.TryGetValue(j.Id, out text) ? ChangedParts(j.Id, text) : null;
+        }
+
+        /// <summary>Wie oben, mit den Teil-Prüfwerten eines schon berechneten Stands (nowText).</summary>
+        static string ChangedParts(string id, string nowText)
+        {
+            try
+            {
+                Dictionary<string, string> old = ParseParts(StoredParts(id));
+                if (old.Count == 0) return null;
+                if (nowText == null) return null;
+                Dictionary<string, string> now = ParseParts(nowText);
+                List<string> list = new List<string>();
+                string a, b;
+                old.TryGetValue("Einstellungen", out a);
+                now.TryGetValue("Einstellungen", out b);
+                if (a != b) list.Add(Ui.Get(TextId.SealPartSettings));
+                foreach (KeyValuePair<string, string> n in now)
+                {
+                    if (!n.Key.StartsWith("Datei ")) continue;
+                    string file = n.Key.Substring(6).TrimStart('?');
+                    string o;
+                    if (!old.TryGetValue(n.Key, out o)) list.Add(Ui.Get(TextId.SealPartFileNew, Ui.Quote(file)));
+                    else if (o != n.Value) list.Add(Ui.Get(TextId.SealPartFile, Ui.Quote(file)));
+                }
+                foreach (string k in old.Keys)
+                    if (k.StartsWith("Datei ") && !now.ContainsKey(k))
+                        list.Add(Ui.Get(TextId.SealPartFileGone, Ui.Quote(k.Substring(6).TrimStart('?'))));
+                return list.Count == 0 ? null : string.Join("; ", list.ToArray());
+            }
+            catch { return null; }
         }
 
         static void AddFields(SyncJob j, Action<string, string> add)
@@ -885,8 +996,14 @@ namespace SyncPilot
             catch (SealFileException) { return false; }
         }
 
-        /// <summary>Braucht diese Aufgabe einen Prüfwert? Ja, wenn sie mit Administratorrechten laufen kann.</summary>
-        public static bool Needed(SyncJob j) { return j.RunAsAdmin || Elevation.IsAdmin; }
+        /// <summary>
+        /// Braucht diese Aufgabe einen Prüfwert? Ja, wenn sie mit Administratorrechten laufen kann: eigener Schalter,
+        /// Sync Pilot selbst mit Administratorrechten – oder sie wurde schon einmal bestätigt. Letzteres, weil auch ein
+        /// Aufrufer mit Administratorrechten „/run“ starten kann (z. B. ein Skript in der Aufgabenplanung). Sonst bliebe
+        /// nach einer Änderung ohne Administratorrechte der alte Prüfwert stehen, und der nächste Lauf mit
+        /// Administratorrechten bräche ab, obwohl die Änderung von Sync Pilot selbst kam.
+        /// </summary>
+        public static bool Needed(SyncJob j) { return j.RunAsAdmin || Elevation.IsAdmin || Stored(j.Id) != null; }
 
         /// <summary>
         /// Vor jedem Lauf mit Administratorrechten (Zeitplan, von Hand, vom Handy, bei Ereignissen): Prüfwert vergleichen.
@@ -904,13 +1021,14 @@ namespace SyncPilot
             // Inhalt der Befehle und Skripte: weitere Shell-Aufrufe nur mit -NoProfile bzw. /d, sonst nicht mit Adminrechten
             string problem = ScriptProblem(j);
             if (problem != null) throw new SyncException(Ui.Get(TextId.NotAsAdminX, problem));
-            string stored = Stored(j.Id), now;
-            try { now = Hash(j); }
+            string stored = Stored(j.Id), now, nowParts;
+            try { Compute(j, out now, out nowParts); }
             catch (SealFileException ex) { throw new SyncException(Ui.Get(TextId.NotAsAdminX, ex.Message)); }
             if (stored != null && string.Equals(stored, now, StringComparison.OrdinalIgnoreCase)) return;
-            throw new SyncException(stored == null
-                ? Ui.Get(TextId.SealNotConfirmed)
-                : Ui.Get(TextId.SealChangedRun));
+            if (stored == null) throw new SyncException(Ui.Get(TextId.SealNotConfirmed));
+            // Angabe aus demselben Dateistand wie der eben verglichene Prüfwert
+            string what = ChangedParts(j.Id, nowParts);
+            throw new SyncException(Ui.Get(TextId.SealChangedRun) + (what != null ? " " + Ui.Get(TextId.SealChangedWhat, what) : ""));
         }
 
         // ------------------------------------------------------------------ Geschützte Ordner
@@ -998,20 +1116,40 @@ namespace SyncPilot
         /// <remarks>Wirft SealFileException, wenn sich eine Datei für den Prüfwert nicht lesen lässt.</remarks>
         public static string Script(IEnumerable<SyncJob> jobs)
         {
-            Dictionary<string, string> hashes = new Dictionary<string, string>();
-            foreach (SyncJob j in jobs) hashes[j.Id] = Hash(j);
-            return Script(hashes);
+            Snapshot snap = Capture(jobs);
+            return Script(snap.Hashes, snap.Parts);
         }
 
-        static string Script(Dictionary<string, string> hashes)
+        static string Script(Dictionary<string, string> hashes, Dictionary<string, string> parts)
         {
             StringBuilder s = new StringBuilder();
             s.Append("$sealRoot = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine','Registry64')\r\n");
             s.Append("$sealKey = $sealRoot.CreateSubKey(" + Ps(KeyPath) + ")\r\n");
             foreach (KeyValuePair<string, string> h in hashes)
                 s.Append("$sealKey.SetValue(" + Ps(h.Key) + ", " + Ps(h.Value) + ")\r\n");
+            // Teil-Prüfwerte nur für die Meldung „was hat sich geändert“; ein Fehler dabei verhindert die Bestätigung nicht
+            s.Append("try { $partKey = $sealRoot.CreateSubKey(" + Ps(PartsPath) + ")\r\n");
+            foreach (KeyValuePair<string, string> h in parts)
+            {
+                if (h.Value == null) s.Append("  $partKey.DeleteValue(" + Ps(h.Key) + ", $false)\r\n");
+                else s.Append("  $partKey.SetValue(" + Ps(h.Key) + ", " + PsLines(h.Value) + ")\r\n");
+            }
+            s.Append("  $partKey.Close() } catch {}\r\n");
             s.Append("$sealKey.Close(); $sealRoot.Close()\r\n");
             return s.ToString();
+        }
+
+        /// <summary>Mehrzeiliger Text als PowerShell-Ausdruck (Zeilen und Tabs über [char], keine Steuerzeichen im Skript).</summary>
+        static string PsLines(string text)
+        {
+            List<string> pieces = new List<string>();
+            foreach (string line in text.Split('\n'))
+            {
+                List<string> cells = new List<string>();
+                foreach (string cell in line.Split('\t')) cells.Add(Ps(cell));
+                pieces.Add("(" + string.Join(" + [char]9 + ", cells.ToArray()) + ")");
+            }
+            return "(" + string.Join(" + [char]10 + ", pieces.ToArray()) + ")";
         }
 
         /// <summary>
@@ -1022,21 +1160,87 @@ namespace SyncPilot
         {
             if (jobs.Count == 0 || Demo.Active) return null;
             // Erst alle Prüfwerte berechnen: Lässt sich eine Datei nicht lesen, wird nichts gespeichert und die Datei gemeldet
-            Dictionary<string, string> hashes = new Dictionary<string, string>();
-            try { foreach (SyncJob j in jobs) hashes[j.Id] = Hash(j); }
+            Snapshot snap;
+            try { snap = Capture(jobs); }
             catch (SealFileException ex) { return ex.Message + "."; }
+            return Save(snap);
+        }
+
+        /// <summary>
+        /// Momentaufnahme der Prüfwerte, so wie sie dem Benutzer zur Bestätigung gezeigt werden. Gespeichert wird genau
+        /// diese Aufnahme, nicht ein später neu berechneter Stand: Ändert sich eine Skriptdatei, während die Rückfrage
+        /// offen ist, wird der neue Inhalt nicht mitbestätigt (<see cref="Unchanged"/> erkennt das vorher).
+        /// </summary>
+        public sealed class Snapshot
+        {
+            internal readonly Dictionary<string, string> Hashes = new Dictionary<string, string>();
+            internal readonly Dictionary<string, string> Parts = new Dictionary<string, string>();
+        }
+
+        /// <remarks>Wirft SealFileException, wenn sich eine Datei für den Prüfwert nicht lesen lässt.</remarks>
+        public static Snapshot Capture(IEnumerable<SyncJob> jobs)
+        {
+            Snapshot s = new Snapshot();
+            foreach (SyncJob j in jobs)
+            {
+                string hash, parts;
+                Compute(j, out hash, out parts); // Prüfwert und Teil-Prüfwerte aus demselben Dateistand
+                s.Hashes[j.Id] = hash;
+                s.Parts[j.Id] = parts;
+            }
+            return s;
+        }
+
+        /// <summary>Gilt die Momentaufnahme noch (keine Aufgabe und keine Skriptdatei inzwischen geändert, alles lesbar)?</summary>
+        public static bool Unchanged(Snapshot snap, IEnumerable<SyncJob> jobs)
+        {
+            try
+            {
+                foreach (SyncJob j in jobs)
+                {
+                    string h;
+                    if (!snap.Hashes.TryGetValue(j.Id, out h) || !string.Equals(h, Hash(j), StringComparison.OrdinalIgnoreCase)) return false;
+                }
+                return true;
+            }
+            catch (SealFileException) { return false; }
+        }
+
+        /// <summary>Speichert genau die Prüfwerte der Momentaufnahme. Liefert null bei Erfolg, sonst eine Meldung.</summary>
+        public static string Save(Snapshot snap)
+        {
+            if (snap == null || snap.Hashes.Count == 0 || Demo.Active) return null;
+            Dictionary<string, string> hashes = snap.Hashes, parts = snap.Parts;
             if (Elevation.IsAdmin)
             {
                 try
                 {
                     using (RegistryKey root = Base())
-                    using (RegistryKey k = root.CreateSubKey(KeyPath))
-                        foreach (KeyValuePair<string, string> h in hashes) k.SetValue(h.Key, h.Value);
+                    {
+                        using (RegistryKey k = root.CreateSubKey(KeyPath))
+                            foreach (KeyValuePair<string, string> h in hashes) k.SetValue(h.Key, h.Value);
+                        // Teil-Prüfwerte nur für die Meldung; ein Fehler dabei verhindert die Bestätigung nicht
+                        try
+                        {
+                            using (RegistryKey k = root.CreateSubKey(PartsPath))
+                                foreach (KeyValuePair<string, string> h in parts)
+                                {
+                                    if (h.Value == null) k.DeleteValue(h.Key, false);
+                                    else k.SetValue(h.Key, h.Value);
+                                }
+                        }
+                        catch { }
+                    }
                     return null;
                 }
                 catch (Exception ex) { return ex.Message; }
             }
-            int rc = RunElevated("$ErrorActionPreference = 'Stop'\r\ntry {\r\n" + Script(hashes) + "exit 0\r\n} catch { exit 1 }");
+            string body = Script(hashes, parts);
+            // Befehlszeile höchstens 32767 Zeichen (Base64 aus UTF-16 = gut 2,7 Zeichen je Skriptzeichen): bei vielen
+            // Aufgaben auf einmal die Teil-Prüfwerte weglassen, der Prüfwert selbst geht immer mit
+            // (alte Teil-Prüfwerte dieser Aufgaben dann löschen, sonst würden sie später Falsches melden)
+            if (body.Length > 10000) body = Script(hashes, hashes.Keys.ToDictionary(k => k, k => (string)null));
+            int rc = RunElevated("$ErrorActionPreference = 'Stop'\r\ntry {\r\n" + body + "exit 0\r\n} catch { exit 1 }");
             if (rc == 0) return null;
             return rc == -1 ? Ui.Get(TextId.SealNoConsent) : Ui.Get(TextId.SealSaveFailedJs, rc);
         }

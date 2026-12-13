@@ -684,32 +684,69 @@ namespace SyncPilot
                 if (JobSeal.Stored(j.Id) == null) fresh.Add(j); else changed.Add(j);
             }
             if (fresh.Count == 0 && changed.Count == 0) return;
-            StringBuilder t = new StringBuilder();
-            if (changed.Count > 0)
+            // Alle Aufgaben, die bestätigt würden, müssen auch zu sehen sein: lange Listen in Teilen zu je 12 fragen
+            // (sonst würde das Fenster höher als der Bildschirm). Geänderte zuerst.
+            const int PageSize = 12;
+            List<SyncJob> all = new List<SyncJob>(changed);
+            all.AddRange(fresh);
+            int pages = (all.Count + PageSize - 1) / PageSize;
+            for (int p = 0; p < pages; p++)
             {
-                t.Append(Ui.Get(TextId.SealChanged) + "\n");
-                foreach (SyncJob j in changed) t.Append("  \u2022 " + j.Name + "\n");
-                t.Append("\n" + Ui.Get(TextId.SealChangedHint) + "\n\n");
+                List<SyncJob> page = all.Skip(p * PageSize).Take(PageSize).ToList();
+                while (true)
+                {
+                    // Momentaufnahme VOR der Rückfrage: bestätigt wird genau dieser Stand
+                    JobSeal.Snapshot snap;
+                    try { snap = JobSeal.Capture(page); }
+                    catch (JobSeal.SealFileException ex)
+                    {
+                        MessageBox.Show(this, Ui.Get(TextId.SealSaveFailed) + "\n\n" + ex.Message + ".", "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    List<SyncJob> pageChanged = page.Where(x => changed.Contains(x)).ToList();
+                    List<SyncJob> pageFresh = page.Where(x => fresh.Contains(x)).ToList();
+                    StringBuilder t = new StringBuilder();
+                    if (pages > 1) t.Append(Ui.Get(TextId.SealPage, p + 1, pages) + "\n\n");
+                    if (pageChanged.Count > 0)
+                    {
+                        t.Append(Ui.Get(TextId.SealChanged) + "\n");
+                        foreach (SyncJob j in pageChanged)
+                        {
+                            // was sich geändert hat (nur bei Bestätigungen ab 1.151 bekannt), aus derselben
+                            // Momentaufnahme, die bei „Ja“ gespeichert wird
+                            string what = JobSeal.ChangedParts(j, snap);
+                            t.Append("  \u2022 " + j.Name + (what != null ? " – " + Ui.Get(TextId.SealChangedWhat, what) : "") + "\n");
+                        }
+                        t.Append("\n" + Ui.Get(TextId.SealChangedHint) + "\n\n");
+                    }
+                    if (pageFresh.Count > 0)
+                    {
+                        t.Append(Elevation.IsAdmin && fresh.Count > 1
+                            ? Ui.Get(TextId.SealFreshAdmin) + "\n"
+                            : Ui.Get(TextId.SealFresh) + "\n");
+                        foreach (SyncJob j in pageFresh) t.Append("  \u2022 " + j.Name + "\n");
+                        t.Append("\n");
+                    }
+                    t.Append(Ui.Get(TextId.ConfirmNow));
+                    bool warn = pageChanged.Count > 0;
+                    if (MessageBox.Show(this, t.ToString(), "Sync Pilot", MessageBoxButtons.YesNo,
+                            warn ? MessageBoxIcon.Warning : MessageBoxIcon.Question,
+                            warn ? MessageBoxDefaultButton.Button2 : MessageBoxDefaultButton.Button1) != DialogResult.Yes) return;
+                    // während die Rückfrage offen war, geändert (z. B. Skriptdatei)? Dann nicht bestätigen, neu fragen
+                    if (!JobSeal.Unchanged(snap, page))
+                    {
+                        MessageBox.Show(this, Ui.Get(TextId.SealChangedMeanwhile), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        continue;
+                    }
+                    string err = JobSeal.Save(snap);
+                    if (err != null)
+                    {
+                        MessageBox.Show(this, Ui.Get(TextId.SealSaveFailed) + "\n\n" + err, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    break;
+                }
             }
-            if (fresh.Count > 0)
-            {
-                t.Append(Elevation.IsAdmin && fresh.Count > 1
-                    ? Ui.Get(TextId.SealFreshAdmin) + "\n"
-                    : Ui.Get(TextId.SealFresh) + "\n");
-                // lange Listen kürzen, sonst wird das Fenster höher als der Bildschirm
-                for (int i = 0; i < fresh.Count && i < 12; i++) t.Append("  \u2022 " + fresh[i].Name + "\n");
-                if (fresh.Count > 12) t.Append("  … " + Ui.Get(TextId.AndMore, fresh.Count - 12) + "\n");
-                t.Append("\n");
-            }
-            t.Append(Ui.Get(TextId.ConfirmNow));
-            bool warn = changed.Count > 0;
-            if (MessageBox.Show(this, t.ToString(), "Sync Pilot", MessageBoxButtons.YesNo,
-                    warn ? MessageBoxIcon.Warning : MessageBoxIcon.Question,
-                    warn ? MessageBoxDefaultButton.Button2 : MessageBoxDefaultButton.Button1) != DialogResult.Yes) return;
-            List<SyncJob> all = new List<SyncJob>(fresh);
-            all.AddRange(changed);
-            string err = JobSeal.Save(all);
-            if (err != null) MessageBox.Show(this, Ui.Get(TextId.SealSaveFailed) + "\n\n" + err, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         protected override void OnShown(EventArgs e)

@@ -430,7 +430,19 @@ Administratorrechte
   bricht der Lauf mit einem Hinweis ab, und beim nächsten Start fragt Sync
   Pilot, ob die Aufgaben bestätigt werden sollen. Bei Änderungen von außen
   die Aufgabe vorher öffnen und prüfen. Wer eine Skriptdatei selbst ändert,
-  bestätigt danach einfach neu. Lässt sich eine Skriptdatei dabei nicht
+  bestätigt danach einfach neu. Der Hinweis nennt, was sich seit der
+  Bestätigung geändert hat ("Einstellungen der Aufgabe" bzw. die
+  Skriptdatei); bei Bestätigungen aus Version 1.150 oder älter erst nach der
+  nächsten Bestätigung. Eine einmal bestätigte Aufgabe bleibt bestätigt:
+  Wird sie später geändert, fragt Sync Pilot beim Speichern wieder nach
+  Administratorrechten, auch wenn sie selbst nicht mit Administratorrechten
+  läuft. So passt der Prüfwert auch, wenn ein anderes Programm mit
+  Administratorrechten sie startet (z. B. ein Skript in der Aufgabenplanung
+  mit "Sync Pilot.exe" /run). Bestätigt wird genau der Stand, der in der
+  Rückfrage angezeigt wurde; ändert sich eine Aufgabe oder Skriptdatei,
+  während die Rückfrage offen ist, wird nichts bestätigt und neu gefragt.
+  Lange Listen kommen in Teilen zu je 12 Aufgaben, damit jede bestätigte
+  Aufgabe auch zu sehen ist. Lässt sich eine Skriptdatei dabei nicht
   lesen (z. B. weil ein anderes Programm sie gerade schreibt), entsteht kein
   Prüfwert: Sync Pilot nennt die Datei, und die Aufgabe läuft so lange nicht
   mit Administratorrechten, bis sie erneut bestätigt ist.

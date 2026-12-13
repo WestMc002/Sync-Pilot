@@ -419,7 +419,19 @@ Administrator rights
   stops with a notice, and at the next start Sync Pilot asks whether the
   jobs should be confirmed. After changes from outside, open and check
   the job first. If you change a script file yourself, simply confirm
-  again afterwards. If a script file cannot be read at that moment (e.g.
+  again afterwards. The notice names what has changed since the
+  confirmation ("job settings" or the script file); for confirmations from
+  version 1.150 or older only after the next confirmation. A job that has
+  been confirmed once stays confirmed: if it is changed later, Sync Pilot
+  asks for administrator rights again when saving, even if the job itself
+  does not run with administrator rights. This way the check value also
+  matches when another program with administrator rights starts it (e.g.
+  a script in Task Scheduler with "Sync Pilot.exe" /run). Exactly the
+  state shown in the question is confirmed; if a job or script file
+  changes while the question is open, nothing is confirmed and Sync Pilot
+  asks again. Long lists come in parts of 12 jobs so that every confirmed
+  job is visible. If a script
+  file cannot be read at that moment (e.g.
   because another program is writing it), no check value is created:
   Sync Pilot names the file, and the job does not run with administrator
   rights until it has been confirmed again.
