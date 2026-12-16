@@ -210,15 +210,28 @@ For experts (per job)
     via right-click in the analysis.
   Lock file: as long as the file exists, the job counts as busy
     (e.g. \\NAS\Temp\Sync Pictures.ini, enter the same file on all PCs).
-    Automatic runs wait up to 30 minutes, manual runs stop. A lock older
-    than 6 hours counts as orphaned. A lock from this PC counts as
-    orphaned immediately if the Sync Pilot process that created it is no
-    longer running (e.g. after a crash). As with Easy2Sync, only the
-    existence of the file counts - so both programs lock each other if
-    they use the same file. If a job is currently locked by another PC or
-    program, the "Jobs" page shows the status "Locked" (checked about
-    every 15 seconds); who holds the lock and since when is shown on the
-    job's page.
+    Automatic runs wait up to 30 minutes, manual runs stop. The lock file
+    is created in one step and stays open for the whole run; other PCs
+    and programs can then only read it, but neither replace nor delete
+    it. Only the run that created it releases it; if it lacks the right
+    to delete it, the file stays marked as released and counts as free
+    right away. Several jobs with the
+    same lock file therefore run one after the other, even within the
+    same Sync Pilot. An existing lock is only taken over if nobody has it
+    open any more and it is orphaned: older than 6 hours, or from this PC
+    if the Sync Pilot process that created it is no longer running (e.g.
+    after a crash). So a sync that takes longer than 6 hours keeps its
+    lock. As with Easy2Sync, otherwise only the existence of the file
+    counts - so both programs lock each other if they use the same file.
+    If a job is currently locked by another PC or program, the "Jobs" page
+    shows the status "Locked" (checked about every 15 seconds). Hovering
+    over it shows in the tooltip who holds the lock (PC and user, which
+    job is running), since when, from when the lock counts as orphaned at
+    the earliest, and which lock file it is. If the lock comes
+    from this PC and its Sync Pilot is still running (e.g. a run from Task
+    Scheduler without being signed in, or a script with /run), it shows
+    "Running ..." instead of "Locked", and the tooltip names start time
+    and process.
   Command before and after copying: runs with cmd.exe (e.g. net stop mysql
     or "C:\Scripts\Done.bat"), output and exit code are shown in the log.
     Join several commands with " & ". Variables: %SYNCPILOT_A%,

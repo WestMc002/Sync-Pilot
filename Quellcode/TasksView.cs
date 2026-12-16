@@ -59,7 +59,14 @@ namespace SyncPilot
             btnSync.Click += delegate { owner.Main_.ShowAnalysis(Job, true); };
             btnSync.Enabled = !job.Disabled; // deaktiviert: nur noch Analysieren
             DoubleClick += delegate { owner.Main_.ShowEdit(Job); };
-            Tip.SetToolTip(this, Connections.Tip(job) + "\n\n" + Ui.Get(TextId.TipTile));
+            string tipText = Connections.Tip(job) + "\n\n" + Ui.Get(TextId.TipTile);
+            Tip.SetToolTip(this, tipText);
+            // Gesperrt von einem anderen PC: wer, seit wann und ab wann die Sperre als verwaist gilt, oben im Tooltip
+            MouseEnter += delegate
+            {
+                string locked = owner.LockedByNow(Job);
+                Tip.SetToolTip(this, locked != null ? locked + "\n\n" + tipText : tipText);
+            };
             // Ziehen auf einen Gruppenkopf bzw. eine Kachel einer anderen Gruppe verschiebt die Aufgabe
             Point downAt = Point.Empty;
             bool down = false;
@@ -110,6 +117,7 @@ namespace SyncPilot
             TasksView.Status(Last, out stText, out stFg, out stBg);
             if (Job.Disabled) { stText = Ui.Get(TextId.Disabled); stFg = Theme.Neutral; stBg = Theme.NeutralBg; }
             if (owner.IsRunningNow(Job)) { stText = Ui.Get(TextId.RunningNow); stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
+            else if (owner.RunningElsewhereHere(Job)) { stText = Ui.Get(TextId.RunningNow); stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
             else if (owner.LockedByNow(Job) != null) { stText = Ui.Get(TextId.LockedNow); stFg = Theme.Warn; stBg = Theme.WarnBg; }
 
             int d = Theme.P(36), ix = Theme.P(14), iy = (Height - d) / 2;
@@ -421,9 +429,19 @@ namespace SyncPilot
 
         string runSig = "";
         Dictionary<string, string> lockedBy = new Dictionary<string, string>();
+        HashSet<string> lockedHere = new HashSet<string>();
+
+        /// <summary>
+        /// Läuft gerade in einem anderen Sync Pilot auf diesem PC (Sperrdatei dieses PCs, Prozess läuft noch), z. B. aus
+        /// der Aufgabenplanung ohne Anmeldung? Wird als „Läuft“ angezeigt statt als „Gesperrt“.
+        /// </summary>
+        public bool RunningElsewhereHere(SyncJob job)
+        {
+            return lockedHere.Contains(job.Id);
+        }
         int lockScan;
 
-        /// <summary>Gesperrt von einem anderen PC bzw. Programm (Text „PC (seit …)“), sonst null.</summary>
+        /// <summary>Gesperrt von einem anderen PC bzw. Programm (Text für den Tooltip: wer, seit wann, ab wann verwaist), sonst null.</summary>
         public string LockedByNow(SyncJob job)
         {
             string who;
@@ -438,13 +456,16 @@ namespace SyncPilot
             ThreadPool.QueueUserWorkItem(delegate
             {
                 Dictionary<string, string> found = new Dictionary<string, string>();
+                HashSet<string> foundHere = new HashSet<string>();
                 try
                 {
                     foreach (SyncJob j in jobs)
                     {
                         string who = null;
-                        try { who = LockFiles.OwnerOf(j); } catch { }
+                        bool here = false;
+                        try { who = LockFiles.TipOf(j, out here); } catch { }
                         if (who != null) found[j.Id] = who;
+                        if (who != null && here) foundHere.Add(j.Id);
                     }
                 }
                 finally { Interlocked.Exchange(ref lockScan, 0); }
@@ -456,6 +477,7 @@ namespace SyncPilot
                         string before = string.Join("|", lockedBy.OrderBy(k => k.Key).Select(k => k.Key + "=" + k.Value).ToArray());
                         string after = string.Join("|", found.OrderBy(k => k.Key).Select(k => k.Key + "=" + k.Value).ToArray());
                         lockedBy = found;
+                        lockedHere = foundHere;
                         if (before != after) Invalidate(true);
                     });
                 }

@@ -214,15 +214,28 @@ Für Profis (je Aufgabe)
     auch nicht per Rechtsklick in der Analyse.
   Sperrdatei: Solange die Datei existiert, gilt die Aufgabe als belegt
     (z. B. \\NAS\Temp\Sync Bilder.ini, gleiche Datei auf allen PCs eintragen).
-    Automatische Läufe warten bis zu 30 Minuten, manuelle brechen ab. Eine
-    Sperre, die älter als 6 Stunden ist, gilt als verwaist. Eine Sperre von
-    diesem PC gilt sofort als verwaist, wenn der Sync-Pilot-Prozess, der sie
-    angelegt hat, nicht mehr läuft (z. B. nach einem Absturz). Wie bei Easy2Sync
-    zählt nur, ob die Datei existiert – beide Programme sperren sich also
-    gegenseitig, wenn sie dieselbe Datei verwenden. Ist eine Aufgabe gerade
-    von einem anderen PC oder Programm gesperrt, zeigt die Seite "Aufgaben"
-    beim Status "Gesperrt" (wird etwa alle 15 Sekunden geprüft); wer sperrt
-    und seit wann, steht auf der Seite der Aufgabe.
+    Automatische Läufe warten bis zu 30 Minuten, manuelle brechen ab. Die
+    Sperrdatei wird in einem Schritt angelegt und bleibt während des ganzen
+    Laufs geöffnet; andere PCs und Programme können sie dann nur lesen, aber
+    weder ersetzen noch löschen. Freigegeben wird sie nur von dem Lauf, der
+    sie angelegt hat; fehlt dafür das Löschrecht, bleibt sie als
+    "Freigegeben" gekennzeichnet liegen und gilt sofort als frei. Auch mehrere Aufgaben mit derselben Sperrdatei laufen
+    so nacheinander, auch im selben Sync Pilot. Übernommen wird eine
+    vorhandene Sperre nur, wenn sie niemand mehr geöffnet hat und sie
+    verwaist ist: älter als 6 Stunden oder von diesem PC, wenn der
+    Sync-Pilot-Prozess, der sie angelegt hat, nicht mehr läuft (z. B. nach
+    einem Absturz). Ein Abgleich, der länger als 6 Stunden dauert, behält
+    seine Sperre also. Wie bei Easy2Sync zählt sonst nur, ob die Datei
+    existiert – beide Programme sperren sich also gegenseitig, wenn sie
+    dieselbe Datei verwenden. Ist eine Aufgabe gerade von einem anderen PC
+    oder Programm gesperrt, zeigt die Seite "Aufgaben" beim Status
+    "Gesperrt" (wird etwa alle 15 Sekunden geprüft). Zeigt man darauf,
+    steht im Tooltip, wer sperrt (PC und Benutzer, welche Aufgabe gerade
+    läuft), seit wann, ab wann die Sperre frühestens als verwaist gilt,
+    und welche Sperrdatei es ist. Stammt die Sperre von diesem PC und läuft der
+    Sync Pilot dazu noch (z. B. ein Lauf aus der Aufgabenplanung ohne
+    Anmeldung oder ein Skript mit /run), steht dort "Läuft …" statt
+    "Gesperrt", der Tooltip nennt Startzeit und Prozess.
   Befehl vor und nach dem Kopieren: läuft mit cmd.exe (z. B. net stop mysql
     oder "C:\Skripte\Fertig.bat"), Ausgabe und Rückgabewert stehen im
     Protokoll. Mehrere Befehle mit " & " verbinden. Variablen:

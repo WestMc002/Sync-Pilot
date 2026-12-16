@@ -912,6 +912,9 @@ namespace SyncPilot
         SchtasksError,
         SchedAdminNoConsent,
         WhoSince,
+        LockTip,
+        LockTipHere,
+        LockTipTask,
         OtherProgramOrPc,
         LockedBy,
         TryLater,
@@ -2823,6 +2826,13 @@ namespace SyncPilot
                 "Für den Zeitplan mit Administratorrechten fehlt die Bestätigung von Windows.",
                 "The confirmation from Windows for the schedule with administrator rights is missing.") },
             { TextId.WhoSince, new Translation("{0} (seit {1})", "{0} (since {1})") },
+            { TextId.LockTipTask, new Translation("Aufgabe, die gerade läuft: {0}", "Job currently running: {0}") },
+            { TextId.LockTipHere, new Translation(
+                "Läuft gerade auf diesem PC im Hintergrund, in einem anderen Sync Pilot (z. B. aus der Aufgabenplanung oder einem Skript mit /run), seit {0}.\nDas Ergebnis erscheint danach im Verlauf.\nProzess {1} · Sperrdatei: {2}",
+                "Running on this PC in the background, in another Sync Pilot (e.g. from Task Scheduler or a script with /run), since {0}.\nThe result appears in the history afterwards.\nProcess {1} · Lock file: {2}") },
+            { TextId.LockTip, new Translation(
+                "Gesperrt von {0} seit {1} – diese Ordner werden dort gerade abgeglichen.\nWird frühestens ab {2} als verwaist übernommen, und nur, wenn der Lauf dort nicht mehr aktiv ist.\nSperrdatei: {3}",
+                "Locked by {0} since {1} – these folders are being synced there right now.\nWill be taken over as orphaned from {2} at the earliest, and only if the run there is no longer active.\nLock file: {3}") },
             { TextId.OtherProgramOrPc, new Translation("ein anderes Programm oder ein anderer PC", "another program or another PC") },
             { TextId.LockedBy, new Translation(
                 "Gesperrt: Diese Ordner werden gerade von {0} abgeglichen (Sperrdatei {1}).",

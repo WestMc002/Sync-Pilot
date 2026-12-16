@@ -499,7 +499,20 @@ namespace SyncPilot
             return -1;
         }
 
-        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover = true; Invalidate(); }
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            hover = true;
+            Tip.SetToolTip(this, RowTip());
+            Invalidate();
+        }
+
+        /// <summary>Tooltip der Zeile; bei „Gesperrt“ oben, wer sperrt, seit wann und ab wann die Sperre verwaist gilt.</summary>
+        string RowTip()
+        {
+            string locked = owner.IsRunningNow(Job) ? null : owner.LockedByNow(Job);
+            return locked != null ? locked + "\n\n" + tipText : tipText;
+        }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = false; hotAction = -1; Invalidate(); }
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -519,7 +532,7 @@ namespace SyncPilot
                 hotAction = h;
                 Cursor = h >= 0 ? Cursors.Hand : Cursors.Default;
                 Tip.SetToolTip(this, h == 0 ? Ui.Get(TextId.TipAnalyze)
-                    : h == 1 ? Ui.Get(TextId.TipSyncNow) : tipText);
+                    : h == 1 ? Ui.Get(TextId.TipSyncNow) : RowTip());
                 Invalidate();
             }
         }
@@ -606,6 +619,7 @@ namespace SyncPilot
             // Status
             if (Job.Disabled) { stText = Ui.Get(TextId.Disabled); stFg = Theme.Neutral; stBg = Theme.NeutralBg; }
             if (owner.IsRunningNow(Job)) { stText = Ui.Get(TextId.RunningNow); stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
+            else if (owner.RunningElsewhereHere(Job)) { stText = Ui.Get(TextId.RunningNow); stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
             else if (owner.LockedByNow(Job) != null) { stText = Ui.Get(TextId.LockedNow); stFg = Theme.Warn; stBg = Theme.WarnBg; }
             int maxChip = st.Width;
             string chip = stText;

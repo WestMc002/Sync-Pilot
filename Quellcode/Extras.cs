@@ -13,6 +13,7 @@ using System.Security.Principal;
 using System.Text;
 using System.Threading;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace SyncPilot
 {
@@ -56,19 +57,34 @@ namespace SyncPilot
     }
 
     /// <summary>
-    /// Sperrdatei gegen gleichzeitigen Abgleich derselben Ordner von mehreren PCs (wie bei Easy2Sync: solange die Datei
-    /// existiert, gilt die Aufgabe als belegt). Eine Sperre, die älter als StaleHours ist, gilt als verwaist
-    /// (z. B. PC abgestürzt) und wird übernommen. Eine Sperre von diesem PC gilt sofort als verwaist, wenn der
-    /// Sync-Pilot-Prozess, der sie angelegt hat, nicht mehr läuft (Prozess-ID plus Startzeit in der Datei; ältere
-    /// Sperrdateien ohne diese Angaben: gleiches Konto und kein anderer Sync-Pilot-Prozess auf diesem PC).
+    /// Sperrdatei gegen gleichzeitigen Abgleich derselben Ordner (wie Easy2Sync: solange die Datei
+    /// existiert, gilt die Aufgabe als belegt). Die Datei wird atomar angelegt (CreateNew) und bleibt während des
+    /// ganzen Laufs geöffnet: Schreiben und Löschen sind für andere dann gesperrt, nur Lesen ist erlaubt. Eine
+    /// vorhandene Sperre wird nur übernommen, wenn niemand sie mehr geöffnet hat (sonst schlägt das exklusive
+    /// Öffnen fehl) und sie nach dem Öffnen noch als verwaist gilt: älter als StaleHours oder von diesem PC,
+    /// dessen Sync-Pilot-Prozess nicht mehr läuft (Prozess-ID plus Startzeit in der Datei; ältere Sperrdateien
+    /// ohne diese Angaben: gleiches Konto und kein anderer Sync-Pilot-Prozess auf diesem PC). Freigeben kann nur
+    /// der Lauf, der die Sperre geholt hat: Er löscht sie über seinen eigenen Dateihandle.
     /// </summary>
     public sealed class LockFiles : IDisposable
     {
         public const int StaleHours = 6;
-        static readonly Dictionary<string, int> held = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        readonly string path;
 
-        LockFiles(string path) { this.path = path; }
+        /// <summary>Eine von diesem Programm gehaltene Sperre: geöffnete Datei, Lauf (Thread) und Verschachtelung.</summary>
+        sealed class Holder
+        {
+            public FileStream Stream;
+            public int ThreadId;
+            public int Count;
+            public DateTime Since;
+        }
+
+        static readonly Dictionary<string, Holder> held = new Dictionary<string, Holder>(StringComparer.OrdinalIgnoreCase);
+        readonly string path;
+        readonly Holder holder;
+        bool released;
+
+        LockFiles(string path, Holder holder) { this.path = path; this.holder = holder; }
 
         static string PathOf(SyncJob job)
         {
@@ -82,32 +98,132 @@ namespace SyncPilot
             lock (held) return held.ContainsKey(p);
         }
 
+        /// <summary>
+        /// Sperrdatei lesen, ohne den Lauf zu stören, der sie geöffnet hält (Freigabe Lesen, Schreiben, Löschen),
+        /// höchstens 4 KB. null, wenn sie fehlt, nicht lesbar oder zu groß ist.
+        /// </summary>
+        static string[] ReadShared(string p)
+        {
+            try
+            {
+                using (FileStream fs = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    return ReadLines(fs);
+            }
+            catch { return null; }
+        }
+
+        static string[] ReadLines(FileStream fs)
+        {
+            byte[] buf = new byte[4097];
+            int total = 0, n;
+            fs.Position = 0;
+            while (total < buf.Length && (n = fs.Read(buf, total, buf.Length - total)) > 0) total += n;
+            if (total > 4096) return null;
+            string text;
+            using (StreamReader r = new StreamReader(new MemoryStream(buf, 0, total), Encoding.UTF8, true)) text = r.ReadToEnd();
+            return text.Replace("\r", "").Split('\n');
+        }
+
+        /// <summary>Kennzeichen einer freigegebenen Sperre, falls sie beim Freigeben nicht gelöscht werden konnte.</summary>
+        const string ReleasedMark = "Freigegeben=1";
+
+        static void Parse(string[] lines, out string who, out string user, out string pid, out string start, out string task, out bool free)
+        {
+            who = null; user = null; pid = null; start = null; task = null; free = false;
+            foreach (string line in lines ?? new string[0])
+            {
+                if (line.Trim().Equals(ReleasedMark, StringComparison.OrdinalIgnoreCase)) free = true;
+                else if (line.StartsWith("Rechner=", StringComparison.OrdinalIgnoreCase)) who = line.Substring(8).Trim();
+                else if (line.StartsWith("Benutzer=", StringComparison.OrdinalIgnoreCase)) user = line.Substring(9).Trim();
+                else if (line.StartsWith("Prozess=", StringComparison.OrdinalIgnoreCase)) pid = line.Substring(8).Trim();
+                else if (line.StartsWith("Prozessstart=", StringComparison.OrdinalIgnoreCase)) start = line.Substring(13).Trim();
+                else if (line.StartsWith("Aufgabe=", StringComparison.OrdinalIgnoreCase)) task = line.Substring(8).Trim();
+            }
+        }
+
+        /// <summary>
+        /// Hält ein laufender Abgleich die Datei geöffnet? Das Öffnen ohne Schreibfreigabe scheitert dann. Im Zweifel
+        /// (z. B. keine Leserechte) false – dann entscheiden Alter und Prozess wie bisher.
+        /// </summary>
+        static bool InUse(string p)
+        {
+            try
+            {
+                using (new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete)) return false;
+            }
+            catch (IOException) { return File.Exists(p); }
+            catch { return false; }
+        }
+
         /// <summary>Wer sperrt gerade (null = frei, verwaist oder von diesem Programm selbst gesperrt)?</summary>
         static string Owner(string p)
         {
-            if (HeldHere(p)) return null;
+            string who, user, pid, task;
+            DateTime written;
+            if (!Locked(p, out who, out user, out pid, out task, out written)) return null;
+            return Ui.Get(TextId.WhoSince, string.IsNullOrEmpty(who) ? Ui.Get(TextId.OtherProgramOrPc) : who, written.ToString("dd.MM.yyyy HH:mm"));
+        }
+
+        /// <summary>Ausführlicher Text für den Tooltip von „Gesperrt“: wer, seit wann, ab wann verwaist, welche Datei.</summary>
+        static string Tip(string p, out bool here)
+        {
+            here = false;
+            string who, user, pid, task;
+            DateTime written;
+            if (!Locked(p, out who, out user, out pid, out task, out written)) return null;
+            // welche Aufgabe die Sperre hält (mehrere Aufgaben können dieselbe Sperrdatei nutzen und laufen dann nacheinander)
+            string taskLine = string.IsNullOrEmpty(task) ? "" : "\n" + Ui.Get(TextId.LockTipTask, Ui.Quote(task));
+            Func<DateTime, string> when = delegate (DateTime t)
+            {
+                return t.Date == DateTime.Today ? t.ToString("HH:mm") : t.ToString("dd.MM.yyyy HH:mm");
+            };
+            // Sperre von diesem PC mit laufendem Sync Pilot: ein Lauf im Hintergrund, z. B. aus der Aufgabenplanung
+            // (auch ohne Anmeldung, also in einer anderen Sitzung) oder ein Skript mit "/run"
+            if (!string.IsNullOrEmpty(who) && who.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase))
+            {
+                here = true;
+                return Ui.Get(TextId.LockTipHere, when(written), string.IsNullOrEmpty(pid) ? "?" : pid, p) + taskLine;
+            }
+            string name = string.IsNullOrEmpty(who) ? Ui.Get(TextId.OtherProgramOrPc) : who;
+            if (!string.IsNullOrEmpty(user)) name += " (" + user + ")";
+            DateTime stale = written.AddHours(StaleHours);
+            return Ui.Get(TextId.LockTip, name, when(written), when(stale), p) + taskLine;
+        }
+
+        /// <summary>Gesperrt von einem anderen PC bzw. Programm? Liefert Rechner, Benutzer und Zeitpunkt der Sperre.</summary>
+        static bool Locked(string p, out string whoOut, out string userOut, out string pidOut, out string taskOut, out DateTime written)
+        {
+            whoOut = null; userOut = null; pidOut = null; taskOut = null; written = DateTime.MinValue;
+            if (HeldHere(p)) return false;
             try
             {
                 FileInfo fi = new FileInfo(p);
-                if (!fi.Exists) return null;
-                if (DateTime.UtcNow - fi.LastWriteTimeUtc > TimeSpan.FromHours(StaleHours)) return null;
-                string who = null, user = null, pid = null, start = null, since = fi.LastWriteTime.ToString("dd.MM.yyyy HH:mm");
-                try
+                if (!fi.Exists) return false;
+                written = fi.LastWriteTime;
+                string who, user, pid, start, task;
+                bool free;
+                // fremde Datei (auch im Netzwerk): einmal öffnen, höchstens 4 KB
+                Parse(ReadShared(p), out who, out user, out pid, out start, out task, out free);
+                // alt oder vom beendeten Prozess: verwaist – außer ein Lauf hält die Datei noch geöffnet
+                // (ein Abgleich, der länger als StaleHours dauert, behält seine Sperre)
+                bool orphaned = free || DateTime.UtcNow - fi.LastWriteTimeUtc > TimeSpan.FromHours(StaleHours) || OrphanedHere(who, user, pid, start);
+                if (orphaned && !InUse(p)) return false;
+                // Angaben aus einer fremden Datei: ohne Steuerzeichen und gekürzt anzeigen
+                Func<string, string> clean = delegate (string v)
                 {
-                    // fremde Datei (auch im Netzwerk): einmal öffnen, höchstens 4 KB
-                    foreach (string line in SafeIo.ReadLines(p, 4096) ?? new string[0])
-                    {
-                        if (line.StartsWith("Rechner=", StringComparison.OrdinalIgnoreCase)) who = line.Substring(8).Trim();
-                        else if (line.StartsWith("Benutzer=", StringComparison.OrdinalIgnoreCase)) user = line.Substring(9).Trim();
-                        else if (line.StartsWith("Prozess=", StringComparison.OrdinalIgnoreCase)) pid = line.Substring(8).Trim();
-                        else if (line.StartsWith("Prozessstart=", StringComparison.OrdinalIgnoreCase)) start = line.Substring(13).Trim();
-                    }
-                }
-                catch { }
-                if (OrphanedHere(who, user, pid, start)) return null;
-                return Ui.Get(TextId.WhoSince, string.IsNullOrEmpty(who) ? Ui.Get(TextId.OtherProgramOrPc) : who, since);
+                    if (v == null) return null;
+                    StringBuilder sb = new StringBuilder();
+                    foreach (char c in v) if (!char.IsControl(c)) sb.Append(c);
+                    v = sb.ToString().Trim();
+                    return v.Length > 64 ? v.Substring(0, 64) + "…" : v;
+                };
+                whoOut = clean(who);
+                userOut = clean(user);
+                pidOut = clean(pid);
+                taskOut = clean(task);
+                return true;
             }
-            catch { return null; }
+            catch { return false; }
         }
 
         /// <summary>
@@ -199,6 +315,14 @@ namespace SyncPilot
             return p == null ? null : Owner(p);
         }
 
+        /// <summary>Wie <see cref="OwnerOf"/>, aber als ausführlicher Text für den Tooltip von „Gesperrt“.</summary>
+        public static string TipOf(SyncJob job, out bool here)
+        {
+            here = false;
+            string p = PathOf(job);
+            return p == null ? null : Tip(p, out here);
+        }
+
         /// <summary>Vor der Analyse: wirft SyncException, wenn gerade ein anderer PC diese Aufgabe abgleicht.</summary>
         public static void CheckFree(SyncJob job)
         {
@@ -211,58 +335,50 @@ namespace SyncPilot
 
         /// <summary>
         /// Sperre holen. wait: bei belegter Sperre bis zu waitMinutes warten (automatische Läufe), sonst sofort SyncException.
-        /// Liefert null, wenn die Aufgabe keine Sperrdatei hat. Mehrfach im selben Programm geholt = nur gezählt.
+        /// Liefert null, wenn die Aufgabe keine Sperrdatei hat. Im selben Lauf (Thread) erneut geholt = nur gezählt; ein
+        /// anderer Lauf in diesem Programm mit derselben Sperrdatei gilt als belegt und wartet wie ein anderer PC.
         /// </summary>
         public static LockFiles Acquire(SyncJob job, bool wait, int waitMinutes, Func<bool> cancel, Action<string> status, Logger log)
         {
             string p = PathOf(job);
             if (p == null) return null;
-            lock (held)
-            {
-                int n;
-                if (held.TryGetValue(p, out n)) { held[p] = n + 1; return new LockFiles(p); }
-            }
+            int me = Thread.CurrentThread.ManagedThreadId;
             DateTime until = DateTime.UtcNow.AddMinutes(waitMinutes);
             bool waited = false;
             while (true)
             {
-                string who = Owner(p);
+                string who = null;
+                lock (held)
+                {
+                    Holder h;
+                    if (held.TryGetValue(p, out h))
+                    {
+                        if (h.ThreadId == me) { h.Count++; return new LockFiles(p, h); }
+                        who = Ui.Get(TextId.WhoSince, Environment.MachineName, h.Since.ToString("dd.MM.yyyy HH:mm"));
+                    }
+                }
+                if (who == null) who = Owner(p);
                 if (who == null)
                 {
-                    try
-                    {
-                        string dir = Path.GetDirectoryName(p);
-                        if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
-                        // verwaiste Sperre ersetzen
-                        if (File.Exists(p)) { File.Delete(p); if (log != null) log.Line(Ui.German(TextId.LgLockReplaced, p)); }
-                        using (FileStream fs = new FileStream(p, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
-                        using (StreamWriter w = new StreamWriter(fs, new UTF8Encoding(false)))
-                        {
-                            w.WriteLine("[Sync Pilot]");
-                            w.WriteLine("Rechner=" + Environment.MachineName);
-                            w.WriteLine("Benutzer=" + Environment.UserName);
-                            w.WriteLine("Aufgabe=" + job.Name);
-                            w.WriteLine("Start=" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
-                            // damit eine liegen gebliebene Sperre von diesem PC sofort als verwaist erkannt wird
-                            using (Process self = Process.GetCurrentProcess())
-                            {
-                                w.WriteLine("Prozess=" + self.Id.ToString(CultureInfo.InvariantCulture));
-                                w.WriteLine("Prozessstart=" + self.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture));
-                            }
-                        }
-                        lock (held) held[p] = 1;
-                        if (log != null) log.Line(Ui.German(TextId.LgLockCreated, p));
-                        return new LockFiles(p);
-                    }
-                    catch (IOException)
-                    {
-                        // gleichzeitig von einem anderen PC angelegt: wie belegt behandeln
-                        if (!File.Exists(p)) throw;
-                    }
+                    bool replaced;
+                    FileStream fs;
+                    try { fs = Take(p, job, out replaced); }
                     catch (UnauthorizedAccessException ex)
                     {
                         throw new SyncException(Ui.Get(TextId.LockCreateFailed, p) + " " + ex.Message);
                     }
+                    if (fs != null)
+                    {
+                        Holder h = new Holder { Stream = fs, ThreadId = me, Count = 1, Since = DateTime.Now };
+                        lock (held) held[p] = h;
+                        if (log != null)
+                        {
+                            if (replaced) log.Line(Ui.German(TextId.LgLockReplaced, p));
+                            log.Line(Ui.German(TextId.LgLockCreated, p));
+                        }
+                        return new LockFiles(p, h);
+                    }
+                    // gleichzeitig von einem anderen PC oder Lauf angelegt bzw. noch geöffnet: wie belegt behandeln
                     who = Owner(p) ?? Ui.Get(TextId.AnotherPc);
                 }
                 if (!wait || DateTime.UtcNow > until)
@@ -278,16 +394,137 @@ namespace SyncPilot
             }
         }
 
+        /// <summary>
+        /// Sperrdatei atomar anlegen oder eine verwaiste übernehmen und geöffnet zurückgeben; null = belegt.
+        /// Nach dem Öffnen kann niemand mehr schreiben oder löschen, deshalb wird erst dann geprüft, ob die
+        /// vorhandene Sperre wirklich verwaist ist, und sie über denselben Handle überschrieben (kein Löschen).
+        /// </summary>
+        static FileStream Take(string p, SyncJob job, out bool replaced)
+        {
+            replaced = false;
+            string dir = Path.GetDirectoryName(p);
+            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                if (attempt > 0) Thread.Sleep(300); // kurz belegt, z. B. während ein anderer PC den Status liest
+                FileStream fs = null;
+                try { fs = Open(p, FileMode.CreateNew); }
+                catch (IOException)
+                {
+                    if (!File.Exists(p)) throw;
+                }
+                if (fs == null)
+                {
+                    try { fs = Open(p, FileMode.Open); }
+                    catch (FileNotFoundException) { continue; } // inzwischen freigegeben: neu anlegen
+                    catch (IOException) { if (!File.Exists(p)) continue; if (attempt < 2) continue; return null; } // geöffnet: ein Lauf hält sie
+                    try
+                    {
+                        string who, user, pid, start, task;
+                        bool free;
+                        Parse(ReadLines(fs), out who, out user, out pid, out start, out task, out free);
+                        bool stale = DateTime.UtcNow - File.GetLastWriteTimeUtc(p) > TimeSpan.FromHours(StaleHours);
+                        // ordentlich freigegeben (nur gekennzeichnet, nicht gelöscht), alt oder vom beendeten Prozess
+                        if (!free && !stale && !OrphanedHere(who, user, pid, start)) { fs.Dispose(); return null; }
+                        fs.SetLength(0);
+                        replaced = true;
+                    }
+                    catch { fs.Dispose(); throw; }
+                }
+                try
+                {
+                    StringBuilder sb = new StringBuilder();
+                    sb.Append("[Sync Pilot]\r\n");
+                    sb.Append("Rechner=" + Environment.MachineName + "\r\n");
+                    sb.Append("Benutzer=" + Environment.UserName + "\r\n");
+                    sb.Append("Aufgabe=" + job.Name + "\r\n");
+                    sb.Append("Start=" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "\r\n");
+                    // damit eine liegen gebliebene Sperre von diesem PC sofort als verwaist erkannt wird
+                    using (Process self = Process.GetCurrentProcess())
+                    {
+                        sb.Append("Prozess=" + self.Id.ToString(CultureInfo.InvariantCulture) + "\r\n");
+                        sb.Append("Prozessstart=" + self.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture) + "\r\n");
+                    }
+                    byte[] data = new UTF8Encoding(false).GetBytes(sb.ToString());
+                    fs.Position = 0;
+                    fs.Write(data, 0, data.Length);
+                    fs.Flush(true);
+                    return fs;
+                }
+                catch
+                {
+                    // nicht beschreibbar: nichts halb Angelegtes liegen lassen
+                    try { Delete(fs); } catch { }
+                    throw;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Öffnen zum Lesen und Schreiben; andere dürfen nur lesen (nicht schreiben, nicht löschen). Mit Löschrecht,
+        /// damit der Lauf die Datei beim Freigeben über seinen eigenen Handle löschen kann; ohne dieses Recht
+        /// (z. B. fremde Datei auf einer Freigabe) nur Lesen und Schreiben.
+        /// </summary>
+        static FileStream Open(string p, FileMode mode)
+        {
+            try
+            {
+                return new FileStream(p, mode, FileSystemRights.ReadData | FileSystemRights.WriteData | FileSystemRights.ReadAttributes |
+                    FileSystemRights.WriteAttributes | FileSystemRights.Delete | FileSystemRights.Synchronize, FileShare.Read, 4096, FileOptions.None);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return new FileStream(p, mode, FileAccess.ReadWrite, FileShare.Read);
+            }
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool SetFileInformationByHandle(SafeFileHandle h, int infoClass, ref byte info, int size);
+
+        /// <summary>
+        /// Datei über den eigenen Handle zum Löschen markieren und schließen (FileDispositionInfo): Es gibt keinen
+        /// Moment, in dem sie geschlossen, aber noch nicht gelöscht ist. Geht das nicht (z. B. ohne Löschrecht
+        /// geöffnet), wird nie über den Pfad gelöscht – dabei könnte eine inzwischen übernommene Sperre eines anderen
+        /// Laufs getroffen werden. Stattdessen wird die Sperre noch unter dem gehaltenen Handle als freigegeben
+        /// gekennzeichnet; der nächste Lauf übernimmt sie dann sofort (siehe Take und Locked).
+        /// </summary>
+        static void Delete(FileStream fs)
+        {
+            try
+            {
+                bool marked = false;
+                try
+                {
+                    byte yes = 1;
+                    marked = SetFileInformationByHandle(fs.SafeFileHandle, 4, ref yes, 1);
+                }
+                catch { }
+                if (!marked)
+                {
+                    byte[] data = new UTF8Encoding(false).GetBytes("[Sync Pilot]\r\n" + ReleasedMark + "\r\n");
+                    fs.SetLength(0);
+                    fs.Position = 0;
+                    fs.Write(data, 0, data.Length);
+                    fs.Flush(true);
+                }
+            }
+            finally { fs.Dispose(); }
+        }
+
         public void Dispose()
         {
+            // nur einmal je geholter Sperre und nur die Sperre, die dieser Lauf selbst geholt hat
+            if (released || holder == null) return;
+            released = true;
             lock (held)
             {
-                int n;
-                if (!held.TryGetValue(path, out n)) return;
-                if (n > 1) { held[path] = n - 1; return; }
+                Holder h;
+                if (!held.TryGetValue(path, out h) || h != holder) return;
+                if (--h.Count > 0) return;
                 held.Remove(path);
             }
-            try { File.Delete(path); } catch { }
+            try { Delete(holder.Stream); } catch { }
         }
     }
 
