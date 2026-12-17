@@ -367,10 +367,11 @@ namespace SyncPilot
                     PerformLayout();
                 }
             }
-            // Läufe im Hintergrund (Ereignis, Zeitplan, Handy): etwa jede Sekunde nachsehen und "Läuft …" anzeigen
+            // Läufe im Hintergrund (Ereignis, Zeitplan, Handy, Play-Knopf): etwa jede Sekunde nachsehen und "Läuft …"
+            // anzeigen – auch schon während der Analyse (LiveProgress), nicht erst beim Kopieren
             if (ticks % 7 == 0)
             {
-                string sig = string.Join(",", Main.Jobs.Where(j => Runner.IsRunning(j.Id)).Select(j => j.Id).ToArray());
+                string sig = string.Join(",", Main.Jobs.Where(j => Runner.IsRunning(j.Id) || LiveProgress.For(j.Id) != null).Select(j => j.Id).ToArray());
                 if (sig != runSig)
                 {
                     bool ended = runSig.Length > 0;

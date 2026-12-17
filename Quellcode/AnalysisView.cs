@@ -73,14 +73,37 @@ namespace SyncPilot
 
         public override bool Busy { get { return busy; } }
 
-        /// <summary>Läuft nur die Analyse (es wird noch nichts geändert), darf man die Seite verlassen: Analyse abbrechen.</summary>
+        /// <summary>
+        /// Läuft nur die Analyse (es wird noch nichts geändert), darf man die Seite verlassen. Wurde mit „Synchronisieren“
+        /// gestartet, läuft die Aufgabe danach im Hintergrund weiter (wie der Play-Knopf: Analyse und Abgleich, bei
+        /// Konflikten bzw. vielen Löschungen wird angehalten); sonst wird die Analyse abgebrochen und das gemeldet.
+        /// </summary>
         public override bool CancelForLeave()
         {
             if (!busy || syncing) return false;
             cancel = true;
             busy = false;
+            if (analysisThenSync) handOff = true;
+            else
+            {
+                string text = Ui.Get(TextId.AnalysisCancelledOnLeave, job.Name);
+                MainForm m = Main;
+                m.BeginInvoke(new Action(delegate { if (!m.IsDisposed) m.ShowNotice(text, true); }));
+            }
+            // nicht mehr als laufend zeigen, während der Thread den Abbruch bemerkt
+            LiveProgress lp = live;
+            if (lp != null) lp.End();
             return true;
         }
+        /// <summary>Analyse wurde mit „Synchronisieren“ gestartet (danach gleich abgleichen).</summary>
+        volatile bool analysisThenSync;
+        /// <summary>Seite verlassen: nach dem Ende der Analyse die Aufgabe im Hintergrund neu starten.</summary>
+        volatile bool handOff;
+        /// <summary>
+        /// Sperrdatei aus der Analyse, die bis zum Abgleich gehalten wird (nur wenn danach gleich synchronisiert wird);
+        /// sonst wird sie am Ende der Analyse freigegeben.
+        /// </summary>
+        LockFiles heldLock;
         bool syncing;
         public override void RequestCancel() { cancel = true; }
 
@@ -227,6 +250,9 @@ namespace SyncPilot
         protected override void Dispose(bool disposing)
         {
             if (disposing) { timer.Stop(); timer.Dispose(); }
+            // Seite geschlossen, bevor der Abgleich die Sperre übernommen hat: freigeben
+            LockFiles lk = Interlocked.Exchange(ref heldLock, null);
+            if (lk != null) lk.Dispose();
             base.Dispose(disposing);
         }
 
@@ -698,11 +724,11 @@ namespace SyncPilot
             return string.Join(" · ", parts);
         }
 
-        void Ui_(Action a)
+        bool Ui_(Action a)
         {
-            if (IsDisposed || !IsHandleCreated) return;
-            try { BeginInvoke(a); }
-            catch (InvalidOperationException) { }
+            if (IsDisposed || !IsHandleCreated) return false;
+            try { BeginInvoke(a); return true; }
+            catch (InvalidOperationException) { return false; }
         }
 
         // ---------- Analyse ----------
@@ -712,6 +738,8 @@ namespace SyncPilot
             if (busy) return;
             busy = true;
             cancel = false;
+            handOff = false;
+            analysisThenSync = thenSync;
             progN = 0;
             progI = 0;
             liveStatus = Ui.Get(TextId.Analyzing);
@@ -727,14 +755,38 @@ namespace SyncPilot
                 Exception err = null;
                 LiveProgress lp = LiveProgress.Begin(job);
                 live = lp;
+                LockFiles lk = null;
                 try
                 {
+                    // Sperrdatei schon vor der Analyse holen (wie bei automatischen Läufen): Andere PCs sehen den Lauf
+                    // sofort, und während des Einlesens gleicht niemand anders dieselben Ordner ab. Bestätigung der
+                    // Aufgabe (JobSeal) zuerst, denn die Sperrdatei liegt an einem Pfad aus der Aufgabe.
+                    JobSeal.Check(job);
+                    lk = LockFiles.Acquire(job, false, 0, delegate { return cancel; }, null, null);
                     result = Engine.Analyze(job, delegate { return cancel; }, delegate (string s) { liveStatus = s; });
                     Runner.RecordUpToDate(result);
                 }
                 catch (Exception ex) { err = ex; }
                 finally { lp.End(); }
-                Ui_(delegate { AnalysisDone(result, err, thenSync); });
+                // Sperre nur halten, wenn gleich synchronisiert wird; sonst freigeben (nicht während man die Liste ansieht)
+                if (lk != null)
+                {
+                    if (thenSync && !cancel && err == null && AutoSyncOk(result)) Interlocked.Exchange(ref heldLock, lk);
+                    else lk.Dispose();
+                }
+                if (handOff)
+                {
+                    // Seite wurde verlassen: im Hintergrund neu starten, nachdem diese Analyse ihre Sperre freigegeben hat
+                    LockFiles kept = Interlocked.Exchange(ref heldLock, null);
+                    if (kept != null) kept.Dispose();
+                    BatchRun.Start(Main, new[] { job }, false);
+                    return;
+                }
+                if (!Ui_(delegate { AnalysisDone(result, err, thenSync); }))
+                {
+                    LockFiles stale = Interlocked.Exchange(ref heldLock, null);
+                    if (stale != null) stale.Dispose();
+                }
             });
             t.IsBackground = true;
             t.Start();
@@ -750,7 +802,15 @@ namespace SyncPilot
             else if (err != null) error = err.Message;
             ApplyFilter();
             UpdateUi();
-            if (wasCancel) { Main.ViewIdle(); return; }
+            if (wasCancel)
+            {
+                LockFiles held = Interlocked.Exchange(ref heldLock, null);
+                if (held != null) held.Dispose();
+                // Seite genau beim Ende der Analyse verlassen: im Hintergrund neu starten
+                if (handOff) BatchRun.Start(Main, new[] { job }, false);
+                Main.ViewIdle();
+                return;
+            }
 
             if (thenSync && an != null)
             {
@@ -762,10 +822,21 @@ namespace SyncPilot
                 else
                 {
                     StartSync(false);
-                    return;
+                    if (syncing) return;
                 }
             }
+            // kein Abgleich: eine noch gehaltene Sperre freigeben
+            LockFiles lk = Interlocked.Exchange(ref heldLock, null);
+            if (lk != null) lk.Dispose();
             Main.ViewIdle();
+        }
+
+        /// <summary>Wird nach der Analyse mit „Synchronisieren“ gleich abgeglichen? (gleiche Bedingungen wie in AnalysisDone)</summary>
+        bool AutoSyncOk(Analysis a)
+        {
+            if (a == null) return false;
+            if (a.CountActive == 0 && !(job.ScriptsAlways && a.CountUnknown == 0)) return false;
+            return a.CountConflicts == 0 && Engine.SafetyCheck(a) == null;
         }
 
         // ---------- Synchronisieren ----------
@@ -802,6 +873,8 @@ namespace SyncPilot
             LayoutFooter();
 
             Analysis current = an;
+            // Sperre aus der Analyse (bei „Synchronisieren“) übernimmt der Abgleich bis zum Ende
+            LockFiles carried = Interlocked.Exchange(ref heldLock, null);
             Thread t = new Thread(delegate ()
             {
                 HistoryEntry h;
@@ -809,11 +882,16 @@ namespace SyncPilot
                 live = lp;
                 try
                 {
+                    if (carried != null) carried.Adopt();
                     h = Runner.ExecuteAnalysis(current, false, delegate { return cancel; },
                         delegate (int i, int n, string text) { progI = i; progN = n; liveStatus = Ui.Get(TextId.Syncing) + " " + text; });
                 }
                 catch (Exception ex) { h = Runner.Crash(job, false, ex); }
-                finally { lp.End(); }
+                finally
+                {
+                    lp.End();
+                    if (carried != null) carried.Dispose();
+                }
                 Ui_(delegate { SyncDone(h); });
             });
             t.IsBackground = true;

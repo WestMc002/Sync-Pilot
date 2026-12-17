@@ -215,7 +215,10 @@ Für Profis (je Aufgabe)
   Sperrdatei: Solange die Datei existiert, gilt die Aufgabe als belegt
     (z. B. \\NAS\Temp\Sync Bilder.ini, gleiche Datei auf allen PCs eintragen).
     Automatische Läufe warten bis zu 30 Minuten, manuelle brechen ab. Die
-    Sperrdatei wird in einem Schritt angelegt und bleibt während des ganzen
+    Sperre gilt schon ab der Analyse: Andere PCs sehen den Lauf sofort, und
+    während des Einlesens gleicht niemand anders dieselben Ordner ab. Nach
+    einer Analyse ohne anschließenden Abgleich wird sie wieder freigegeben
+    und beim Synchronisieren neu geholt. Die Sperrdatei wird in einem Schritt angelegt und bleibt während des ganzen
     Laufs geöffnet; andere PCs und Programme können sie dann nur lesen, aber
     weder ersetzen noch löschen. Freigegeben wird sie nur von dem Lauf, der
     sie angelegt hat; fehlt dafür das Löschrecht, bleibt sie als
@@ -278,9 +281,13 @@ Abgleich im Hintergrund
   ("1.200 von 11.000 verglichen"), beim Kopieren Aktionen, Datenmenge
   ("1,2 GB von 3,4 GB"), Tempo, ungefähre Restzeit und die aktuelle Datei,
   dazu die Laufzeit. Der Balken zeigt den Anteil, solange er bekannt ist
-  (beim Lesen läuft er durch). Eine laufende Analyse auf der Seite einer
-  Aufgabe wird beim Verlassen der Seite abgebrochen; nur ein laufender
-  Abgleich hält die Seite fest.
+  (beim Lesen läuft er durch). Verlässt man die Seite einer Aufgabe, während
+  sie nach "Synchronisieren" noch analysiert, läuft die Aufgabe im
+  Hintergrund weiter wie beim Play-Knopf (die Analyse beginnt dabei neu; bei
+  Konflikten oder vielen Löschungen wird nicht abgeglichen). Eine reine
+  Analyse (ohne anschließenden Abgleich) wird beim Verlassen abgebrochen,
+  ein Hinweis meldet das. Ein laufender Abgleich hält die Seite fest. Die Seite "Aufgaben"
+  zeigt "Läuft …" schon während der Analyse.
   Nach dem Lauf zeigt der Streifen auf der Seite "Aufgaben" das Ergebnis:
   "OK" verschwindet nach 10 Sekunden, Fehler, Konflikte und Abbruch bleiben
   stehen, bis man auf den Streifen oder sein ✕ klickt.

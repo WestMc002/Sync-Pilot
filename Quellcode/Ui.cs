@@ -751,6 +751,7 @@ namespace SyncPilot
         RightClickToChange,
         Analyzing,
         AnalysisCancelled,
+        AnalysisCancelledOnLeave,
         ConflictsCheckFirst,
         TooManyDeletes,
         Syncing,
@@ -2633,6 +2634,9 @@ namespace SyncPilot
             { TextId.RightClickToChange, new Translation("Rechtsklick auf Einträge, um die Aktion zu ändern", "Right-click entries to change the action") },
             { TextId.Analyzing, new Translation("Analysiere …", "Analyzing …") },
             { TextId.AnalysisCancelled, new Translation("Analyse abgebrochen", "Analysis cancelled") },
+            { TextId.AnalysisCancelledOnLeave, new Translation(
+                "{0}: Analyse abgebrochen, weil die Seite verlassen wurde (es wurde nichts geändert).",
+                "{0}: analysis cancelled because the page was left (nothing was changed).") },
             { TextId.ConflictsCheckFirst, new Translation(
                 "Es gibt Konflikte. Bitte prüfen (Rechtsklick) und dann synchronisieren.",
                 "There are conflicts. Please check them (right-click) and then sync.") },

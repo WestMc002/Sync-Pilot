@@ -210,8 +210,11 @@ For experts (per job)
     via right-click in the analysis.
   Lock file: as long as the file exists, the job counts as busy
     (e.g. \\NAS\Temp\Sync Pictures.ini, enter the same file on all PCs).
-    Automatic runs wait up to 30 minutes, manual runs stop. The lock file
-    is created in one step and stays open for the whole run; other PCs
+    Automatic runs wait up to 30 minutes, manual runs stop. The lock
+    applies from the analysis on: other PCs see the run right away, and
+    nobody else syncs the same folders while they are being read. After an
+    analysis without a sync it is released again and taken again when
+    syncing. The lock file is created in one step and stays open for the whole run; other PCs
     and programs can then only read it, but neither replace nor delete
     it. Only the run that created it releases it; if it lacks the right
     to delete it, the file stays marked as released and counts as free
@@ -273,8 +276,12 @@ Syncing in the background
   ("1,200 of 11,000 compared"), while copying actions, amount of data
   ("1.2 GB of 3.4 GB"), speed, estimated time left and the current file,
   plus the running time. The bar shows the share as long as it is known
-  (while reading it moves along). A running analysis on a job's page is
-  cancelled when you leave the page; only a running sync keeps the page.
+  (while reading it moves along). If you leave a job's page while it is
+  still analyzing after "Synchronize", the job continues in the background like
+  with the play button (the analysis starts over; with conflicts or many
+  deletions nothing is synced). A plain analysis (without a sync
+  afterwards) is cancelled when you leave, and a notice says so. A running sync keeps the
+  page. The "Jobs" page shows "Running ..." already during the analysis.
   After the run, the strip on the "Jobs" page shows the result: "OK"
   disappears after 10 seconds, errors, conflicts and cancellation stay
   until you click the strip or its ✕.

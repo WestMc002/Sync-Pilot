@@ -512,6 +512,16 @@ namespace SyncPilot
             finally { fs.Dispose(); }
         }
 
+        /// <summary>
+        /// Die Sperre an den aktuellen Thread weitergeben: Analyse und Abgleich laufen in verschiedenen Threads, die
+        /// Sperre gilt aber für den ganzen Lauf (im Abgleich erneut geholt = nur gezählt).
+        /// </summary>
+        public void Adopt()
+        {
+            if (released || holder == null) return;
+            lock (held) holder.ThreadId = Thread.CurrentThread.ManagedThreadId;
+        }
+
         public void Dispose()
         {
             // nur einmal je geholter Sperre und nur die Sperre, die dieser Lauf selbst geholt hat

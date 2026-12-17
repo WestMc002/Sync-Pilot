@@ -1498,7 +1498,7 @@ namespace SyncPilot
                 // Läufe ohne eigene Anzeige: etwa alle halbe Sekunde nachsehen
                 if (runTicks++ % 10 == 0)
                 {
-                    SyncJob[] running = Jobs.Where(j => Runner.IsRunning(j.Id)).ToArray();
+                    SyncJob[] running = Jobs.Where(j => Runner.IsRunning(j.Id) || LiveProgress.For(j.Id) != null).ToArray();
                     runBackground = running.Length == 0 ? null : string.Join(", ", running.Select(j => j.Name).ToArray());
                     runBackgroundId = running.Length == 1 ? running[0].Id : null;
                 }
