@@ -2502,14 +2502,14 @@ else { Start-Program $false }
     {
         public readonly FlatButton Install = new FlatButton(L.T("Jetzt aktualisieren"), "\uE896", BtnKind.Primary);
         public readonly FlatButton Page = new FlatButton(L.T("Release-Seite"), "\uE774", BtnKind.Secondary);
-        public readonly FlatButton Later = new FlatButton(L.T("Später"), null, BtnKind.Secondary);
+        public readonly FlatButton Later = new FlatButton(L.T("Später"), "\uE823", BtnKind.Secondary); // Uhr (Symbolliste vom 22.12.2026)
         readonly Font iconFont = Theme.IconFont(14f);
 
         public UpdateBar()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Height = Theme.P(56);
-            // Knöpfe wie in einer Kartenzeile: 32 hoch, mindestens 96, 10 Abstand; „Später“ ohne Symbol (Regel vom 21.12.2026)
+            // Knöpfe wie in einer Kartenzeile: 32 hoch, mindestens 96, 10 Abstand; „Später“ mit Uhr (Regeln vom 21./22.12.2026)
             FlatButton.Row(Install, Page, Later);
             foreach (FlatButton b in new FlatButton[] { Install, Page, Later }) Controls.Add(b);
         }

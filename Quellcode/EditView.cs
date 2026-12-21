@@ -129,14 +129,21 @@ namespace SyncPilot
             folderA.Text = j.FolderA;
             folderB = new InputBox(true, false);
             folderB.Text = j.FolderB;
-            browseA = new FlatButton(L.T("Durchsuchen …"), Theme.GOpenFolder, BtnKind.Secondary);
-            browseB = new FlatButton(L.T("Durchsuchen …"), Theme.GOpenFolder, BtnKind.Secondary);
+            // Durchsuchen neben einem Feld: Symbolknopf ohne Text in Feldhöhe mit Tooltip (Entscheidung vom 22.12.2026)
+            browseA = new FlatButton("", Theme.GOpenFolder, BtnKind.Secondary);
+            browseB = new FlatButton("", Theme.GOpenFolder, BtnKind.Secondary);
+            foreach (FlatButton b in new FlatButton[] { browseA, browseB })
+            {
+                FlatButton.Icon(b, Theme.P(36)); // so hoch wie die Eingabefelder (InputBox, 36)
+                b.AccessibleName = L.T("Durchsuchen …");
+                browseTip.SetToolTip(b, L.T("Durchsuchen …"));
+            }
             browseA.Click += delegate { Browse(folderA, L.F("{0} auswählen", SideTitle(true))); };
             browseB.Click += delegate { Browse(folderB, L.F("{0} auswählen", SideTitle(false))); };
             userA = j.UserA; passA = j.PassA; userB = j.UserB; passB = j.PassB; certA = j.CertA; certB = j.CertB;
             credA = new FlatButton(L.T("Anmeldung"), "\uE72E", BtnKind.Secondary);
             credB = new FlatButton(L.T("Anmeldung"), "\uE72E", BtnKind.Secondary);
-            FlatButton.Row(browseA, browseB, credA, credB); // Knöpfe in einer Kartenzeile: 32 hoch (Regel vom 21.12.2026)
+            FlatButton.Row(credA, credB); // Knöpfe in einer Kartenzeile: 32 hoch (Regel vom 21.12.2026)
             credA.Click += delegate { EditCredentials(true); };
             credB.Click += delegate { EditCredentials(false); };
             devA = new DeviceCombo();
@@ -883,7 +890,9 @@ namespace SyncPilot
                 int pad = Theme.P(28), gap = Theme.P(16);
                 // feste Breite ohne Bildlaufleiste: sonst springt beim Ein-/Ausblenden der Leiste auch eine waagrechte Leiste ein
                 int cw = Math.Max(Theme.P(300) + 2 * pad, scroll.Width - SystemInformation.VerticalScrollBarWidth);
-                int W = Math.Min(cw - 2 * pad, Theme.P(1180));
+                // Karten wachsen mit der Fensterbreite, keine Höchstbreite (wie die Einstellungen, Regel vom 21.12.2026);
+                // so werden auch die Ordnerfelder breiter
+                int W = cw - 2 * pad;
                 title.Location = new Point(pad - Theme.P(3), Theme.P(20));
                 int top = Theme.P(84), bottom;
                 if (W >= Theme.P(860))
@@ -1239,7 +1248,7 @@ namespace SyncPilot
             int right = p + w;
             int by = top + (box.Height - cred.Height) / 2; // Knöpfe senkrecht mittig zum Feld
             cred.Location = new Point(right - cred.Width, by);
-            browse.Location = new Point(cred.Left - g - browse.Width, by);
+            browse.Location = new Point(cred.Left - g - browse.Width, top); // Symbolknopf bündig mit dem Feld
             box.SetBounds(p + dw + g, top, Math.Max(Theme.P(80), browse.Left - g - (p + dw + g)), box.Height);
         }
 
@@ -1472,6 +1481,9 @@ namespace SyncPilot
             if (!Fmt.TryParseSize(minSize.Text, out minS)) { Fail(L.T("Dateigröße „kleiner als“: bitte z. B. 500 KB oder 2 MB eingeben."), minSize.Box); return null; }
             if (!Fmt.TryParseSize(maxSize.Text, out maxS)) { Fail(L.T("Dateigröße „größer als“: bitte z. B. 500 KB oder 2 MB eingeben."), maxSize.Box); return null; }
             if (maxS > 0 && minS > maxS) { Fail(L.T("Die untere Dateigröße ist größer als die obere."), minSize.Box); return null; }
+            // Sperrdatei: nie auf eine vorhandene fremde Datei zeigen lassen (sie würde sonst beim Lauf abgelehnt)
+            string lockProblem = LockFiles.ForeignFileProblem(lockFile.Text);
+            if (lockProblem != null) { Fail(lockProblem, lockFile.Box); return null; }
             ScheduleKind kind = SelectedKind;
             if (kind == ScheduleKind.Uhrzeiten && times.Count == 0) { Fail(L.T("Bitte mindestens eine Uhrzeit hinzufügen."), btnTimeAdd); return null; }
             int wDelay, aInterval, aDelay;

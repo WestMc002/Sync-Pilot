@@ -500,6 +500,8 @@ namespace SyncPilot
                 { "Aufgabe bearbeiten", "Edit job" },
                 { "Speichern & analysieren", "Save & analyze" },
                 { "Durchsuchen …", "Browse …" },
+                { "Die Sperrdatei {0} ist keine vollständige Sperrdatei von Sync Pilot (leer, unvollständig, unlesbar oder anderer Inhalt). Sie wird nicht überschrieben – bitte in der Aufgabe einen anderen Pfad wählen oder die Datei prüfen und von Hand löschen.", "The lock file {0} is not a complete Sync Pilot lock file (empty, incomplete, unreadable or different content). It will not be overwritten – please choose a different path in the task, or check the file and delete it by hand." },
+                { "Der Pfad der Sperrdatei ist ein Ordner: {0}", "The lock file path is a folder: {0}" },
                 { "Anmeldung", "Sign-in" },
                 { "Gerät für Ordner A", "Device for folder A" },
                 { "Gerät für Ordner B", "Device for folder B" },

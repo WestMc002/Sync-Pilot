@@ -127,6 +127,110 @@ namespace SyncPilot
         /// <summary>Kennzeichen einer freigegebenen Sperre, falls sie beim Freigeben nicht gelöscht werden konnte.</summary>
         const string ReleasedMark = "Freigegeben=1";
 
+        /// <summary>Kopfzeile und Schlüssel, die Sync Pilot in eine Sperrdatei schreibt (seit der ersten Version gleich).</summary>
+        const string LockHeader = "[Sync Pilot]";
+        static readonly string[] LockKeys = { "Rechner=", "Benutzer=", "Aufgabe=", "Start=", "Prozess=", "Prozessstart=" };
+        static readonly string[] RequiredKeys = { "Rechner=", "Benutzer=", "Aufgabe=", "Start=" };
+
+        /// <summary>
+        /// Hat die Datei das Format einer Sync-Pilot-Sperre? Erste Zeile „[Sync Pilot]“, danach nur bekannte Schlüssel,
+        /// jeder höchstens einmal, und entweder das Kennzeichen „Freigegeben=1“ oder vollständige Sperrdaten (Rechner,
+        /// Benutzer, Aufgabe, Start – so schreibt es Sync Pilot seit der ersten Version; Prozess und Prozessstart erst
+        /// später, deshalb freiwillig). Leere Dateien, eine bloße Kopfzeile, unvollständige, unlesbare, zu große oder
+        /// fremde Dateien sind keine Sperre von Sync Pilot und werden nie überschrieben oder gelöscht
+        /// (Sicherheitsbefunde „Mittel“ und „Niedrig“ vom 22.12.2026: ein falsch eingestellter Pfad auf eine
+        /// vorhandene, ältere Datei hätte sie sonst geleert und beim Freigeben gelöscht).
+        /// </summary>
+        static bool IsLockFormat(string[] lines)
+        {
+            if (lines == null) return false;
+            bool first = true, released = false;
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string raw in lines)
+            {
+                string line = raw.Trim();
+                if (line.Length == 0) continue;
+                if (first)
+                {
+                    if (!line.Equals(LockHeader, StringComparison.OrdinalIgnoreCase)) return false;
+                    first = false;
+                    continue;
+                }
+                if (line.Equals(ReleasedMark, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (released) return false;
+                    released = true;
+                    continue;
+                }
+                string key = null;
+                foreach (string k in LockKeys) if (line.StartsWith(k, StringComparison.OrdinalIgnoreCase)) { key = k; break; }
+                if (key == null || !seen.Add(key)) return false;
+                if (!ValidValue(key, line.Substring(key.Length).Trim())) return false;
+            }
+            if (first) return false; // leer
+            if (released) return true;
+            foreach (string k in RequiredKeys) if (!seen.Contains(k)) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Wert eines Schlüssels so prüfen, wie Sync Pilot ihn schreibt: Rechner, Benutzer und Aufgabe nicht leer,
+        /// Start genau „yyyy-MM-dd HH:mm:ss“, Prozess und Prozessstart positive Zahlen (Sicherheitsbefund „Niedrig“ vom
+        /// 22.12.2026: bloßes Vorhandensein der Schlüssel reichte nicht).
+        /// </summary>
+        static bool ValidValue(string key, string value)
+        {
+            if (value.Length == 0 || value.Length > 1024) return false;
+            foreach (char c in value) if (char.IsControl(c)) return false;
+            DateTime dt;
+            int pid;
+            long ticks;
+            switch (key)
+            {
+                case "Start=":
+                    return DateTime.TryParseExact(value, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out dt);
+                case "Prozess=":
+                    return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out pid) && pid > 0;
+                case "Prozessstart=":
+                    return long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ticks) && ticks > 0 &&
+                           ticks <= DateTime.MaxValue.Ticks;
+                default:
+                    return true; // Rechner, Benutzer, Aufgabe: nicht leer (oben geprüft)
+            }
+        }
+
+        static string ForeignText(string p)
+        {
+            return L.F("Die Sperrdatei {0} ist keine vollständige Sperrdatei von Sync Pilot (leer, unvollständig, unlesbar oder anderer Inhalt). Sie wird nicht überschrieben – bitte in der Aufgabe einen anderen Pfad wählen oder die Datei prüfen und von Hand löschen.", p);
+        }
+
+        /// <summary>
+        /// Beim Speichern einer Aufgabe: Zeigt der Pfad auf eine vorhandene Datei, die keine Sync-Pilot-Sperre ist?
+        /// Liefert dann die Meldung, sonst null (auch wenn die Datei fehlt oder gerade nicht erreichbar ist –
+        /// beim Lauf wird ohnehin noch einmal unter dem geöffneten Handle geprüft).
+        /// </summary>
+        public static string ForeignFileProblem(string configured)
+        {
+            if (string.IsNullOrEmpty(configured) || configured.Trim().Length == 0) return null;
+            string p;
+            try { p = Paths.Resolve(configured.Trim().Trim('"')); }
+            catch { return null; }
+            try
+            {
+                if (Directory.Exists(p)) return L.F("Der Pfad der Sperrdatei ist ein Ordner: {0}", p);
+                if (!File.Exists(p)) return null;
+                string[] lines = ReadShared(p);
+                if (lines == null)
+                {
+                    // zu groß ist sicher keine Sperre; nur gerade nicht lesbar entscheidet erst der Lauf
+                    try { if (new FileInfo(p).Length > 4096) return ForeignText(p); } catch { }
+                    return null;
+                }
+                return IsLockFormat(lines) ? null : ForeignText(p);
+            }
+            catch { return null; }
+        }
+
         static void Parse(string[] lines, out string who, out string user, out string pid, out string start, out string task, out bool free)
         {
             who = null; user = null; pid = null; start = null; task = null; free = false;
@@ -418,11 +522,20 @@ namespace SyncPilot
                     try { fs = Open(p, FileMode.Open); }
                     catch (FileNotFoundException) { continue; } // inzwischen freigegeben: neu anlegen
                     catch (IOException) { if (!File.Exists(p)) continue; if (attempt < 2) continue; return null; } // geöffnet: ein Lauf hält sie
+                    string[] lines;
+                    try { lines = ReadLines(fs); }
+                    catch { fs.Dispose(); throw; }
+                    // erst unter dem geöffneten Handle das Format prüfen: fremde Dateien bleiben unverändert
+                    if (!IsLockFormat(lines))
+                    {
+                        fs.Dispose();
+                        throw new SyncException(ForeignText(p));
+                    }
                     try
                     {
                         string who, user, pid, start, task;
                         bool free;
-                        Parse(ReadLines(fs), out who, out user, out pid, out start, out task, out free);
+                        Parse(lines, out who, out user, out pid, out start, out task, out free);
                         bool stale = DateTime.UtcNow - File.GetLastWriteTimeUtc(p) > TimeSpan.FromHours(StaleHours);
                         // ordentlich freigegeben (nur gekennzeichnet, nicht gelöscht), alt oder vom beendeten Prozess
                         if (!free && !stale && !OrphanedHere(who, user, pid, start)) { fs.Dispose(); return null; }

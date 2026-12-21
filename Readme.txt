@@ -224,7 +224,11 @@ For experts (per job)
     open any more and it is orphaned: older than 6 hours, or from this PC
     if the Sync Pilot process that created it is no longer running (e.g.
     after a crash). So a sync that takes longer than 6 hours keeps its
-    lock. As with Easy2Sync, otherwise only the existence of the file
+    lock. An existing file that is not a complete Sync Pilot lock file
+    (empty, incomplete or different content, e.g. a leftover Easy2Sync lock
+    or an accidentally chosen wrong path) is never overwritten or deleted: saving the job reports it, and a
+    run stops with a message until it is removed or another path is
+    chosen. As with Easy2Sync, otherwise only the existence of the file
     counts - so both programs lock each other if they use the same file.
     If a job is currently locked by another PC or program, the "Jobs" page
     shows the status "Locked" (checked about every 15 seconds). Hovering

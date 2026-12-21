@@ -228,7 +228,13 @@ Für Profis (je Aufgabe)
     verwaist ist: älter als 6 Stunden oder von diesem PC, wenn der
     Sync-Pilot-Prozess, der sie angelegt hat, nicht mehr läuft (z. B. nach
     einem Absturz). Ein Abgleich, der länger als 6 Stunden dauert, behält
-    seine Sperre also. Wie bei Easy2Sync zählt sonst nur, ob die Datei
+    seine Sperre also. Eine vorhandene Datei, die keine vollständige
+    Sperrdatei von Sync Pilot ist (leer, unvollständig oder anderer Inhalt,
+    z. B. eine liegen gebliebene Sperre von Easy2Sync oder ein versehentlich
+    gewählter falscher Pfad), wird nie
+    überschrieben oder gelöscht: Speichern der Aufgabe meldet sie, und ein
+    Lauf bricht mit einer Meldung ab, bis sie entfernt oder ein anderer Pfad
+    gewählt ist. Wie bei Easy2Sync zählt sonst nur, ob die Datei
     existiert – beide Programme sperren sich also gegenseitig, wenn sie
     dieselbe Datei verwenden. Ist eine Aufgabe gerade von einem anderen PC
     oder Programm gesperrt, zeigt die Seite "Aufgaben" beim Status
