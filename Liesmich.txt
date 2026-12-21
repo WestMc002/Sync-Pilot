@@ -797,7 +797,10 @@ Daten
     aufgaben.xml   Aufgaben
     einstellungen.xml  Sprache, Hintergrund, Autostart, Fenstergröße, Explorer, Handy-Zugriff (Kennwort
                    verschlüsselt, angemeldete Geräte nur als Prüfsumme)
-    verlauf.xml    Verlauf
+    verlauf.xml    Verlauf (die letzten 1000 Läufe; der letzte Lauf jeder
+                   Aufgabe bleibt immer erhalten. Fehlt er, z. B. nach
+                   "Verlauf leeren", zeigt die Aufgabe "Kein Verlauf" und als
+                   "Zuletzt" den Zeitpunkt des gespeicherten Stands)
     Status\        Stand des letzten Laufs je Aufgabe (<ID>.state) und der
                    vorletzte als Sicherung (<ID>.state.bak)
     Protokolle\    ein Protokoll je Lauf; ältere als 30 Tage werden gelöscht

@@ -216,7 +216,7 @@ namespace SyncPilot
         public void UpdateSize()
         {
             int tw = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPrefix).Width;
-            int icon = Glyph == '\0' ? 0 : (int)((string.IsNullOrEmpty(Text) ? 16 : 26) * k);
+            int icon = Glyph == '\0' ? 0 : (int)((string.IsNullOrEmpty(Text) ? 16 : 24) * k); // Symbol 16 + 8 Abstand
             Size = new Size(tw + icon + (int)(36 * k), (int)(40 * k));
         }
 
@@ -251,7 +251,7 @@ namespace SyncPilot
             }
 
             int tw = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPrefix).Width;
-            int icon = Glyph == '\0' ? 0 : (int)((string.IsNullOrEmpty(Text) ? 16 : 26) * k);
+            int icon = Glyph == '\0' ? 0 : (int)((string.IsNullOrEmpty(Text) ? 16 : 24) * k); // Symbol 16 + 8 Abstand
             int x = (Width - tw - icon) / 2;
             if (Glyph != '\0')
             {
@@ -369,17 +369,19 @@ namespace SyncPilot
             y += card.Height + S(24);
 
             // ---------- Knöpfe ----------
-            ModernButton manual = new ModernButton(L.T("Anleitung"), MenuHelper.Document, false);
+            // Knopfreihe wie die Fußknöpfe: 120 × 36, gleich breit, 10 Abstand; „Schließen“ ohne Symbol (Regel vom 21.12.2026)
+            FlatButton manual = new FlatButton(L.T("Anleitung"), Theme.GDoc, BtnKind.Secondary);
             manual.Click += delegate { Open(L.ManualPath, true); };
-            ModernButton logs = new ModernButton(L.T("Protokolle"), MenuHelper.Folder, false);
+            FlatButton logs = new FlatButton(L.T("Protokolle"), Theme.GOpenFolder, BtnKind.Secondary);
             logs.Click += delegate
             {
                 try { Directory.CreateDirectory(Store.LogDir); } catch { }
                 Open(Store.LogDir, false);
             };
-            ModernButton close = new ModernButton(L.T("Schließen"), '\0', true);
+            FlatButton close = new FlatButton(L.T("Schließen"), null, BtnKind.Primary);
             close.DialogResult = DialogResult.Cancel;
-            int gap = S(14);
+            FlatButton.Footer(manual, logs, close);
+            int gap = S(10);
             int total = manual.Width + logs.Width + close.Width + 2 * gap;
             int bx = (W - total) / 2;
             manual.Location = new Point(bx, y);
@@ -514,10 +516,12 @@ namespace SyncPilot
             tip.SetToolTip(install, L.T("Sync Pilot beenden, auf die neue Version aktualisieren und neu starten"));
             foreach (ModernButton b in new ModernButton[] { check, install, page })
             {
-                b.Font = new Font("Segoe UI Semibold", 9f);
-                b.GlyphSize = 10f;
+                // Knopf in einer Kartenzeile: 32 hoch, mindestens 96 breit, Text 10 pt, Symbol 12 pt (Regel vom 21.12.2026)
+                b.Font = FlatButton.RowFont;
+                b.GlyphSize = 12f;
                 b.UpdateSize();
-                b.Height = S(30);
+                b.Width = Math.Max(b.Width, S(96));
+                b.Height = S(32);
                 // rechtsbündig mit dem Schalter darunter, Oberkante auf Höhe der Großbuchstaben der ersten Zeile;
                 // der Knopf steht neben beiden Zeilen
                 b.Location = new Point(right - S(2) - b.Width, uy + S(8));

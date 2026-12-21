@@ -342,10 +342,11 @@ namespace SyncPilot
 
             btnText = new FlatButton(L.T("Als Text öffnen"), Theme.GDoc, BtnKind.Secondary);
             btnText.Click += delegate { if (HasFile) Ui.Open(h.LogFile); };
-            btnFolder = new FlatButton(L.T("Im Ordner zeigen"), Theme.GFolder, BtnKind.Subtle);
+            btnFolder = new FlatButton(L.T("Im Ordner zeigen"), Theme.GOpenFolder, BtnKind.Secondary);
             btnFolder.Click += delegate { if (HasFile) Ui.Explore(h.LogFile, true); };
             btnAnalyse = new FlatButton(L.T("Neu analysieren"), Theme.GRefresh, BtnKind.Secondary);
             btnAnalyse.Click += delegate { if (job != null) Main.ShowAnalysis(job, false); };
+            FlatButton.Bar(btnFolder, btnText, btnAnalyse); // Knopfleiste im Seitenkopf: 36 hoch, mindestens 120 breit, 10 Abstand (Regel vom 21.12.2026)
             btnText.Enabled = btnFolder.Enabled = HasFile || Demo.Active;
             btnAnalyse.Enabled = job != null;
 
@@ -608,9 +609,9 @@ namespace SyncPilot
             btnBack.Location = new Point(pad - Theme.P(6), Theme.P(26));
             int bx = W - pad - btnAnalyse.Width;
             btnAnalyse.Location = new Point(bx, Theme.P(26));
-            bx -= Theme.P(8) + btnText.Width;
+            bx -= Theme.P(10) + btnText.Width;
             btnText.Location = new Point(bx, Theme.P(26));
-            bx -= Theme.P(8) + btnFolder.Width;
+            bx -= Theme.P(10) + btnFolder.Width;
             btnFolder.Location = new Point(bx, Theme.P(26));
             int tw = Math.Max(Theme.P(60), bx - btnBack.Right - Theme.P(24));
             title.SetBounds(btnBack.Right + Theme.P(8), Theme.P(18), tw, title.PreferredHeight);

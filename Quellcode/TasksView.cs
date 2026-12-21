@@ -48,12 +48,9 @@ namespace SyncPilot
             Job = job;
             btnAnalyze = new FlatButton(L.T("Analysieren"), null, BtnKind.Secondary);
             btnSync = new FlatButton(L.T("Synchronisieren"), null, BtnKind.Soft);
-            foreach (FlatButton b in new FlatButton[] { btnAnalyze, btnSync })
-            {
-                b.Height = Theme.P(32);
-                b.FitWidth();
-                Controls.Add(b);
-            }
+            FlatButton.Row(btnAnalyze, btnSync); // Kartenzeile: 32 hoch, mindestens 96 breit (Regel vom 21.12.2026)
+            Controls.Add(btnAnalyze);
+            Controls.Add(btnSync);
             Height = Theme.P(62); // niedrig, damit viele Aufgaben ohne Blättern passen
             btnAnalyze.Click += delegate { owner.Main_.ShowAnalysis(Job, false); };
             btnSync.Click += delegate { owner.Main_.ShowAnalysis(Job, true); };
@@ -208,6 +205,7 @@ namespace SyncPilot
             subtitle = Ui.Label(L.T("Ordnerpaare abgleichen, sichern und spiegeln"), Theme.Body, Theme.TextDim, Theme.Bg);
             btnAll = new FlatButton(L.T("Alle synchronisieren"), Theme.GSync, BtnKind.Secondary);
             btnNew = new FlatButton(L.T("Neue Aufgabe"), Theme.GAdd, BtnKind.Primary);
+            FlatButton.Bar(btnAll, btnNew); // Knopfleiste im Seitenkopf: 36 hoch, mindestens 120 breit, 10 Abstand (Regel vom 21.12.2026)
             btnAll.Click += delegate { RunAll(); };
             btnNew.Click += delegate { Main.ShowEdit(null); };
 
@@ -289,8 +287,7 @@ namespace SyncPilot
             };
             selInfo = Ui.Label("", Theme.Small, Theme.TextDim, Theme.Bg);
             btnSel = new FlatButton(L.T("Ausgewählte synchronisieren"), Theme.GSync, BtnKind.Secondary);
-            btnSel.Height = Theme.P(32);
-            btnSel.FitWidth();
+            FlatButton.Row(btnSel);
             btnSel.Click += delegate
             {
                 List<SyncJob> sel = Main.Jobs.Where(x => selected.Contains(x.Id) && !x.Disabled).ToList();
@@ -298,8 +295,8 @@ namespace SyncPilot
             };
             foreach (FlatButton b in new FlatButton[] { btnTiles, btnList, btnGroup, btnHidden })
             {
-                b.Height = Theme.P(32);
-                if (b == btnGroup) b.FitWidth(); else b.Width = b.Height;
+                // Symbolknöpfe 32 × 32 mit Symbol 12 pt, „Gruppiert“ wie ein Knopf in einer Kartenzeile (Regel vom 21.12.2026)
+                if (b == btnGroup) FlatButton.Row(b); else FlatButton.Icon(b, Theme.P(32));
             }
             listHead = new TaskListHeader(this);
 
@@ -398,7 +395,7 @@ namespace SyncPilot
             int ok = 0, warn = 0, err = 0;
             foreach (SyncJob j in Main.Jobs)
             {
-                HistoryEntry h = Store.LastRun(history, j.Id);
+                HistoryEntry h = Store.LastRunOrState(history, j);
                 lasts[j.Id] = h;
                 int k = StatusKind(h);
                 if (k == 1) ok++;
@@ -1160,7 +1157,7 @@ namespace SyncPilot
 
         public static int StatusKind(HistoryEntry h)
         {
-            if (h == null) return 0;
+            if (h == null || h.FromState) return 0;
             if (h.Errors > 0 || h.Cancelled) return 3;
             if (h.Conflicts > 0) return 2;
             return 1;
@@ -1173,7 +1170,10 @@ namespace SyncPilot
                 case 1: text = L.T("Aktuell"); fg = Theme.Ok; bg = Theme.OkBg; break;
                 case 2: text = L.F(h.Conflicts == 1 ? "{0} Konflikt offen" : "{0} Konflikte offen", h.Conflicts); fg = Theme.Warn; bg = Theme.WarnBg; break;
                 case 3: text = h.Cancelled ? L.T("Abgebrochen") : L.T("Fehler"); fg = Theme.Err; bg = Theme.ErrBg; break;
-                default: text = L.T("Noch nie ausgeführt"); fg = Theme.Neutral; bg = Theme.NeutralBg; break;
+                default:
+                    // ohne Verlaufseintrag, aber mit gespeichertem Stand: lief schon, Ergebnis unbekannt
+                    text = h != null && h.FromState ? L.T("Kein Verlauf") : L.T("Noch nie ausgeführt");
+                    fg = Theme.Neutral; bg = Theme.NeutralBg; break;
             }
         }
 
@@ -1191,7 +1191,7 @@ namespace SyncPilot
             title.Location = new Point(pad - Theme.P(3), Theme.P(22));
             subtitle.Location = new Point(pad, title.Bottom + Theme.P(2));
             btnNew.Location = new Point(W - pad - btnNew.Width, Theme.P(30));
-            btnAll.Location = new Point(btnNew.Left - Theme.P(8) - btnAll.Width, Theme.P(30));
+            btnAll.Location = new Point(btnNew.Left - Theme.P(10) - btnAll.Width, Theme.P(30));
 
             int gap = Theme.P(12), ty = subtitle.Bottom + Theme.P(20);
             int y = ty;

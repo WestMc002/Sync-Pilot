@@ -154,6 +154,39 @@
 
   // ---------- Hilfen ----------
 
+  // Meldungszeile im Aussehen der Infozeile im Fenster (Regel „Info- und Statuszeilen › Weboberflächen und Handy-Seiten“):
+  // Symbol links, Fläche 8 % und Rand 28 % der Statusfarbe, einzeilig (ganzer Text im Tooltip). kind: ok, info, warn, err.
+  // Erfolg verschwindet nach 5 s, danach steht fallback (z. B. der aktuelle Stand als Hinweis) bzw. nichts mehr; Warnungen
+  // und Fehler bleiben. Wiederholte Aufrufe mit demselben Erfolgstext (Abfrage alle paar Sekunden) zeigen ihn nicht erneut.
+  var notes = {};
+  function note(id, text, kind, fallback) {
+    var e = $(id), n = notes[id] || (notes[id] = { okText: null, okUntil: 0, timer: null });
+    if (kind === 'ok' && text) {
+      if (n.okText !== text) {
+        n.okText = text;
+        n.okUntil = Date.now() + 5000;
+        if (n.timer) clearTimeout(n.timer);
+        n.timer = setTimeout(function () {
+          n.timer = null;
+          if (n.okText === text && e.getAttribute('data-kind') === 'ok') paintNote(e, fallback || '', 'info');
+        }, 5000);
+      }
+      if (Date.now() >= n.okUntil) { paintNote(e, fallback || '', 'info'); return; }
+    } else if (kind !== 'ok') {
+      n.okText = null;
+      if (n.timer) { clearTimeout(n.timer); n.timer = null; }
+    }
+    paintNote(e, text || '', kind || 'info');
+  }
+  function paintNote(e, text, kind) {
+    e.textContent = '';
+    e.title = text;
+    e.setAttribute('data-kind', kind);
+    e.className = 'note note-' + kind;
+    e.hidden = !text;
+    if (text) e.appendChild(el('span', null, text));
+  }
+
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -241,11 +274,11 @@
 
   $('login-form').addEventListener('submit', function (e) {
     e.preventDefault();
-    $('login-error').textContent = '';
+    note('login-error', '');
     api('POST', '/api/login', { password: $('pw').value }).then(function (d) {
-      if (d._status !== 200) { $('login-error').textContent = d.error || t('loginFailed'); return; }
+      if (d._status !== 200) { note('login-error', d.error || t('loginFailed'), 'err'); return; }
       route();
-    }).catch(function () { $('login-error').textContent = t('noConnection'); });
+    }).catch(function () { note('login-error', t('noConnection'), 'err'); });
   });
 
   // Gekoppelt über den QR-Code aus Sync Pilot: Einmal-Code gegen Anmeldung tauschen, Code aus der Adresse entfernen
@@ -254,11 +287,11 @@
     api('POST', '/api/pair', { code: code }).then(function (d) {
       if (d._status !== 200) {
         showLogin();
-        $('login-error').textContent = d.error || t('pairFailed');
+        note('login-error', d.error || t('pairFailed'), 'err');
         return;
       }
       route();
-    }).catch(function () { showLogin(); $('login-error').textContent = t('noConnection'); });
+    }).catch(function () { showLogin(); note('login-error', t('noConnection'), 'err'); });
   }
 
   $('logout').addEventListener('click', function () {
@@ -539,7 +572,8 @@
   function openAnalysis(id) {
     if (state.analysisJob !== id) {
       state.analysisJob = id; state.anVersion = -1; state.filter = 0; state.items = [];
-      ['an-name', 'an-a', 'an-b', 'an-sa', 'an-sb', 'an-status', 'an-sum1', 'an-sum2', 'an-more'].forEach(function (x) { $(x).textContent = ''; });
+      ['an-name', 'an-a', 'an-b', 'an-sa', 'an-sb', 'an-sum1', 'an-sum2', 'an-more'].forEach(function (x) { $(x).textContent = ''; });
+      note('an-status', '');
       $('an-items').innerHTML = '';
       $('an-filter').innerHTML = '';
     }
@@ -551,7 +585,7 @@
     var id = state.analysisJob, g = state.gen;
     api('GET', '/api/jobs/' + encodeURIComponent(id) + '/analysis').then(function (d) {
       if (g !== state.gen) return;
-      if (d._status !== 200) { $('an-status').textContent = d.error || t('error'); return; }
+      if (d._status !== 200) { note('an-status', d.error || t('error'), 'err'); return; }
       renderAnalysis(d);
       var busy = d.phase === 'analyse' || d.phase === 'sync';
       later(pollAnalysis, busy ? 800 : 4000, g);
@@ -564,9 +598,10 @@
     state.nameA = d.nameA || 'A';
     state.nameB = d.nameB || 'B';
     var status = d.error ? d.error : d.status;
-    if (d.result && !busy) status = d.result + (status ? ' · ' + status : '');
-    $('an-status').textContent = status || (d.phase === 'leer' ? t('notAnalyzed') : '');
-    $('an-status').style.color = d.error || (d.result && d.resultBad) ? 'var(--err)' : d.stale ? 'var(--warn)' : '';
+    var plain = status || (d.phase === 'leer' ? t('notAnalyzed') : '');
+    if (d.error) note('an-status', d.error, 'err');
+    else if (d.result && !busy) note('an-status', d.result + (status ? ' · ' + status : ''), d.resultBad ? 'err' : d.stale ? 'warn' : 'ok', plain);
+    else note('an-status', plain, d.stale ? 'warn' : 'info');
     $('an-a').textContent = d.a;
     $('an-b').textContent = d.b;
     $('an-mode').textContent = d.modeText;
@@ -655,7 +690,7 @@
       return [o[1], function () {
         api('POST', '/api/jobs/' + encodeURIComponent(state.analysisJob) + '/choose', { items: [it.i], rels: [it.rel], action: o[0], rev: state.anVersion }).then(function (d) {
           if (d._status === 200) { state.anVersion = -1; renderAnalysis(d); }
-          else { $('an-status').textContent = d.error || t('error'); state.anVersion = -1; stopTimer(); pollAnalysis(); }
+          else { note('an-status', d.error || t('error'), 'err'); state.anVersion = -1; stopTimer(); pollAnalysis(); }
         }).catch(function () {});
       }, o[0] === it.chosen];
     }));
@@ -679,7 +714,7 @@
         $('sheet-close').focus();
         return;
       }
-      if (d._status !== 200) { $('an-status').textContent = d.error || t('error'); stopTimer(); pollAnalysis(); return; }
+      if (d._status !== 200) { note('an-status', d.error || t('error'), 'err'); stopTimer(); pollAnalysis(); return; }
       stopTimer();
       pollAnalysis();
     }).catch(function () {});

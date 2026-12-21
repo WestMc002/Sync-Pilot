@@ -2500,7 +2500,7 @@ else { Start-Program $false }
     /// <summary>Hinweisleiste oben im Inhalt: neue Version mit "Jetzt aktualisieren", "Release-Seite" und "Später".</summary>
     public class UpdateBar : Control
     {
-        public readonly FlatButton Install = new FlatButton(L.T("Jetzt aktualisieren"), "\uE896", BtnKind.Primary);
+        public readonly FlatButton Install = new FlatButton(L.T("Jetzt aktualisieren"), Theme.GRefresh, BtnKind.Primary);
         public readonly FlatButton Page = new FlatButton(L.T("Release-Seite"), "\uE8A7", BtnKind.Secondary);
         public readonly FlatButton Later = new FlatButton(L.T("Später"), null, BtnKind.Subtle);
         readonly Font iconFont = Theme.IconFont(14f);

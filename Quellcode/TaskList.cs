@@ -352,8 +352,9 @@ namespace SyncPilot
             int hh = TextRenderer.MeasureText(hint, Theme.Small, new Size(W - 2 * pad, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + Theme.P(4);
             h.SetBounds(pad, y, W - 2 * pad, hh);
             y += hh + Theme.P(20);
-            FlatButton ok = new FlatButton(L.T("Verschieben"), Theme.GCheck, BtnKind.Primary);
+            FlatButton ok = new FlatButton(L.T("Verschieben"), Theme.GMove, BtnKind.Primary);
             FlatButton cancel = new FlatButton(L.T("Abbrechen"), null, BtnKind.Secondary);
+            FlatButton.Footer(cancel, ok);
             // L.T("Abbrechen") links, Primärknopf ganz rechts (Globale Richtlinien), 10 Abstand
             ok.Location = new Point(W - pad - ok.Width, y);
             cancel.Location = new Point(ok.Left - Theme.P(10) - cancel.Width, y);

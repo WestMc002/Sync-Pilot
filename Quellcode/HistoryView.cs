@@ -73,8 +73,9 @@ namespace SyncPilot
         {
             title = Ui.Label(L.T("Verlauf"), Theme.H1, Theme.Text, Theme.Bg);
             subtitle = Ui.Label(L.T("Alle Läufe mit Ergebnis – Doppelklick zeigt das Protokoll"), Theme.Body, Theme.TextDim, Theme.Bg);
-            btnFolder = new FlatButton(L.T("Protokollordner"), Theme.GFolder, BtnKind.Secondary);
-            btnClear = new FlatButton(L.T("Verlauf leeren"), null, BtnKind.Subtle);
+            btnFolder = new FlatButton(L.T("Protokollordner"), Theme.GOpenFolder, BtnKind.Secondary);
+            btnClear = new FlatButton(L.T("Verlauf leeren"), Theme.GDelete, BtnKind.Secondary);
+            FlatButton.Bar(btnClear, btnFolder); // Knopfleiste im Seitenkopf: 36 hoch, mindestens 120 breit, 10 Abstand (Regel vom 21.12.2026)
             btnFolder.Click += delegate
             {
                 Directory.CreateDirectory(Store.LogDir);
@@ -268,7 +269,7 @@ namespace SyncPilot
             title.Location = new Point(pad - Theme.P(3), Theme.P(22));
             subtitle.Location = new Point(pad, title.Bottom + Theme.P(2));
             btnFolder.Location = new Point(W - pad - btnFolder.Width, Theme.P(30));
-            btnClear.Location = new Point(btnFolder.Left - Theme.P(8) - btnClear.Width, Theme.P(30));
+            btnClear.Location = new Point(btnFolder.Left - Theme.P(10) - btnClear.Width, Theme.P(30));
             int y = subtitle.Bottom + Theme.P(20);
             listCard.SetBounds(pad, y, W - 2 * pad, Math.Max(Theme.P(80), H - y - Theme.P(16)));
             empty.SetBounds(1, Theme.P(60), listCard.Width - 2, Theme.P(40));

@@ -30,7 +30,8 @@ namespace SyncPilot
         public const string GSync = "\uE895", GAdd = "\uE710", GBack = "\uE72B", GSearch = "\uE721",
             GSettings = "\uE713", GHistory = "\uE81C", GFolder = "\uE8B7", GMore = "\uE712", GRefresh = "\uE72C",
             GCheck = "\uE73E", GWarn = "\uE7BA", GError = "\uE783", GForward = "\uE72A", GSwitch = "\uE8AB",
-            GInfo = "\uE946", GCancel = "\uE711", GDoc = "\uE8A5", GPlay = "\uE768", GTasks = "\uE8FD";
+            GInfo = "\uE946", GCancel = "\uE711", GDoc = "\uE8A5", GPlay = "\uE768", GTasks = "\uE8FD",
+            GSave = "\uE74E", GEdit = "\uE70F", GDelete = "\uE74D", GOpenFolder = "\uE838", GMove = "\uE8DE";
 
         public static void Init()
         {

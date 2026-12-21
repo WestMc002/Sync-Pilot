@@ -426,6 +426,9 @@ namespace SyncPilot
         public bool Scheduled;
         public bool Cancelled;
         public string LogFile;
+        /// <summary>Kein Eintrag im Verlauf, nur der gespeicherte Stand (Status\&lt;ID&gt;.state) belegt einen Lauf;
+        /// Start = Zeitpunkt dieses Stands. Nur für die Anzeige, wird nie gespeichert.</summary>
+        [XmlIgnore] public bool FromState;
 
         public bool IsOk { get { return Errors == 0 && !Cancelled; } }
     }
@@ -709,8 +712,7 @@ namespace SyncPilot
                     try { f = Read<HistoryFile>(HistoryPath); }
                     catch { f = new HistoryFile(); }
                     f.Entries.Add(e);
-                    if (f.Entries.Count > MaxHistory)
-                        f.Entries.RemoveRange(0, f.Entries.Count - MaxHistory);
+                    Trim(f.Entries);
                     Write(HistoryPath, f);
                 });
             }
@@ -723,11 +725,51 @@ namespace SyncPilot
             Locked(delegate { Write(HistoryPath, new HistoryFile()); });
         }
 
+        /// <summary>
+        /// Verlauf auf MaxHistory kürzen: die ältesten Einträge fallen weg, der jeweils letzte Eintrag jeder Aufgabe bleibt
+        /// aber immer erhalten (sonst zeigte eine selten laufende Aufgabe „Noch nie ausgeführt“, sobald andere Aufgaben den
+        /// Verlauf gefüllt haben).
+        /// </summary>
+        static void Trim(List<HistoryEntry> entries)
+        {
+            int excess = entries.Count - MaxHistory;
+            if (excess <= 0) return;
+            HashSet<HistoryEntry> keep = new HashSet<HistoryEntry>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = entries.Count - 1; i >= 0; i--)
+                if (seen.Add(entries[i].JobId ?? "")) keep.Add(entries[i]);
+            List<HistoryEntry> result = new List<HistoryEntry>(entries.Count);
+            foreach (HistoryEntry h in entries)
+            {
+                if (excess > 0 && !keep.Contains(h)) { excess--; continue; }
+                result.Add(h);
+            }
+            entries.Clear();
+            entries.AddRange(result);
+        }
+
         public static HistoryEntry LastRun(List<HistoryEntry> history, string jobId)
         {
             for (int i = history.Count - 1; i >= 0; i--)
                 if (history[i].JobId == jobId) return history[i];
             return null;
+        }
+
+        /// <summary>
+        /// Letzter Lauf für die Anzeige: aus dem Verlauf, sonst (z. B. nach „Verlauf leeren“ oder bei Einträgen, die vor 1.158
+        /// aus dem Verlauf gefallen sind) aus dem Zeitpunkt des gespeicherten Stands; ohne beides null („Noch nie ausgeführt“).
+        /// </summary>
+        public static HistoryEntry LastRunOrState(List<HistoryEntry> history, SyncJob job)
+        {
+            HistoryEntry h = LastRun(history, job.Id);
+            if (h != null || Demo.Active || string.IsNullOrEmpty(job.Id) || job.Id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return h;
+            try
+            {
+                string file = Path.Combine(StateDir, job.Id + ".state");
+                if (!File.Exists(file)) return null;
+                return new HistoryEntry { JobId = job.Id, JobName = job.Name, Start = File.GetLastWriteTime(file), FromState = true };
+            }
+            catch { return null; }
         }
     }
 

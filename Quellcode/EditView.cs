@@ -97,7 +97,8 @@ namespace SyncPilot
             };
             btnCancel = new FlatButton(L.T("Abbrechen"), null, BtnKind.Secondary);
             btnSaveAnalyze = new FlatButton(L.T("Speichern & analysieren"), null, BtnKind.Secondary);
-            btnSave = new FlatButton(L.T("Speichern"), Theme.GCheck, BtnKind.Primary);
+            btnSave = new FlatButton(L.T("Speichern"), Theme.GSave, BtnKind.Primary);
+            FlatButton.Footer(btnCancel, btnSaveAnalyze, btnSave); // 36 hoch, gleich breit (Regel vom 21.12.2026)
             btnCancel.Click += delegate { DropChanges(); Main.ShowTasks(); }; // Abbrechen verwirft ohne Rückfrage
             btnSaveAnalyze.Click += delegate { SyncJob saved = Save(); if (saved != null) { RememberState(); Main.ShowAnalysis(saved, false); } };
             btnSave.Click += delegate { if (Save() != null) { RememberState(); Main.ShowTasks(); } };
@@ -135,6 +136,7 @@ namespace SyncPilot
             userA = j.UserA; passA = j.PassA; userB = j.UserB; passB = j.PassB; certA = j.CertA; certB = j.CertB;
             credA = new FlatButton(L.T("Anmeldung"), "\uE72E", BtnKind.Secondary);
             credB = new FlatButton(L.T("Anmeldung"), "\uE72E", BtnKind.Secondary);
+            FlatButton.Row(browseA, browseB, credA, credB); // Knöpfe in einer Kartenzeile: 32 hoch (Regel vom 21.12.2026)
             credA.Click += delegate { EditCredentials(true); };
             credB.Click += delegate { EditCredentials(false); };
             devA = new DeviceCombo();
@@ -464,9 +466,11 @@ namespace SyncPilot
             };
             timesFrame.Controls.Add(lbTimes);
             timesFrame.Resize += delegate { lbTimes.SetBounds(Theme.P(4), Theme.P(4), timesFrame.Width - Theme.P(8), timesFrame.Height - Theme.P(8)); };
-            btnTimeAdd = new FlatButton(L.T("Hinzufügen …"), null, BtnKind.Secondary);
-            btnTimeEdit = new FlatButton(L.T("Bearbeiten …"), null, BtnKind.Secondary);
-            btnTimeDel = new FlatButton(L.T("Löschen"), null, BtnKind.Secondary);
+            // Knopfleiste zur Liste der Uhrzeiten: nur die Hauptaktion blau, jeder Knopf mit Symbol (Regel vom 21.12.2026)
+            btnTimeAdd = new FlatButton(L.T("Hinzufügen …"), Theme.GAdd, BtnKind.Primary);
+            btnTimeEdit = new FlatButton(L.T("Bearbeiten …"), Theme.GEdit, BtnKind.Secondary);
+            btnTimeDel = new FlatButton(L.T("Löschen"), Theme.GDelete, BtnKind.Secondary);
+            FlatButton.Bar(btnTimeAdd, btnTimeEdit, btnTimeDel);
             btnTimeAdd.Click += delegate { AddTime(); };
             btnTimeEdit.Click += delegate { EditTime(); };
             btnTimeDel.Click += delegate { DeleteTime(); };
@@ -941,8 +945,8 @@ namespace SyncPilot
                 int bw = Math.Max(btnTimeAdd.Width, Math.Max(btnTimeEdit.Width, btnTimeDel.Width));
                 int bx = p + w - bw;
                 btnTimeAdd.SetBounds(bx, y, bw, btnTimeAdd.Height);
-                btnTimeEdit.SetBounds(bx, y + btnTimeAdd.Height + Theme.P(6), bw, btnTimeEdit.Height);
-                btnTimeDel.SetBounds(bx, btnTimeEdit.Bottom + Theme.P(6), bw, btnTimeDel.Height);
+                btnTimeEdit.SetBounds(bx, y + btnTimeAdd.Height + Theme.P(10), bw, btnTimeEdit.Height);
+                btnTimeDel.SetBounds(bx, btnTimeEdit.Bottom + Theme.P(10), bw, btnTimeDel.Height);
                 int fh = btnTimeDel.Bottom - y;
                 timesFrame.SetBounds(p, y, Math.Max(Theme.P(80), bx - g - p), fh);
                 y += fh + Theme.P(14);
@@ -1223,8 +1227,9 @@ namespace SyncPilot
             int dw = Theme.P(60);
             dev.SetBounds(p, top + (box.Height - dev.Height) / 2, dw, dev.Height);
             int right = p + w;
-            cred.Location = new Point(right - cred.Width, top);
-            browse.Location = new Point(cred.Left - g - browse.Width, top);
+            int by = top + (box.Height - cred.Height) / 2; // Knöpfe senkrecht mittig zum Feld
+            cred.Location = new Point(right - cred.Width, by);
+            browse.Location = new Point(cred.Left - g - browse.Width, by);
             box.SetBounds(p + dw + g, top, Math.Max(Theme.P(80), browse.Left - g - (p + dw + g)), box.Height);
         }
 

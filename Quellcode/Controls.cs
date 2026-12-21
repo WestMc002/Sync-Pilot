@@ -13,13 +13,91 @@ namespace SyncPilot
 {
     public enum BtnKind { Primary, Secondary, Soft, Subtle, Nav }
 
+    /// <summary>Knopfart nach „Design › Einstellungsseiten › Knopfgröße und Aussehen“ (Regel vom 21.12.2026).</summary>
+    public enum BtnSize { Default, Footer, Row, Bar, Icon }
+
     public class FlatButton : Button
     {
         public BtnKind Kind;
         public string Glyph;
         /// <summary>Symbolgröße in Punkt (0 = Standard: Navigation 14, sonst 10).</summary>
         public float GlyphSize;
+        /// <summary>Knopfart (Größe, Schrift, Innenabstand); gesetzt über <see cref="Footer"/>, <see cref="Row"/>,
+        /// <see cref="Bar"/> bzw. <see cref="Icon"/>.</summary>
+        public BtnSize SizeKind;
         bool selected, hover, down;
+
+        /// <summary>Schrift der Fußknöpfe und Knopfleisten: Segoe UI Variable Text 10,5 pt halbfett.</summary>
+        public static readonly Font FooterFont = MakeFont(10.5f, true);
+        /// <summary>Schrift der Knöpfe in Kartenzeilen: Segoe UI Variable Text 10 pt.</summary>
+        public static readonly Font RowFont = MakeFont(10f, false);
+
+        static Font MakeFont(float size, bool semibold)
+        {
+            string[] names = semibold
+                ? new[] { "Segoe UI Variable Text Semibold", "Segoe UI Semibold", "Segoe UI" }
+                : new[] { "Segoe UI Variable Text", "Segoe UI" };
+            foreach (string n in names)
+            {
+                try
+                {
+                    using (FontFamily f = new FontFamily(n)) { }
+                    return new Font(n, size);
+                }
+                catch (ArgumentException) { }
+            }
+            return new Font(FontFamily.GenericSansSerif, size);
+        }
+
+        /// <summary>
+        /// Fußknöpfe („Abbrechen“/„Speichern“ unter Karten und in Dialogen, Rückfragen): 36 × Skalierung hoch, mindestens
+        /// 120 breit, 16 Rand je Seite, alle Knöpfe des Paars gleich breit (nach dem längsten Text).
+        /// </summary>
+        public static void Footer(params FlatButton[] buttons)
+        {
+            int w = Theme.P(120);
+            foreach (FlatButton b in buttons)
+            {
+                b.SizeKind = BtnSize.Footer;
+                b.Font = FooterFont;
+                b.Height = Theme.P(36);
+                b.FitWidth();
+                w = Math.Max(w, b.Width);
+            }
+            foreach (FlatButton b in buttons) b.Width = w;
+        }
+
+        /// <summary>Knöpfe in einer Kartenzeile („Durchsuchen …“, „Prüfen“): 32 hoch, mindestens 96 breit, 12 Rand, 10 pt.</summary>
+        public static void Row(params FlatButton[] buttons)
+        {
+            foreach (FlatButton b in buttons)
+            {
+                b.SizeKind = BtnSize.Row;
+                b.Font = RowFont;
+                b.Height = Theme.P(32);
+                b.FitWidth();
+            }
+        }
+
+        /// <summary>Knopfleiste unter einer Liste: 36 hoch, mindestens 120 breit, 16 Rand, Symbol links vom Text.</summary>
+        public static void Bar(params FlatButton[] buttons)
+        {
+            foreach (FlatButton b in buttons)
+            {
+                b.SizeKind = BtnSize.Bar;
+                b.Font = FooterFont;
+                b.Height = Theme.P(36);
+                b.FitWidth();
+            }
+        }
+
+        /// <summary>Symbolknopf (nur Symbol, 12 pt, quadratisch): in Listenzeilen 32, neben einem Feld so hoch wie das Feld.</summary>
+        public static void Icon(FlatButton b, int size)
+        {
+            b.SizeKind = BtnSize.Icon;
+            b.GlyphSize = 12f;
+            b.Size = new Size(size, size);
+        }
 
         public bool Selected
         {
@@ -46,11 +124,21 @@ namespace SyncPilot
 
         public void FitWidth()
         {
-            if (Kind == BtnKind.Nav) return;
+            if (Kind == BtnKind.Nav || SizeKind == BtnSize.Icon) return;
             if (string.IsNullOrEmpty(Text)) { Width = Height; return; }
-            int w = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPrefix).Width + Theme.P(28);
-            if (!string.IsNullOrEmpty(Glyph)) w += Theme.P(24);
-            Width = w;
+            if (SizeKind == BtnSize.Default)
+            {
+                int w0 = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPrefix).Width + Theme.P(28);
+                if (!string.IsNullOrEmpty(Glyph)) w0 += Theme.P(24);
+                Width = w0;
+                return;
+            }
+            // Fuß, Kartenzeile, Knopfleiste: Text (ohne Innenabstand gemessen) + Symbol + Rand je Seite, mit Mindestbreite
+            int pad = Theme.P(SizeKind == BtnSize.Row ? 12 : 16);
+            int min = Theme.P(SizeKind == BtnSize.Row ? 96 : 120);
+            int w = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width + 2 * pad;
+            if (!string.IsNullOrEmpty(Glyph)) w += Theme.P(16) + Theme.P(8);
+            Width = Math.Max(min, w);
         }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
@@ -67,7 +155,7 @@ namespace SyncPilot
             g.Clear(parentBg);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-            int rad = Theme.P(5);
+            int rad = Theme.P(Kind == BtnKind.Nav ? 5 : 4); // Knöpfe: Ecken 4 × Skalierung (Regel vom 21.12.2026)
             Color bg = parentBg, fg = Theme.Text, border = Color.Empty;
 
             switch (Kind)
@@ -121,12 +209,14 @@ namespace SyncPilot
                 bool hasText = !string.IsNullOrEmpty(Text);
                 bool hasGlyph = !string.IsNullOrEmpty(Glyph);
                 int tw = hasText ? TextRenderer.MeasureText(g, Text, Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width : 0;
-                int gw = hasGlyph ? Theme.P(GlyphSize > 10f ? 20 : 16) : 0;
+                // Symbol in allen Knöpfen 16 × 16 × Skalierung (Segoe Fluent Icons 12 pt), senkrecht genau auf der Knopfmitte,
+                // 8 Abstand zum Text, Symbol und Text zusammen mittig (Regel „Knopfgröße und Aussehen“, 21.12.2026)
+                int gw = hasGlyph ? Theme.P(16) : 0;
                 int gap = hasText && hasGlyph ? Theme.P(8) : 0;
                 int x = (Width - (tw + gw + gap)) / 2;
                 if (hasGlyph)
                 {
-                    Theme.DrawGlyph(g, Glyph, GlyphSize > 0 ? GlyphSize : 10f, new Rectangle(x, 0, gw, Height), fg, TextFormatFlags.HorizontalCenter);
+                    Theme.DrawGlyph(g, Glyph, GlyphSize > 0 ? GlyphSize : 12f, new Rectangle(x, 0, gw, Height), fg, TextFormatFlags.HorizontalCenter);
                 }
                 if (hasText)
                     Theme.DrawText(g, Text, Font, new Rectangle(x + gw + gap, 0, tw + Theme.P(4), Height), fg, TextFormatFlags.Left | TextFormatFlags.NoPadding);
@@ -187,6 +277,9 @@ namespace SyncPilot
     /// </summary>
     public class ScrollPanel : Panel
     {
+        /// <summary>true: gar nicht blättern (z. B. während „Speichern“, damit die Seite stehen bleibt).</summary>
+        public bool Hold;
+
         public ScrollPanel()
         {
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
@@ -198,7 +291,7 @@ namespace SyncPilot
             // Nur wenn es ganz außerhalb liegt (Tab-Taste), wie gewohnt dorthin blättern.
             // Mausklick: nie blättern. Beim ersten Klick in die Ansicht gibt Windows den Fokus zunächst dem
             // ersten Feld der Seite (ganz oben) – das ließ die Seite nach oben springen.
-            if (Control.MouseButtons != MouseButtons.None) return DisplayRectangle.Location;
+            if (Hold || Control.MouseButtons != MouseButtons.None) return DisplayRectangle.Location;
             try
             {
                 if (activeControl != null && activeControl.IsHandleCreated)

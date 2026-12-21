@@ -788,7 +788,10 @@ Data
     einstellungen.xml  language, background, autostart, window size, Explorer, phone
                        access (password encrypted, signed-in devices only
                        as checksum)
-    verlauf.xml        history
+    verlauf.xml        history (the last 1000 runs; the last run of every
+                       job is always kept. If it is missing, e.g. after
+                       "Clear history", the job shows "No history" and, as
+                       "Last run", the time of the saved state)
     Status\            state of the last run per job (<ID>.state) and the
                        one before last as backup (<ID>.state.bak)
     Protokolle\        one log per run; logs older than 30 days are

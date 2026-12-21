@@ -164,6 +164,7 @@ namespace SyncPilot
             btnPass = new FlatButton(L.T("Festlegen") + " …", "\uE72E", BtnKind.Secondary);
             btnPass.Click += delegate { SetPassword(MinPassword()); };
             btnLogoutAll = new FlatButton(L.T("Alle Handys abmelden"), null, BtnKind.Subtle);
+            FlatButton.Row(btnPass, btnLogoutAll);
             btnLogoutAll.Click += delegate
             {
                 pendingLogoutAll = true;
@@ -195,6 +196,8 @@ namespace SyncPilot
             keyFile = Field(cTls, L.T("Privater Schlüssel"), false);
             keyFile.Text = s.CertKeyFile ?? "";
             browseKey = new FlatButton("", Theme.GFolder, BtnKind.Secondary);
+            FlatButton.Icon(browseCert, Theme.P(32));
+            FlatButton.Icon(browseKey, Theme.P(32));
             browseKey.AccessibleName = L.T("Privaten Schlüssel auswählen");
             browseKey.Click += delegate { ChooseFile(keyFile, L.T("Privaten Schlüssel auswählen"), L.T("Schlüssel (*.key;*.pem)") + "|*.key;*.pem|" + L.T("Alle Dateien (*.*)") + "|*.*", false); };
             lCertPass = FieldLabel(cTls, L.T("Kennwort (nur .pfx/.p12)"));
@@ -206,6 +209,7 @@ namespace SyncPilot
             certName.Text = s.CertName ?? "";
             storeHint = Hint(cTls, L.T("Z. B. von win-acme abgelegt und automatisch verlängert – Sync Pilot nimmt immer das neueste gültige Zertifikat."));
             btnCertApply = new FlatButton(L.T("Prüfen und übernehmen"), "\uEA18", BtnKind.Secondary);
+            FlatButton.Row(btnCertApply);
             btnCertApply.Click += delegate { ApplyCertificate(); };
             certStatus = Hint(cTls, "");
             cTls.Controls.AddRange(new Control[] { pFile, pStore, browseCert, browseKey, btnCertApply });
@@ -225,6 +229,7 @@ namespace SyncPilot
             url.AutoEllipsis = true;
             url.TextAlign = ContentAlignment.MiddleCenter;
             btnCopy = new FlatButton(L.T("Link kopieren"), "\uE8C8", BtnKind.Secondary);
+            FlatButton.Row(btnCopy);
             btnCopy.Click += delegate
             {
                 try { Clipboard.SetText(WebServer.PhoneUrl() + "/"); SetCopyText(L.T("Kopiert")); } catch { }
@@ -236,6 +241,7 @@ namespace SyncPilot
             lFirewall = Ui.Label(L.T("Windows-Firewall"), Theme.Bold, Theme.Text, Theme.Surface);
             firewall = Hint(cOpen, "");
             btnFirewall = new FlatButton(L.T("Freigeben") + " …", "\uEA18", BtnKind.Secondary);
+            FlatButton.Row(btnFirewall);
             btnFirewall.Click += delegate { AllowFirewall(); };
             cOpen.Controls.AddRange(new Control[] { qr, url, btnCopy, lStatus, lFirewall, btnFirewall });
 
@@ -273,17 +279,17 @@ namespace SyncPilot
             // ---------- Sichern und Wiederherstellen ----------
             cImport = Section(L.T("Sichern und Wiederherstellen"));
             FlatButton btnExp = ActionRow(cImport, L.T("Aufgaben exportieren"), L.T("Speichert alle Aufgaben in einer Datei – als Sicherung oder für einen anderen PC. Kennwörter werden nicht mitgespeichert."),
-                new FlatButton(L.T("Exportieren") + " \u2026", "\uEDE1", BtnKind.Secondary));
+                new FlatButton(L.T("Exportieren") + " \u2026", "\uE898", BtnKind.Secondary));
             btnExp.Click += delegate { ExportJobs(); };
             FlatButton btnInp = ActionRow(cImport, L.T("Aufgaben importieren"), L.T("Liest eine exportierte Datei ein. Vorhandene Aufgaben bleiben unverändert; Aufgaben mit gleichem Namen in derselben Gruppe werden ausgelassen."),
-                new FlatButton(L.T("Importieren") + " \u2026", "\uE8B5", BtnKind.Secondary));
+                new FlatButton(L.T("Importieren") + " \u2026", "\uE896", BtnKind.Secondary));
             btnInp.Click += delegate { ImportJobs(); };
             FlatButton btnImp = ActionRow(cImport, L.T("Aus Easy2Sync"), L.T("Übernimmt Name, Ordner, Richtung, Filter, Bezeichnungen, Sperrdatei und Befehle aus der Datei easy2sync.sdb. Kennwörter, Zeitplan und Ordnerüberwachung bitte danach selbst eintragen."),
                 new FlatButton(L.T("Datei auswählen") + " \u2026", Theme.GFolder, BtnKind.Secondary));
             btnImp.Click += delegate { ImportEasy2Sync(); };
             // Datenordner (%LOCALAPPDATA%\Sync Pilot) im Explorer öffnen – ändert nichts, wirkt sofort
             FlatButton btnData = ActionRow(cImport, L.T("Datenordner öffnen"), L.T("Zeigt den Ordner mit Aufgaben, Einstellungen, Verlauf und Protokollen dieses Benutzerkontos im Explorer."),
-                new FlatButton(L.T("Öffnen"), Theme.GFolder, BtnKind.Secondary));
+                new FlatButton(L.T("Öffnen"), Theme.GOpenFolder, BtnKind.Secondary));
             btnData.Click += delegate
             {
                 try { Directory.CreateDirectory(Store.Dir); } catch { }
@@ -323,8 +329,9 @@ namespace SyncPilot
                 b.Box.TextChanged += delegate { MarkDirty(); };
 
             // ---------- Speichern / Abbrechen (rechts unter den Karten) ----------
-            btnSave = new FlatButton(L.T("Speichern"), null, BtnKind.Primary);
+            btnSave = new FlatButton(L.T("Speichern"), Theme.GSave, BtnKind.Primary);
             btnCancel = new FlatButton(L.T("Abbrechen"), null, BtnKind.Secondary);
+            FlatButton.Footer(btnCancel, btnSave); // 36 hoch, gleich breit (Regel vom 21.12.2026)
             // Info-/Statuszeile links neben den Knöpfen (Regel vom 21.12.2026): Fehler beim Prüfen, „Gespeichert“
             saveMsg = new InfoLine();
             btnSave.Click += delegate { Save(); };
@@ -663,6 +670,7 @@ namespace SyncPilot
 
         FlatButton ActionRow(Card c, string titleText, string desc, FlatButton button)
         {
+            FlatButton.Row(button); // Knopf in einer Kartenzeile: 32 hoch, mindestens 96 breit (Regel vom 21.12.2026)
             return AddRow(c, titleText, desc, button);
         }
 
@@ -838,7 +846,7 @@ namespace SyncPilot
             pFile.Location = new Point(p, y);
             pStore.Location = new Point(pFile.Right + g, y);
             y += pFile.Height + Theme.P(14);
-            int bw = Theme.P(40);
+            int bw = certFile.Height; // Symbolknopf quadratisch und so hoch wie das Feld
             if (pFile.Checked)
             {
                 lCert.SetBounds(p, y, w, Theme.P(22));
@@ -1014,13 +1022,46 @@ namespace SyncPilot
 
         void Fail(string text, Control focus)
         {
+            // Fehler: zum betroffenen Feld blättern dürfen und die Position danach nicht zurücksetzen
+            saveFailed = true;
+            ScrollPanel sp = scroll as ScrollPanel;
+            if (sp != null) sp.Hold = false;
             saveMsg.Show(text, InfoKind.Error);
             LayoutAll();
             if (focus != null) focus.Focus();
         }
 
-        /// <summary>Alle gesammelten Änderungen übernehmen; den Webserver nur neu starten, wenn nötig.</summary>
+        bool saveFailed;
+
+        /// <summary>
+        /// Speichern, ohne dass die Seite nach oben springt: Während des Speicherns wird nicht geblättert (Fokuswechsel,
+        /// neu angeordnete Karten), danach steht die Seite wieder an derselben Stelle. Bei einem Fehler wird zum Feld geblättert.
+        /// </summary>
         void Save()
+        {
+            ScrollPanel sp = scroll as ScrollPanel;
+            int keep = scroll.VerticalScroll.Value;
+            saveFailed = false;
+            if (sp != null) sp.Hold = true;
+            try { SaveCore(); }
+            finally
+            {
+                if (!saveFailed) KeepScroll(keep);
+                if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(delegate
+                {
+                    if (!saveFailed) KeepScroll(keep);
+                    if (sp != null) sp.Hold = false;
+                }));
+            }
+        }
+
+        void KeepScroll(int y)
+        {
+            try { if (!IsDisposed && scroll.VerticalScroll.Value != y) scroll.AutoScrollPosition = new Point(0, y); } catch { }
+        }
+
+        /// <summary>Alle gesammelten Änderungen übernehmen; den Webserver nur neu starten, wenn nötig.</summary>
+        void SaveCore()
         {
             AppSettings s = AppSettings.Current;
             int p;
@@ -1537,9 +1578,9 @@ namespace SyncPilot
             error.TwoLines = true;
             error.SetBounds(pad, y, w, InfoLine.TwoLineHeight);
             y += error.Height + Theme.P(12);
-            FlatButton ok = new FlatButton(L.T("OK"), null, BtnKind.Primary);
+            FlatButton ok = new FlatButton(L.T("OK"), Theme.GCheck, BtnKind.Primary);
             FlatButton cancel = new FlatButton(L.T("Abbrechen"), null, BtnKind.Secondary);
-            ok.Width = Math.Max(ok.Width, Theme.P(90));
+            FlatButton.Footer(cancel, ok);
             ok.Location = new Point(W - pad - ok.Width, y);
             cancel.Location = new Point(ok.Left - Theme.P(10) - cancel.Width, y);
             ok.Click += delegate

@@ -366,6 +366,8 @@ namespace SyncPilot
             FlatButton ok = new FlatButton(L.T("Analysieren"), Theme.GPlay, BtnKind.Primary);
             FlatButton more = new FlatButton(L.T("Weitere Optionen") + " …", null, BtnKind.Secondary);
             FlatButton cancel = new FlatButton(L.T("Abbrechen"), null, BtnKind.Secondary);
+            FlatButton.Footer(cancel, ok);
+            FlatButton.Footer(more);
             // [Abbrechen] [Weitere Optionen …] [Analysieren]: Primärknopf ganz rechts (Globale Richtlinien)
             ok.Location = new Point(W - pad - ok.Width, y);
             more.Location = new Point(ok.Left - Theme.P(10) - more.Width, y);

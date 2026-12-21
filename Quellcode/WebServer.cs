@@ -1205,7 +1205,7 @@ namespace SyncPilot
             List<object> list = new List<object>();
             foreach (SyncJob j in jobs)
             {
-                HistoryEntry h = Store.LastRun(history, j.Id);
+                HistoryEntry h = Store.LastRunOrState(history, j);
                 string text;
                 Color fg, bg;
                 TasksView.Status(h, out text, out fg, out bg);

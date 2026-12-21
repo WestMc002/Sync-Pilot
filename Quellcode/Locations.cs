@@ -276,6 +276,7 @@ namespace SyncPilot
             y += Theme.P(34);
 
             FlatButton test = new FlatButton(L.T("Verbindung prüfen"), Theme.GRefresh, BtnKind.Secondary);
+            FlatButton.Row(test);
             test.Location = new Point(p, y);
             test.Click += delegate { Test(); };
             // Ergebnis der Prüfung über die Inhaltsbreite, bis zwei Zeilen (Eingabehinweis), Platz fest vorgesehen
@@ -284,10 +285,11 @@ namespace SyncPilot
             result.SetBounds(p, y + test.Height + Theme.P(8), w, InfoLine.TwoLineHeight);
             y += test.Height + Theme.P(8) + result.Height + Theme.P(14);
 
-            FlatButton ok = new FlatButton("OK", null, BtnKind.Primary);
+            FlatButton ok = new FlatButton("OK", Theme.GCheck, BtnKind.Primary);
             FlatButton cancel = new FlatButton(L.T("Abbrechen"), null, BtnKind.Secondary);
             FlatButton clear = new FlatButton(L.T("Entfernen"), null, BtnKind.Subtle);
-            ok.Width = Math.Max(ok.Width, Theme.P(90));
+            FlatButton.Footer(cancel, ok);
+            FlatButton.Footer(clear);
             ok.Location = new Point(W - p - ok.Width, y);
             cancel.Location = new Point(ok.Left - Theme.P(10) - cancel.Width, y);
             clear.Location = new Point(p - Theme.P(8), y);

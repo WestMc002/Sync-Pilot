@@ -182,9 +182,9 @@ namespace SyncPilot
             for (int i = labels.Length - 1; i >= 0; i--)
             {
                 FlatButton b = new FlatButton(labels[i], null, i == defIndex ? BtnKind.Primary : BtnKind.Secondary);
-                b.Width = Math.Max(b.Width, Theme.P(110));
+                FlatButton.Footer(b); // 120 × 36 wie die Fußknöpfe (Regel vom 21.12.2026)
                 b.Location = new Point(bx - b.Width, y);
-                bx = b.Left - Theme.P(8);
+                bx = b.Left - Theme.P(10);
                 b.DialogResult = results[i];
                 btns[i] = b;
                 Controls.Add(b);

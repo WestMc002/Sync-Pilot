@@ -420,6 +420,7 @@ namespace SyncPilot
                 { "{0} Konflikt offen", "{0} open conflict" },
                 { "{0} Konflikte offen", "{0} open conflicts" },
                 { "Abgebrochen", "Cancelled" },
+                { "Kein Verlauf", "No history" },
                 { "Noch nie ausgeführt", "Never run" },
                 { "Keine Aufgabe passt zu Filter bzw. Suche.", "No job matches the filter or search." },
                 { "Bearbeiten", "Edit" },

@@ -126,6 +126,7 @@ namespace SyncPilot
             };
             btnRe = new FlatButton(L.T("Neu analysieren"), Theme.GRefresh, BtnKind.Secondary);
             btnRe.Click += delegate { resultMsg = null; StartAnalysis(false); };
+            FlatButton.Bar(btnRe); // Knopfleiste im Seitenkopf: 36 hoch, mindestens 120 breit, 10 Abstand (Regel vom 21.12.2026)
 
             summary = new Card();
             summary.Height = Theme.P(96);
@@ -195,13 +196,15 @@ namespace SyncPilot
             sum2.AutoEllipsis = true;
             btnSync = new FlatButton(L.T("Jetzt synchronisieren"), Theme.GSync, BtnKind.Primary);
             btnSync.Click += delegate { StartSync(true); };
-            btnClose = new FlatButton(L.T("Zurück"), null, BtnKind.Secondary);
+            btnClose = new FlatButton(L.T("Zurück"), Theme.GBack, BtnKind.Secondary);
             btnClose.Click += delegate { Main.ShowTasks(); };
             btnLog = new FlatButton(L.T("Protokoll öffnen"), Theme.GDoc, BtnKind.Subtle);
             btnLog.Visible = false;
             btnLog.Click += delegate { if (lastRun != null) Main.ShowLog(lastRun, false); };
             btnCancel = new FlatButton(L.T("Abbrechen"), Theme.GCancel, BtnKind.Secondary);
             btnCancel.Click += delegate { cancel = true; btnCancel.Enabled = false; liveStatus = L.T("Wird abgebrochen …"); };
+            FlatButton.Footer(btnClose, btnSync); // 36 hoch, gleich breit (Regel vom 21.12.2026)
+            FlatButton.Footer(btnCancel);
             progress = new ProgressBar();
             progress.Height = Theme.P(6);
             progress.Maximum = 1000;
@@ -288,7 +291,7 @@ namespace SyncPilot
             int x = W - pad - btnSync.Width;
             btnSync.Location = new Point(x, by);
             btnCancel.Location = new Point(W - pad - btnCancel.Width, by);
-            x -= Theme.P(8) + btnClose.Width;
+            x -= Theme.P(10) + btnClose.Width;
             btnClose.Location = new Point(x, by);
             x -= Theme.P(8) + btnLog.Width;
             btnLog.Location = new Point(x, by);

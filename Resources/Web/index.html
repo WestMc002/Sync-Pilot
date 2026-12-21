@@ -31,7 +31,7 @@
       <form id="login-form">
         <label for="pw" data-t="password">Kennwort</label>
         <input id="pw" type="password" autocomplete="current-password" required>
-        <p class="error" id="login-error" role="alert"></p>
+        <p class="note note-err" id="login-error" role="alert" hidden></p>
         <button class="btn primary" type="submit" data-t="signIn">Anmelden</button>
       </form>
     </div>
@@ -57,7 +57,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg> <span data-t="jobs">Aufgaben</span>
     </button>
     <h1 id="an-name"></h1>
-    <p class="muted" id="an-status" role="status"></p>
+    <p class="note note-info" id="an-status" role="status" hidden></p>
     <div class="card sides">
       <div><div class="label" data-t="folderAUp">ORDNER A</div><div class="path" id="an-a"></div><div class="muted small" id="an-sa"></div></div>
       <div class="mode" id="an-mode"></div>
