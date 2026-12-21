@@ -511,7 +511,7 @@ namespace SyncPilot
 
             ModernButton check = new ModernButton(L.T("Jetzt prüfen"), '\uE72C', false);
             ModernButton install = new ModernButton(L.T("Aktualisieren"), '\uE896', true);
-            ModernButton page = new ModernButton(L.T("Release-Seite"), '\uE71B', false);
+            ModernButton page = new ModernButton(L.T("Release-Seite"), '\uE774', false); // Globus (Symbolliste vom 21.12.2026)
             ModernToolTip tip = new ModernToolTip();
             tip.SetToolTip(install, L.T("Sync Pilot beenden, auf die neue Version aktualisieren und neu starten"));
             foreach (ModernButton b in new ModernButton[] { check, install, page })

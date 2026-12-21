@@ -317,7 +317,7 @@ namespace SyncPilot
             b = folderB;
             int W = Theme.P(640), pad = Theme.P(24), w = W - 2 * pad, gap = Theme.P(12), y = Theme.P(20);
 
-            FlatButton swap = new FlatButton(L.T("Tauschen"), "\uE8CB", BtnKind.Secondary);
+            FlatButton swap = new FlatButton(L.T("Tauschen"), Theme.GSwitch, BtnKind.Secondary);
             swap.AccessibleName = L.T("Ordner A und B tauschen");
             int pw = w - swap.Width - Theme.P(16);
             Label capA = Ui.Label(L.T("Ordner A"), Theme.Small, Theme.TextDim, Theme.Bg);

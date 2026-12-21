@@ -129,8 +129,8 @@ namespace SyncPilot
             folderA.Text = j.FolderA;
             folderB = new InputBox(true, false);
             folderB.Text = j.FolderB;
-            browseA = new FlatButton(L.T("Durchsuchen …"), Theme.GFolder, BtnKind.Secondary);
-            browseB = new FlatButton(L.T("Durchsuchen …"), Theme.GFolder, BtnKind.Secondary);
+            browseA = new FlatButton(L.T("Durchsuchen …"), Theme.GOpenFolder, BtnKind.Secondary);
+            browseB = new FlatButton(L.T("Durchsuchen …"), Theme.GOpenFolder, BtnKind.Secondary);
             browseA.Click += delegate { Browse(folderA, L.F("{0} auswählen", SideTitle(true))); };
             browseB.Click += delegate { Browse(folderB, L.F("{0} auswählen", SideTitle(false))); };
             userA = j.UserA; passA = j.PassA; userB = j.UserB; passB = j.PassB; certA = j.CertA; certB = j.CertB;
@@ -586,7 +586,7 @@ namespace SyncPilot
                 string avPicked = FolderPicker.Pick(this, L.T("Ordner, dessen Verfügbarkeit die Aufgabe startet"), Directory.Exists(avStart) ? avStart : null);
                 if (avPicked != null) availFolder.Text = avPicked;
             };
-            FlatButton btnAvD = SmallBrowse(L.T("Laufwerk auswählen"));
+            FlatButton btnAvD = SmallBrowse(L.T("Laufwerk auswählen"), true);
             btnAvD.Click += delegate { PickDrive(btnAvD); };
             Label lCheck = Ui.Label(L.T("Prüfen alle"), Theme.Body, Theme.Text, Theme.Surface);
             availInterval = NumberBox(j.AvailInterval, L.T("Prüfen alle Sekunden"));
@@ -1097,11 +1097,21 @@ namespace SyncPilot
             return b;
         }
 
-        static FlatButton SmallBrowse(string accessibleName)
+        static readonly ModernToolTip browseTip = new ModernToolTip();
+
+        /// <summary>
+        /// Symbolknopf neben einem Feld: Ordner-Symbol (Durchsuchen, nicht „…“ – das steht in Windows 11 für „Mehr“),
+        /// quadratisch und so hoch wie das Feld, Tooltip „Durchsuchen …“ (Regel vom 21.12.2026).
+        /// Laufwerksauswahl (Menü) mit Pfeil nach unten.
+        /// </summary>
+        static FlatButton SmallBrowse(string accessibleName) { return SmallBrowse(accessibleName, false); }
+
+        static FlatButton SmallBrowse(string accessibleName, bool menu)
         {
-            FlatButton b = new FlatButton("\u2026", null, BtnKind.Secondary);
-            b.Width = Theme.P(36);
+            FlatButton b = new FlatButton("", menu ? "\uE70D" : Theme.GOpenFolder, BtnKind.Secondary);
+            FlatButton.Icon(b, Theme.P(36)); // so hoch wie die Eingabefelder (InputBox, 36)
             b.AccessibleName = accessibleName;
+            browseTip.SetToolTip(b, menu ? accessibleName : L.T("Durchsuchen …"));
             return b;
         }
 

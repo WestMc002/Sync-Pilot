@@ -749,7 +749,7 @@ namespace SyncPilot
             FlatButton stop = new FlatButton(L.T("Abbrechen"), null, BtnKind.Primary);
             FlatButton.Footer(now, stop);
             stop.Location = new System.Drawing.Point(ClientSize.Width - p - stop.Width, ClientSize.Height - p - stop.Height);
-            now.Location = new System.Drawing.Point(stop.Left - Theme.P(8) - now.Width, stop.Top);
+            now.Location = new System.Drawing.Point(stop.Left - Theme.P(10) - now.Width, stop.Top);
             now.Click += delegate { DialogResult = System.Windows.Forms.DialogResult.OK; };
             stop.Click += delegate { DialogResult = System.Windows.Forms.DialogResult.Cancel; };
             Controls.AddRange(new System.Windows.Forms.Control[] { text, now, stop });

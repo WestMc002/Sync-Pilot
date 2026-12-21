@@ -20,7 +20,7 @@ namespace SyncPilot
     public class RunBar : Control
     {
         public readonly FlatButton Show_ = new FlatButton(L.T("Anzeigen"), null, BtnKind.Subtle);
-        public readonly FlatButton Cancel = new FlatButton(L.T("Abbrechen"), Theme.GCancel, BtnKind.Secondary);
+        public readonly FlatButton Cancel = new FlatButton(L.T("Abbrechen"), null, BtnKind.Secondary);
         /// <summary>✕ zum Ausblenden des Ergebnisses (nur nach dem Lauf sichtbar).</summary>
         public readonly FlatButton Close = new FlatButton("", Theme.GCancel, BtnKind.Subtle);
         /// <summary>Das Ergebnis wurde ausgeblendet (Klick, ✕ oder nach 5 Sekunden bei „OK“): Leiste verstecken.</summary>

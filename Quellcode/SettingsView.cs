@@ -163,7 +163,7 @@ namespace SyncPilot
             lPass = FieldLabel(cPhone, L.T("Kennwort"));
             btnPass = new FlatButton(L.T("Festlegen") + " …", "\uE72E", BtnKind.Secondary);
             btnPass.Click += delegate { SetPassword(MinPassword()); };
-            btnLogoutAll = new FlatButton(L.T("Alle Handys abmelden"), null, BtnKind.Subtle);
+            btnLogoutAll = new FlatButton(L.T("Alle Handys abmelden"), "\uE7E8", BtnKind.Secondary);
             FlatButton.Row(btnPass, btnLogoutAll);
             btnLogoutAll.Click += delegate
             {
@@ -189,15 +189,19 @@ namespace SyncPilot
             lCert = FieldLabel(cTls, L.T("Zertifikat (.crt, .pem, .cer, .pfx, .p12)"));
             certFile = Field(cTls, L.T("Zertifikatsdatei"), false);
             certFile.Text = s.CertFile ?? "";
-            browseCert = new FlatButton("", Theme.GFolder, BtnKind.Secondary);
+            browseCert = new FlatButton("", Theme.GOpenFolder, BtnKind.Secondary);
             browseCert.AccessibleName = L.T("Zertifikat auswählen");
             browseCert.Click += delegate { ChooseFile(certFile, L.T("Zertifikat auswählen"), L.T("Zertifikate (*.crt;*.pem;*.cer;*.pfx;*.p12)") + "|*.crt;*.pem;*.cer;*.pfx;*.p12|" + L.T("Alle Dateien (*.*)") + "|*.*", true); };
             lKey = FieldLabel(cTls, L.T("Privater Schlüssel (.key, .pem) – nicht bei .pfx/.p12"));
             keyFile = Field(cTls, L.T("Privater Schlüssel"), false);
             keyFile.Text = s.CertKeyFile ?? "";
-            browseKey = new FlatButton("", Theme.GFolder, BtnKind.Secondary);
+            browseKey = new FlatButton("", Theme.GOpenFolder, BtnKind.Secondary);
             FlatButton.Icon(browseCert, Theme.P(32));
             FlatButton.Icon(browseKey, Theme.P(32));
+            // Durchsuchen: Ordner-Symbol mit Tooltip (Symbolliste vom 21.12.2026)
+            ModernToolTip browseTip = new ModernToolTip();
+            browseTip.SetToolTip(browseCert, L.T("Durchsuchen …"));
+            browseTip.SetToolTip(browseKey, L.T("Durchsuchen …"));
             browseKey.AccessibleName = L.T("Privaten Schlüssel auswählen");
             browseKey.Click += delegate { ChooseFile(keyFile, L.T("Privaten Schlüssel auswählen"), L.T("Schlüssel (*.key;*.pem)") + "|*.key;*.pem|" + L.T("Alle Dateien (*.*)") + "|*.*", false); };
             lCertPass = FieldLabel(cTls, L.T("Kennwort (nur .pfx/.p12)"));
@@ -208,7 +212,7 @@ namespace SyncPilot
             certName = Field(cTls, L.T("Domain im Zertifikat"), false);
             certName.Text = s.CertName ?? "";
             storeHint = Hint(cTls, L.T("Z. B. von win-acme abgelegt und automatisch verlängert – Sync Pilot nimmt immer das neueste gültige Zertifikat."));
-            btnCertApply = new FlatButton(L.T("Prüfen und übernehmen"), "\uEA18", BtnKind.Secondary);
+            btnCertApply = new FlatButton(L.T("Prüfen und übernehmen"), Theme.GCheck, BtnKind.Secondary);
             FlatButton.Row(btnCertApply);
             btnCertApply.Click += delegate { ApplyCertificate(); };
             certStatus = Hint(cTls, "");
@@ -240,7 +244,7 @@ namespace SyncPilot
             status = Hint(cOpen, "");
             lFirewall = Ui.Label(L.T("Windows-Firewall"), Theme.Bold, Theme.Text, Theme.Surface);
             firewall = Hint(cOpen, "");
-            btnFirewall = new FlatButton(L.T("Freigeben") + " …", "\uEA18", BtnKind.Secondary);
+            btnFirewall = new FlatButton(L.T("Freigeben") + " …", "\uE8FB", BtnKind.Secondary);
             FlatButton.Row(btnFirewall);
             btnFirewall.Click += delegate { AllowFirewall(); };
             cOpen.Controls.AddRange(new Control[] { qr, url, btnCopy, lStatus, lFirewall, btnFirewall });
@@ -257,7 +261,7 @@ namespace SyncPilot
             tRememberPos.CheckedChanged += delegate { MarkDirty(); };
             // wirkt sofort (ändert keine Einstellung auf dieser Seite)
             FlatButton btnResetSize = ActionRow(cWindow, L.T("Standardgröße"), L.T("Setzt das Fenster auf die Standardgröße zurück, mittig auf dem aktuellen Bildschirm."),
-                new FlatButton(L.T("Wiederherstellen"), "\uE73F", BtnKind.Secondary));
+                new FlatButton(L.T("Wiederherstellen"), "\uE7A7", BtnKind.Secondary));
             btnResetSize.Click += delegate { Main.ResetWindowSize(); };
 
             // ---------- Updates ----------
@@ -285,7 +289,7 @@ namespace SyncPilot
                 new FlatButton(L.T("Importieren") + " \u2026", "\uE896", BtnKind.Secondary));
             btnInp.Click += delegate { ImportJobs(); };
             FlatButton btnImp = ActionRow(cImport, L.T("Aus Easy2Sync"), L.T("Übernimmt Name, Ordner, Richtung, Filter, Bezeichnungen, Sperrdatei und Befehle aus der Datei easy2sync.sdb. Kennwörter, Zeitplan und Ordnerüberwachung bitte danach selbst eintragen."),
-                new FlatButton(L.T("Datei auswählen") + " \u2026", Theme.GFolder, BtnKind.Secondary));
+                new FlatButton(L.T("Datei auswählen") + " \u2026", Theme.GOpenFolder, BtnKind.Secondary));
             btnImp.Click += delegate { ImportEasy2Sync(); };
             // Datenordner (%LOCALAPPDATA%\Sync Pilot) im Explorer öffnen – ändert nichts, wirkt sofort
             FlatButton btnData = ActionRow(cImport, L.T("Datenordner öffnen"), L.T("Zeigt den Ordner mit Aufgaben, Einstellungen, Verlauf und Protokollen dieses Benutzerkontos im Explorer."),

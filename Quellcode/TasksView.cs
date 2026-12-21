@@ -46,8 +46,8 @@ namespace SyncPilot
         {
             this.owner = owner;
             Job = job;
-            btnAnalyze = new FlatButton(L.T("Analysieren"), null, BtnKind.Secondary);
-            btnSync = new FlatButton(L.T("Synchronisieren"), null, BtnKind.Soft);
+            btnAnalyze = new FlatButton(L.T("Analysieren"), Theme.GPlay, BtnKind.Secondary);
+            btnSync = new FlatButton(L.T("Synchronisieren"), Theme.GSync, BtnKind.Soft);
             FlatButton.Row(btnAnalyze, btnSync); // Kartenzeile: 32 hoch, mindestens 96 breit (Regel vom 21.12.2026)
             Controls.Add(btnAnalyze);
             Controls.Add(btnSync);
@@ -101,7 +101,7 @@ namespace SyncPilot
             int y = (Height - btnSync.Height) / 2;
             int x = Width - Theme.P(16) - btnSync.Width;
             btnSync.Location = new Point(x, y);
-            x -= Theme.P(6) + btnAnalyze.Width;
+            x -= Theme.P(10) + btnAnalyze.Width;
             btnAnalyze.Location = new Point(x, y);
         }
 

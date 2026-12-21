@@ -287,7 +287,7 @@ namespace SyncPilot
 
             FlatButton ok = new FlatButton("OK", Theme.GCheck, BtnKind.Primary);
             FlatButton cancel = new FlatButton(L.T("Abbrechen"), null, BtnKind.Secondary);
-            FlatButton clear = new FlatButton(L.T("Entfernen"), null, BtnKind.Subtle);
+            FlatButton clear = new FlatButton(L.T("Entfernen"), Theme.GDelete, BtnKind.Secondary);
             FlatButton.Footer(cancel, ok);
             FlatButton.Footer(clear);
             ok.Location = new Point(W - p - ok.Width, y);

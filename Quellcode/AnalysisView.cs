@@ -201,7 +201,7 @@ namespace SyncPilot
             btnLog = new FlatButton(L.T("Protokoll öffnen"), Theme.GDoc, BtnKind.Subtle);
             btnLog.Visible = false;
             btnLog.Click += delegate { if (lastRun != null) Main.ShowLog(lastRun, false); };
-            btnCancel = new FlatButton(L.T("Abbrechen"), Theme.GCancel, BtnKind.Secondary);
+            btnCancel = new FlatButton(L.T("Abbrechen"), null, BtnKind.Secondary);
             btnCancel.Click += delegate { cancel = true; btnCancel.Enabled = false; liveStatus = L.T("Wird abgebrochen …"); };
             FlatButton.Footer(btnClose, btnSync); // 36 hoch, gleich breit (Regel vom 21.12.2026)
             FlatButton.Footer(btnCancel);
