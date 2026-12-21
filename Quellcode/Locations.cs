@@ -29,7 +29,7 @@ namespace SyncPilot
                 string label = m.Groups[1].Value.Trim();
                 string letter = FindDrive(label);
                 if (letter == null)
-                    throw new SyncException(Ui.Get(TextId.DriveNotConnected, Ui.Quote(label)));
+                    throw new SyncException(L.F("Laufwerk {0} ist nicht angeschlossen.", L.Quote(label)));
                 return letter;
             });
             p = Environment.ExpandEnvironmentVariables(p);
@@ -133,7 +133,7 @@ namespace SyncPilot
             nr.lpRemoteName = root;
             int rc = WNetAddConnection2(nr, Secret.Unprotect(protectedPassword), user, CONNECT_TEMPORARY);
             if (rc == 0 || rc == ERROR_SESSION_CREDENTIAL_CONFLICT) return; // 1219: bereits mit anderem Konto verbunden, diese Verbindung wird genutzt
-            throw new SyncException(Ui.Get(TextId.SignInFailed, root) + " " + new Win32Exception(rc).Message);
+            throw new SyncException(L.F("Anmeldung an {0} fehlgeschlagen:", root) + " " + new Win32Exception(rc).Message);
         }
     }
 
@@ -141,7 +141,7 @@ namespace SyncPilot
     public static class Devices
     {
         public static readonly string[] Keys = { "Auto", "Ordner", "PC", "Laptop", "Server", "NAS", "USB", "Festplatte", "Web", "Cloud", "Smartphone" };
-        static readonly TextId[] Names = { TextId.DevAuto, TextId.FolderWord, TextId.DevPc, TextId.DevLaptop, TextId.DevServer, TextId.DevNas, TextId.DevUsb, TextId.DevHdd, TextId.DevWeb, TextId.DevCloud, TextId.DevPhone };
+        static readonly string[] Names = { "Automatisch", "Ordner", "PC", "Laptop", "Server", "NAS / Netzlaufwerk", "USB-Stick", "Externe Festplatte", "Web / FTP", "Cloud", "Smartphone" };
         static readonly char[] Glyphs = { '\uE8B7', '\uE8B7', '\uE977', '\uE7F8', '\uE968', '\uE8CE', '\uE88E', '\uEDA2', '\uE774', '\uE753', '\uE8EA' };
 
         static int IndexOf(string key)
@@ -151,7 +151,7 @@ namespace SyncPilot
             return 0;
         }
 
-        public static string Name(string key) { return Ui.Get(Names[IndexOf(key)]); }
+        public static string Name(string key) { return L.T(Names[IndexOf(key)]); }
 
         /// <summary>Symbol für ein Gerät; bei "Auto" aus dem Pfad ermittelt.</summary>
         public static char Glyph(string key, string path)
@@ -192,7 +192,7 @@ namespace SyncPilot
 
         public DeviceCombo()
         {
-            AccessibleName = Ui.Get(TextId.Device);
+            AccessibleName = L.T("Gerät");
             IconOnly = true;
             foreach (string k in Devices.Keys) Items.Add(k);
             TextFor = delegate (int i) { return Devices.Name((string)Items[i]); };
@@ -220,7 +220,7 @@ namespace SyncPilot
     {
         readonly InputBox user, pass;
         readonly CheckBox show;
-        readonly Label result;
+        readonly InfoLine result;
         readonly Func<string> pathOf;
         public string User { get { return user.Text.Trim(); } }
         public string ProtectedPassword;
@@ -245,29 +245,29 @@ namespace SyncPilot
             Font = Theme.Body;
             int W = Theme.P(420), p = Theme.P(24), w = W - 2 * p, y = Theme.P(20);
 
-            Label info = Ui.WrapLabel(Ui.Get(TextId.CredInfo),
+            Label info = Ui.WrapLabel(L.T("Für FTP- und SFTP-Server (ftp://, ftps://, ftpsim://, sftp://) und für Netzwerkfreigaben (\\\\Server\\Freigabe), die einen anderen Benutzer brauchen als dein Windows-Konto. Das Kennwort wird verschlüsselt gespeichert und ist nur mit deinem Windows-Konto lesbar."),
                 Theme.Small, Theme.TextDim, Theme.Bg);
             info.SetBounds(p, y, w, Theme.P(70));
             y += Theme.P(78);
-            Label l1 = Ui.Label(Ui.Get(TextId.UserNameHint), Theme.Body, Theme.Text, Theme.Bg);
+            Label l1 = Ui.Label(L.T("Benutzername (z. B. NAS\\admin oder admin)"), Theme.Body, Theme.Text, Theme.Bg);
             l1.Location = new Point(p, y);
             user = new InputBox(false, false);
             user.BackColor = Theme.Bg;
             user.Text = currentUser ?? "";
-            user.Box.AccessibleName = Ui.Get(TextId.UserName);
+            user.Box.AccessibleName = L.T("Benutzername");
             user.SetBounds(p, y + Theme.P(22), w, user.Height);
             y += Theme.P(70);
-            Label l2 = Ui.Label(Ui.Get(TextId.Password), Theme.Body, Theme.Text, Theme.Bg);
+            Label l2 = Ui.Label(L.T("Kennwort"), Theme.Body, Theme.Text, Theme.Bg);
             l2.Location = new Point(p, y);
             pass = new InputBox(false, false);
             pass.BackColor = Theme.Bg;
             pass.Box.UseSystemPasswordChar = true;
-            pass.Box.AccessibleName = Ui.Get(TextId.Password);
+            pass.Box.AccessibleName = L.T("Kennwort");
             pass.Text = Secret.Unprotect(ProtectedPassword);
             pass.SetBounds(p, y + Theme.P(22), w, pass.Height);
             y += Theme.P(66);
             show = new CheckBox();
-            show.Text = Ui.Get(TextId.ShowPassword);
+            show.Text = L.T("Kennwort anzeigen");
             show.AutoSize = true;
             show.ForeColor = Theme.Text;
             show.BackColor = Theme.Bg;
@@ -275,16 +275,18 @@ namespace SyncPilot
             show.CheckedChanged += delegate { pass.Box.UseSystemPasswordChar = !show.Checked; };
             y += Theme.P(34);
 
-            FlatButton test = new FlatButton(Ui.Get(TextId.TestConnection), Theme.GRefresh, BtnKind.Secondary);
+            FlatButton test = new FlatButton(L.T("Verbindung prüfen"), Theme.GRefresh, BtnKind.Secondary);
             test.Location = new Point(p, y);
             test.Click += delegate { Test(); };
-            result = Ui.WrapLabel("", Theme.Small, Theme.TextDim, Theme.Bg);
-            result.SetBounds(p, y + test.Height + Theme.P(6), w, Theme.P(40));
-            y += test.Height + Theme.P(54);
+            // Ergebnis der Prüfung über die Inhaltsbreite, bis zwei Zeilen (Eingabehinweis), Platz fest vorgesehen
+            result = new InfoLine();
+            result.TwoLines = true;
+            result.SetBounds(p, y + test.Height + Theme.P(8), w, InfoLine.TwoLineHeight);
+            y += test.Height + Theme.P(8) + result.Height + Theme.P(14);
 
             FlatButton ok = new FlatButton("OK", null, BtnKind.Primary);
-            FlatButton cancel = new FlatButton(Ui.Get(TextId.Cancel), null, BtnKind.Secondary);
-            FlatButton clear = new FlatButton(Ui.Get(TextId.Remove), null, BtnKind.Subtle);
+            FlatButton cancel = new FlatButton(L.T("Abbrechen"), null, BtnKind.Secondary);
+            FlatButton clear = new FlatButton(L.T("Entfernen"), null, BtnKind.Subtle);
             ok.Width = Math.Max(ok.Width, Theme.P(90));
             ok.Location = new Point(W - p - ok.Width, y);
             cancel.Location = new Point(ok.Left - Theme.P(10) - cancel.Width, y);
@@ -307,8 +309,7 @@ namespace SyncPilot
 
         void Test()
         {
-            result.ForeColor = Theme.TextDim;
-            result.Text = Ui.Get(TextId.Checking);
+            result.Show(L.T("Prüfe …"), InfoKind.Info);
             result.Refresh();
             Cursor = Cursors.WaitCursor;
             try
@@ -321,17 +322,15 @@ namespace SyncPilot
                 {
                     string path = Paths.Resolve(raw);
                     if (Paths.ShareRoot(path) == null)
-                        throw new SyncException(Ui.Get(TextId.EnterNetPathFirst));
+                        throw new SyncException(L.T("Bitte zuerst einen Netzwerkpfad (\\\\Server\\Freigabe) oder eine FTP-Adresse eintragen."));
                     NetShare.Connect(path, User, ProtectedPassword);
-                    if (!Directory.Exists(path)) throw new SyncException(Ui.Get(TextId.SignedInFolderMissing) + " " + path);
+                    if (!Directory.Exists(path)) throw new SyncException(L.T("Angemeldet, aber der Ordner wurde nicht gefunden:") + " " + path);
                 }
-                result.ForeColor = Theme.Ok;
-                result.Text = where != null ? Ui.Get(TextId.ConnectionOkFolder, where) : Ui.Get(TextId.ConnectionOk);
+                result.Show(where != null ? L.F("Verbindung erfolgreich – Ordner auf dem Server: {0}", where) : L.T("Verbindung erfolgreich."), InfoKind.Ok);
             }
             catch (Exception ex)
             {
-                result.ForeColor = Theme.Err;
-                result.Text = ex.Message;
+                result.Show(ex.Message, InfoKind.Error);
             }
             finally { Cursor = Cursors.Default; }
         }
@@ -359,8 +358,8 @@ namespace SyncPilot
                 {
                     if (attempt > 0) throw;
                     string text = ke.Changed
-                        ? Ui.Get(TextId.HostKeyChanged, Cert, ke.Fingerprint)
-                        : Ui.Get(TextId.HostKeyFirst, ke.KeyType, ke.Fingerprint);
+                        ? L.F("ACHTUNG: Der Schlüssel des Servers hat sich geändert!\n\nBisher bestätigt:\n{0}\n\nJetzt:\n{1}\n\nDas ist normal, wenn der Server neu eingerichtet wurde. Sonst kann sich jemand als dein Server ausgeben. Den neuen Schlüssel nur bestätigen, wenn die Änderung bekannt ist.", Cert, ke.Fingerprint)
+                        : L.F("Erste Verbindung zu diesem SFTP-Server.\n\nSchlüsseltyp: {0}\nFingerabdruck:\n{1}\n\nDiesem Server vertrauen? (Zum Vergleich auf dem Server: ssh-keygen -lf auf die Schlüsseldatei, bei vielen NAS steht der Fingerabdruck auch in den SSH-Einstellungen.)", ke.KeyType, ke.Fingerprint);
                     DialogResult r = MessageBox.Show(this, text, "Sync Pilot", MessageBoxButtons.YesNo,
                         ke.Changed ? MessageBoxIcon.Warning : MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
                     if (r != DialogResult.Yes) throw;
@@ -370,7 +369,7 @@ namespace SyncPilot
                 {
                     if (attempt > 0) throw;
                     DialogResult r = MessageBox.Show(this,
-                        Ui.Get(TextId.CertUntrusted, ce.Subject, ce.Issuer, ce.ValidUntil, ce.Thumbprint),
+                        L.F("Das Zertifikat des Servers ist nicht offiziell bestätigt (z. B. selbst signiert oder auf einen anderen Namen ausgestellt).\n\nAusgestellt für: {0}\nAussteller: {1}\nGültig bis: {2}\nFingerabdruck: {3}\n\nDiesem Zertifikat für diese Aufgabe vertrauen?", ce.Subject, ce.Issuer, ce.ValidUntil, ce.Thumbprint),
                         "Sync Pilot", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
                     if (r != DialogResult.Yes) throw;
                     Cert = ce.Thumbprint;

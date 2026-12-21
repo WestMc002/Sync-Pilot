@@ -30,18 +30,18 @@ namespace SyncPilot
             StringBuilder sb = new StringBuilder();
             if (scanErrors != null)
             {
-                sb.Append(scanErrors.Count == 1 ? Ui.Get(TextId.UnreadableOne) : Ui.Get(TextId.UnreadableMany, scanErrors.Count));
+                sb.Append(scanErrors.Count == 1 ? L.T("Ein Eintrag war nicht lesbar:") : L.F("{0} Einträge waren nicht lesbar:", scanErrors.Count));
                 foreach (string e in scanErrors.Take(max)) sb.Append("\n• ").Append(e);
-                if (scanErrors.Count > max) sb.Append("\n• … ").Append(Ui.Get(TextId.AndXMore, scanErrors.Count - max));
-                sb.Append("\n").Append(Ui.Get(TextId.UnreadableHint));
+                if (scanErrors.Count > max) sb.Append("\n• … ").Append(L.F("und {0} weitere", scanErrors.Count - max));
+                sb.Append("\n").Append(L.T("Nicht lesbare Einträge werden nicht abgeglichen und nie als gelöscht gewertet."));
             }
             if (longPaths != null)
             {
                 if (sb.Length > 0) sb.Append("\n\n");
-                sb.Append(longPaths.Count == 1 ? Ui.Get(TextId.LongPathOne) : Ui.Get(TextId.LongPathMany, longPaths.Count));
+                sb.Append(longPaths.Count == 1 ? L.T("Ein Eintrag hat einen Pfad mit 260 oder mehr Zeichen:") : L.F("{0} Einträge haben einen Pfad mit 260 oder mehr Zeichen:", longPaths.Count));
                 foreach (string e in longPaths.Take(max)) sb.Append("\n• ").Append(e);
-                if (longPaths.Count > max) sb.Append("\n• … ").Append(Ui.Get(TextId.AndXMore, longPaths.Count - max));
-                sb.Append("\n").Append(Ui.Get(TextId.LongPathHint));
+                if (longPaths.Count > max) sb.Append("\n• … ").Append(L.F("und {0} weitere", longPaths.Count - max));
+                sb.Append("\n").Append(L.T("Sync Pilot gleicht sie ab. Der Explorer und viele andere Programme können so lange Pfade aber oft nicht öffnen, und in den Papierkorb lassen sie sich nicht verschieben (Löschen dann nur endgültig). Am besten Ordner- oder Dateinamen kürzen."));
             }
             return sb.ToString();
         }
@@ -62,7 +62,7 @@ namespace SyncPilot
         int filterIndex;
         HistoryEntry lastRun;
         string resultMsg;
-        /// <summary>Nach dem Synchronisieren: Liste zeigt, was gemacht wurde (bis Ui.Get(TextId.Reanalyze)).</summary>
+        /// <summary>Nach dem Synchronisieren: Liste zeigt, was gemacht wurde (bis L.T("Neu analysieren")).</summary>
         bool showingResult;
         bool resultBad;
 
@@ -86,9 +86,9 @@ namespace SyncPilot
             if (analysisThenSync) handOff = true;
             else
             {
-                string text = Ui.Get(TextId.AnalysisCancelledOnLeave, job.Name);
+                string text = L.F("{0}: Analyse abgebrochen, weil die Seite verlassen wurde (es wurde nichts geändert).", job.Name);
                 MainForm m = Main;
-                m.BeginInvoke(new Action(delegate { if (!m.IsDisposed) m.ShowNotice(text, true); }));
+                m.BeginInvoke(new Action(delegate { if (!m.IsDisposed) m.ShowNotice(text, InfoKind.Info); }));
             }
             // nicht mehr als laufend zeigen, während der Thread den Abbruch bemerkt
             LiveProgress lp = live;
@@ -113,7 +113,7 @@ namespace SyncPilot
             this.autoSync = autoSync;
 
             btnBack = new FlatButton("", Theme.GBack, BtnKind.Subtle);
-            btnBack.AccessibleName = Ui.Get(TextId.BackToJobs);
+            btnBack.AccessibleName = L.T("Zurück zu den Aufgaben");
             btnBack.Click += delegate { Main.ShowTasks(); };
             title = Ui.Label(job.Name, Theme.H1, Theme.Text, Theme.Bg);
             status = Ui.WrapLabel("", Theme.Body, Theme.TextDim, Theme.Bg);
@@ -124,7 +124,7 @@ namespace SyncPilot
                 if (scanErrors == null && longPaths == null) return;
                 MessageBox.Show(FindForm(), ScanErrorText(30), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
-            btnRe = new FlatButton(Ui.Get(TextId.Reanalyze), Theme.GRefresh, BtnKind.Secondary);
+            btnRe = new FlatButton(L.T("Neu analysieren"), Theme.GRefresh, BtnKind.Secondary);
             btnRe.Click += delegate { resultMsg = null; StartAnalysis(false); };
 
             summary = new Card();
@@ -134,7 +134,7 @@ namespace SyncPilot
             pillBar = new Panel();
             pillBar.BackColor = Theme.Bg;
             pillBar.Height = Theme.P(34);
-            string[] names = { Ui.Get(TextId.FilterAll), job.Sides("→ " + Ui.Get(TextId.ToB)), job.Sides("← " + Ui.Get(TextId.ToA)), Ui.Get(TextId.Delete), Ui.Get(TextId.ConflictsSkipped) };
+            string[] names = { L.T("Alle"), job.Sides("→ " + L.T("Nach B")), job.Sides("← " + L.T("Nach A")), L.T("Löschen"), L.T("Konflikte & Übersprungen") };
             pills = new Pill[names.Length];
             for (int i = 0; i < names.Length; i++)
             {
@@ -147,13 +147,13 @@ namespace SyncPilot
             listCard = new Card();
             list = new ThemedListView();
             list.VirtualMode = true;
-            list.Columns.Add(Ui.Get(TextId.ColAction), ActionColumnWidth());
-            list.Columns.Add(Ui.Get(TextId.ColFile), Theme.P(380));
-            list.Columns.Add(Ui.Get(TextId.ColSize), Theme.P(90), HorizontalAlignment.Right);
+            list.Columns.Add(L.T("Aktion"), ActionColumnWidth());
+            list.Columns.Add(L.T("Datei"), Theme.P(380));
+            list.Columns.Add(L.T("Größe"), Theme.P(90), HorizontalAlignment.Right);
             // so breit wie die Überschrift mit Bezeichnung (z. B. "Geändert Sicherung-NAS"), höchstens 240
-            list.Columns.Add(job.Sides(Ui.Get(TextId.ChangedA)), HeaderWidth(job.Sides(Ui.Get(TextId.ChangedA)), Theme.P(130)));
-            list.Columns.Add(job.Sides(Ui.Get(TextId.ChangedB)), HeaderWidth(job.Sides(Ui.Get(TextId.ChangedB)), Theme.P(130)));
-            list.Columns.Add(Ui.Get(TextId.ColReason), Theme.P(180));
+            list.Columns.Add(job.Sides(L.T("Geändert A")), HeaderWidth(job.Sides(L.T("Geändert A")), Theme.P(130)));
+            list.Columns.Add(job.Sides(L.T("Geändert B")), HeaderWidth(job.Sides(L.T("Geändert B")), Theme.P(130)));
+            list.Columns.Add(L.T("Grund"), Theme.P(180));
             list.FillColumn = 1;   // Datei bekommt die restliche Breite, keine waagrechte Bildlaufleiste
             list.FillMin = 200;
             list.RetrieveVirtualItem += OnRetrieve;
@@ -164,18 +164,18 @@ namespace SyncPilot
 
             ModernMenuBuilder mb = new ModernMenuBuilder(this);
             menu = mb.CreateMenu();
-            miToB = mb.Item(job.Sides(Ui.Get(TextId.CopyToB)), '\uE72A', delegate { Choose(ActionKind.NachB); });
-            miToA = mb.Item(job.Sides(Ui.Get(TextId.CopyToA)), '\uE72B', delegate { Choose(ActionKind.NachA); });
-            miDelA = mb.Item(job.Sides(Ui.Get(TextId.DeleteInA)), '\uE74D', delegate { Choose(ActionKind.LoeschenA); });
-            miDelB = mb.Item(job.Sides(Ui.Get(TextId.DeleteInB)), '\uE74D', delegate { Choose(ActionKind.LoeschenB); });
-            miSkip = mb.Item(Ui.Get(TextId.Skip), '\uE711', delegate { Choose(ActionKind.Keine); });
-            miReset = mb.Item(Ui.Get(TextId.RestoreProposal), '\uE7A7', delegate { RestoreProposal(); });
+            miToB = mb.Item(job.Sides(L.T("Nach B kopieren")), '\uE72A', delegate { Choose(ActionKind.NachB); });
+            miToA = mb.Item(job.Sides(L.T("Nach A kopieren")), '\uE72B', delegate { Choose(ActionKind.NachA); });
+            miDelA = mb.Item(job.Sides(L.T("In A löschen")), '\uE74D', delegate { Choose(ActionKind.LoeschenA); });
+            miDelB = mb.Item(job.Sides(L.T("In B löschen")), '\uE74D', delegate { Choose(ActionKind.LoeschenB); });
+            miSkip = mb.Item(L.T("Überspringen"), '\uE711', delegate { Choose(ActionKind.Keine); });
+            miReset = mb.Item(L.T("Vorschlag wiederherstellen"), '\uE7A7', delegate { RestoreProposal(); });
             // Datei mit dem zugehörigen Programm öffnen (z. B. Bild anschauen, bevor man entscheidet)
-            miOpenA = mb.Item(Ui.Get(TextId.OpenFromX, job.SideTitle(true)), '\uE8E5', delegate { OpenFile(true); });
-            miOpenB = mb.Item(Ui.Get(TextId.OpenFromX, job.SideTitle(false)), '\uE8E5', delegate { OpenFile(false); });
-            miCompare = mb.Item(Ui.Get(TextId.CompareContent) + " …", '\uE8A7', delegate { CompareContent(); });
-            miShowA = mb.Item(Ui.Get(TextId.ShowInX, job.SideTitle(true)), MenuHelper.Folder, delegate { Reveal(true); });
-            miShowB = mb.Item(Ui.Get(TextId.ShowInX, job.SideTitle(false)), MenuHelper.Folder, delegate { Reveal(false); });
+            miOpenA = mb.Item(L.F("Öffnen aus {0}", job.SideTitle(true)), '\uE8E5', delegate { OpenFile(true); });
+            miOpenB = mb.Item(L.F("Öffnen aus {0}", job.SideTitle(false)), '\uE8E5', delegate { OpenFile(false); });
+            miCompare = mb.Item(L.T("Inhalt vergleichen") + " …", '\uE8A7', delegate { CompareContent(); });
+            miShowA = mb.Item(L.F("In {0} anzeigen", job.SideTitle(true)), MenuHelper.Folder, delegate { Reveal(true); });
+            miShowB = mb.Item(L.F("In {0} anzeigen", job.SideTitle(false)), MenuHelper.Folder, delegate { Reveal(false); });
             menu.Items.AddRange(new ToolStripItem[] { miToB, miToA, miDelA, miDelB, miSkip, miReset, new ToolStripSeparator(), miCompare, miOpenA, miOpenB, miShowA, miShowB });
             menu.Opening += MenuOpening;
             list.ContextMenuStrip = menu;
@@ -193,15 +193,15 @@ namespace SyncPilot
             sum2 = Ui.WrapLabel("", Theme.Small, Theme.TextDim, Theme.Surface2);
             sum1.AutoEllipsis = true;
             sum2.AutoEllipsis = true;
-            btnSync = new FlatButton(Ui.Get(TextId.SyncNow), Theme.GSync, BtnKind.Primary);
+            btnSync = new FlatButton(L.T("Jetzt synchronisieren"), Theme.GSync, BtnKind.Primary);
             btnSync.Click += delegate { StartSync(true); };
-            btnClose = new FlatButton(Ui.Get(TextId.Back), null, BtnKind.Secondary);
+            btnClose = new FlatButton(L.T("Zurück"), null, BtnKind.Secondary);
             btnClose.Click += delegate { Main.ShowTasks(); };
-            btnLog = new FlatButton(Ui.Get(TextId.OpenLog), Theme.GDoc, BtnKind.Subtle);
+            btnLog = new FlatButton(L.T("Protokoll öffnen"), Theme.GDoc, BtnKind.Subtle);
             btnLog.Visible = false;
             btnLog.Click += delegate { if (lastRun != null) Main.ShowLog(lastRun, false); };
-            btnCancel = new FlatButton(Ui.Get(TextId.Cancel), Theme.GCancel, BtnKind.Secondary);
-            btnCancel.Click += delegate { cancel = true; btnCancel.Enabled = false; liveStatus = Ui.Get(TextId.Cancelling); };
+            btnCancel = new FlatButton(L.T("Abbrechen"), Theme.GCancel, BtnKind.Secondary);
+            btnCancel.Click += delegate { cancel = true; btnCancel.Enabled = false; liveStatus = L.T("Wird abgebrochen …"); };
             progress = new ProgressBar();
             progress.Height = Theme.P(6);
             progress.Maximum = 1000;
@@ -214,7 +214,7 @@ namespace SyncPilot
             errCard.Visible = false;
             errTitle = Ui.WrapLabel("", Theme.H2, Theme.Text, Theme.Surface);
             errText = Ui.WrapLabel("", Theme.Body, Theme.TextDim, Theme.Surface);
-            errRetry = new FlatButton(Ui.Get(TextId.TryAgain), "\uE72C", BtnKind.Secondary);
+            errRetry = new FlatButton(L.T("Erneut versuchen"), "\uE72C", BtnKind.Secondary);
             errRetry.Click += delegate { resultMsg = null; StartAnalysis(false); };
             errCard.Controls.AddRange(new Control[] { errTitle, errText, errRetry });
             errCard.Paint += delegate (object s, PaintEventArgs e)
@@ -308,9 +308,9 @@ namespace SyncPilot
             int mid = Math.Max(Theme.P(150), Math.Min((W - 2 * pad) / 3,
                 TextRenderer.MeasureText(g, job.ModeText, Theme.Small, Size.Empty, TextFormatFlags.NoPrefix).Width + Theme.P(24)));
             int colW = (W - 2 * pad - mid) / 2;
-            DrawSide(g, job.SideTitle(true).ToUpper(), Devices.Glyph(job.DeviceA, job.FolderA), job.FolderA, an == null ? null : Ui.Get(TextId.FilesX, an.FilesA.ToString("N0")) + " · " + Fmt.Size(an.BytesA),
+            DrawSide(g, job.SideTitle(true).ToUpper(), Devices.Glyph(job.DeviceA, job.FolderA), job.FolderA, an == null ? null : L.F("{0} Dateien", an.FilesA.ToString("N0")) + " · " + Fmt.Size(an.BytesA),
                 new Rectangle(pad, 0, colW, H), TextFormatFlags.Left);
-            DrawSide(g, job.SideTitle(false).ToUpper(), Devices.Glyph(job.DeviceB, job.FolderB), job.FolderB, an == null ? null : Ui.Get(TextId.FilesX, an.FilesB.ToString("N0")) + " · " + Fmt.Size(an.BytesB),
+            DrawSide(g, job.SideTitle(false).ToUpper(), Devices.Glyph(job.DeviceB, job.FolderB), job.FolderB, an == null ? null : L.F("{0} Dateien", an.FilesB.ToString("N0")) + " · " + Fmt.Size(an.BytesB),
                 new Rectangle(W - pad - colW, 0, colW, H), TextFormatFlags.Right);
             Rectangle c = new Rectangle(pad + colW, Theme.P(14), mid, Theme.P(36));
             Theme.DrawGlyph(g, job.Mode == SyncMode.Abgleichen ? Theme.GSwitch : Theme.GForward, 18f, c, Theme.Accent, TextFormatFlags.HorizontalCenter);
@@ -343,7 +343,7 @@ namespace SyncPilot
         {
             PlanItem it = e.ItemIndex < view.Count ? view[e.ItemIndex] : null;
             if (it == null) { e.Item = new ListViewItem(new string[] { "", "", "", "", "", "" }); return; }
-            string size = it.IsDir ? Ui.Get(TextId.FolderWord) : Fmt.Size((it.A ?? it.B).Size);
+            string size = it.IsDir ? L.T("Ordner") : Fmt.Size((it.A ?? it.B).Size);
             e.Item = new ListViewItem(new string[]
             {
                 job.Sides(Engine.ActionText(it.Chosen, it.IsDir)),
@@ -351,10 +351,10 @@ namespace SyncPilot
                 size,
                 Time(it.A),
                 Time(it.B),
-                showingResult && it.Done ? "✓ " + Ui.Get(TextId.DoneItem)
-                : showingResult && it.Failed ? Ui.Get(TextId.Error) + ": " + (it.Error ?? Ui.Get(TextId.Unknown))
-                : showingResult && (it.IsCopy || it.IsDelete || it.IsRename) ? Ui.Get(TextId.NotDoneCancelled)
-                : it.Chosen != it.Proposed ? Ui.Get(TextId.ChangedByYou, job.Sides(Engine.ActionText(it.Proposed, it.IsDir))) : job.Sides(it.Reason)
+                showingResult && it.Done ? "✓ " + L.T("Erledigt")
+                : showingResult && it.Failed ? L.T("Fehler") + ": " + (it.Error ?? L.T("unbekannt"))
+                : showingResult && (it.IsCopy || it.IsDelete || it.IsRename) ? L.T("Nicht ausgeführt (abgebrochen)")
+                : it.Chosen != it.Proposed ? L.F("Geändert von dir (Vorschlag: {0})", job.Sides(Engine.ActionText(it.Proposed, it.IsDir))) : job.Sides(it.Reason)
             });
         }
 
@@ -368,11 +368,11 @@ namespace SyncPilot
         {
             if (e == null) return "—";
             if (e.IsDir) return "";
-            return e.Mtime.ToLocalTime().ToString(Ui.Language == UiLanguage.EN ? "d MMM yy HH:mm" : "dd.MM.yy HH:mm", Ui.Culture);
+            return e.Mtime.ToLocalTime().ToString(L.English ? "d MMM yy HH:mm" : "dd.MM.yy HH:mm", L.Culture);
         }
 
         /// <summary>
-        /// Spalte Ui.Get(TextId.ColAction) so breit wie die längste mögliche Plakette (mit den Bezeichnungen der Seiten,
+        /// Spalte L.T("Aktion") so breit wie die längste mögliche Plakette (mit den Bezeichnungen der Seiten,
         /// z. B. "→ Nach Webserver"), damit sie nicht abgeschnitten wird.
         /// </summary>
         int ActionColumnWidth()
@@ -477,8 +477,8 @@ namespace SyncPilot
             if (sel.Count == 0 || busy || showingResult) { e.Cancel = true; return; }
             // nur Schreibweise verschieden: "Nach A/B" übernimmt die Schreibweise statt zu kopieren
             bool caseOnly = sel.All(x => x.CaseOnly);
-            miToB.Text = job.Sides(Ui.Get(caseOnly ? TextId.CaseAToB : TextId.CopyToB));
-            miToA.Text = job.Sides(Ui.Get(caseOnly ? TextId.CaseBToA : TextId.CopyToA));
+            miToB.Text = job.Sides(L.T(caseOnly ? "Schreibweise von A nach B übernehmen" : "Nach B kopieren"));
+            miToA.Text = job.Sides(L.T(caseOnly ? "Schreibweise von B nach A übernehmen" : "Nach A kopieren"));
             miToB.Enabled = sel.Any(x => x.CanChoose(ActionKind.NachB));
             miToA.Enabled = sel.Any(x => x.CanChoose(ActionKind.NachA));
             miDelA.Enabled = sel.Any(x => x.CanChoose(ActionKind.LoeschenA));
@@ -543,7 +543,7 @@ namespace SyncPilot
             string p = Path.Combine(Paths.TryResolve(sideA ? job.FolderA : job.FolderB), rel);
             if (!File.Exists(p))
             {
-                MessageBox.Show(Ui.Get(TextId.FileGoneThere) + "\n" + p, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(L.T("Die Datei gibt es dort nicht mehr:") + "\n" + p, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             Ui.Open(p);
@@ -588,7 +588,7 @@ namespace SyncPilot
                 if (progress.Style != ProgressBarStyle.Continuous) progress.Style = ProgressBarStyle.Continuous;
                 double f = frac >= 0 ? frac : (double)progI / n;
                 progress.Value = Math.Max(0, Math.Min(1000, (int)(f * 1000)));
-                if (n > 0) sum1.Text = Ui.Get(TextId.XOfYActions, progI.ToString("N0"), n.ToString("N0"));
+                if (n > 0) sum1.Text = L.F("{0} von {1} Aktionen", progI.ToString("N0"), n.ToString("N0"));
             }
             else if (progress.Style != ProgressBarStyle.Marquee) progress.Style = ProgressBarStyle.Marquee;
         }
@@ -610,8 +610,8 @@ namespace SyncPilot
         string SideNames(string msg)
         {
             if (msg == null) return "";
-            if (!string.IsNullOrWhiteSpace(job.NameA)) msg = msg.Replace("Ordner A", job.NameA.Trim()).Replace(Ui.Get(TextId.FolderA), job.NameA.Trim());
-            if (!string.IsNullOrWhiteSpace(job.NameB)) msg = msg.Replace("Ordner B", job.NameB.Trim()).Replace(Ui.Get(TextId.FolderB), job.NameB.Trim());
+            if (!string.IsNullOrWhiteSpace(job.NameA)) msg = msg.Replace("Ordner A", job.NameA.Trim()).Replace(L.T("Ordner A"), job.NameA.Trim());
+            if (!string.IsNullOrWhiteSpace(job.NameB)) msg = msg.Replace("Ordner B", job.NameB.Trim()).Replace(L.T("Ordner B"), job.NameB.Trim());
             return msg;
         }
 
@@ -627,7 +627,7 @@ namespace SyncPilot
             progress.Visible = busy;
             sum2.Visible = !busy;
             btnSync.Enabled = an != null && (an.CountActive > 0 || job.ScriptsAlways) && !showingResult;
-            string st = an != null && an.CountActive == 0 && job.ScriptsAlways ? Ui.Get(TextId.RunScripts) : Ui.Get(TextId.SyncNow);
+            string st = an != null && an.CountActive == 0 && job.ScriptsAlways ? L.T("Skripte ausführen") : L.T("Jetzt synchronisieren");
             if (btnSync.Text != st) { btnSync.Text = st; btnSync.FitWidth(); PerformLayout(); }
 
             if (busy) { summary.Invalidate(); return; }
@@ -649,43 +649,43 @@ namespace SyncPilot
             else if (an == null) info = "";
             else
             {
-                info = Ui.Get(TextId.AnalysisDone) + " · " + Fmt.Duration(an.Seconds);
-                if (an.ScanErrors.Count > 0) info += " · " + Ui.Get(an.ScanErrors.Count == 1 ? TextId.EntryUnreadableOne : TextId.EntryUnreadableMany, an.ScanErrors.Count);
-                if (an.LongPaths.Count > 0) info += " · " + Ui.Get(an.LongPaths.Count == 1 ? TextId.LongPathCountOne : TextId.LongPathCountMany, an.LongPaths.Count);
+                info = L.T("Analyse abgeschlossen") + " · " + Fmt.Duration(an.Seconds);
+                if (an.ScanErrors.Count > 0) info += " · " + L.F(an.ScanErrors.Count == 1 ? "{0} Eintrag nicht lesbar" : "{0} Einträge nicht lesbar", an.ScanErrors.Count);
+                if (an.LongPaths.Count > 0) info += " · " + L.F(an.LongPaths.Count == 1 ? "{0} langer Pfad" : "{0} lange Pfade", an.LongPaths.Count);
                 if (an.ScanErrors.Count > 0 || an.LongPaths.Count > 0) info += " – Details";
             }
             scanErrors = error == null && an != null && an.ScanErrors.Count > 0 ? an.ScanErrors : null;
             longPaths = error == null && an != null && an.LongPaths.Count > 0 ? an.LongPaths : null;
             bool details = scanErrors != null || longPaths != null;
             status.Cursor = details ? Cursors.Hand : Cursors.Default;
-            statusTip.SetToolTip(status, details ? ScanErrorText(8) + "\n\n" + Ui.Get(TextId.ClickForList) : null);
+            statusTip.SetToolTip(status, details ? ScanErrorText(8) + "\n\n" + L.T("Klicken für die ganze Liste.") : null);
             if (resultMsg != null) info = resultMsg + "  ·  " + info;
             status.Text = info;
             status.ForeColor = (error != null || resultBad) ? Theme.Err : Theme.TextDim;
 
             if (showingResult && lastRun != null)
             {
-                sum1.Text = lastRun.Cancelled ? Ui.Get(TextId.Cancelled) : lastRun.Errors > 0 ? Ui.Get(TextId.DoneWithErrors) : Ui.Get(TextId.Done);
-                sum2.Text = Ui.Get(TextId.ListShowsDone);
+                sum1.Text = lastRun.Cancelled ? L.T("Abgebrochen") : lastRun.Errors > 0 ? L.T("Fertig – mit Fehlern") : L.T("Fertig");
+                sum2.Text = L.T("Die Liste zeigt, was gemacht wurde. „Neu analysieren“ zeigt den aktuellen Stand.");
             }
             else if (an == null)
             {
-                sum1.Text = error != null ? Ui.Get(TextId.AnalysisImpossible) : "";
-                sum2.Text = error != null ? Ui.Get(TextId.CheckFoldersReachable) : "";
+                sum1.Text = error != null ? L.T("Analyse nicht möglich") : "";
+                sum2.Text = error != null ? L.T("Prüfe, ob beide Ordner erreichbar sind (z. B. USB-Laufwerk oder NAS).") : "";
             }
             else if (an.CountActive == 0)
             {
-                sum1.Text = an.CountUnknown > 0 ? Ui.Get(TextId.DecideNewOrDeleted) :
-                    an.Actions.Count == 0 ? (job.ScriptsAlways ? Ui.Get(TextId.AllCurrentScripts) : Ui.Get(TextId.AllCurrentNothing))
-                    : Ui.Get(TextId.NoActionsSelected);
+                sum1.Text = an.CountUnknown > 0 ? L.T("Bitte entscheiden: neu oder gelöscht?") :
+                    an.Actions.Count == 0 ? (job.ScriptsAlways ? L.T("Alles aktuell – die Skripte laufen trotzdem") : L.T("Alles aktuell – nichts zu tun"))
+                    : L.T("Keine Aktionen ausgewählt");
                 sum2.Text = job.ScriptsAlways && an.CountUnknown == 0
-                    ? Ui.Get(TextId.RunScriptsHint)
+                    ? L.T("„Skripte ausführen“ startet die Befehle vor/nach dem Kopieren (Option „nur bei Änderungen“ ist aus).")
                     : Hints();
             }
             else
             {
-                sum1.Text = Ui.Get(an.CountActive == 1 ? TextId.ActionCountOne : TextId.ActionCountMany, an.CountActive.ToString("N0")) +
-                            " · " + Ui.Get(TextId.XTransferred, Fmt.Size(an.TransferBytes));
+                sum1.Text = L.F(an.CountActive == 1 ? "{0} Aktion" : "{0} Aktionen", an.CountActive.ToString("N0")) +
+                            " · " + L.F("{0} werden übertragen", Fmt.Size(an.TransferBytes));
                 sum2.Text = Hints();
             }
             // Fehler vor der Analyse: keine leere Liste mit "0" zeigen (sieht aus wie "alles aktuell")
@@ -696,8 +696,8 @@ namespace SyncPilot
                 errCard.Visible = failed;
                 if (failed)
                 {
-                    errTitle.Text = Ui.Get(TextId.NotAnalyzed);
-                    errText.Text = SideNames(error) + "\n\n" + Ui.Get(TextId.AnalysisErrHelp);
+                    errTitle.Text = L.T("Nicht analysiert – nichts wurde verglichen oder geändert");
+                    errText.Text = SideNames(error) + "\n\n" + L.T("Ist der Rechner bzw. das Laufwerk eingeschaltet und im Netz? Bei Freigaben: Stimmt der Pfad (z. B. \\\\Rechner\\Freigabe) und ist die Anmeldung hinterlegt?");
                     LayoutErr();
                     errCard.Invalidate();
                 }
@@ -712,15 +712,15 @@ namespace SyncPilot
             if (unk > 0)
             {
                 // Stand verloren: Einträge nur auf einer Seite – neu oder auf der anderen Seite gelöscht?
-                parts.Add((an.StateNote ?? Ui.Get(TextId.StateMissing)) + " " + Ui.Get(unk == 1 ? TextId.OneSideOne : TextId.OneSideMany, unk.ToString("N0")));
+                parts.Add((an.StateNote ?? L.T("Der gespeicherte Stand fehlt.")) + " " + L.F(unk == 1 ? "{0} Eintrag liegt nur auf einer Seite – neu oder gelöscht? Auswählen (Strg+A für alle) und per Rechtsklick kopieren oder löschen" : "{0} Einträge liegen nur auf einer Seite – neu oder gelöscht? Auswählen (Strg+A für alle) und per Rechtsklick kopieren oder löschen", unk.ToString("N0")));
                 con -= unk;
             }
             else if (an.StateNote != null) parts.Add(an.StateNote);
-            if (ren > 0) parts.Add(Ui.Get(ren == 1 ? TextId.RenameOne : TextId.RenameMany, ren.ToString("N0")));
-            if (del > 0) parts.Add(Ui.Get(del == 1 ? TextId.DeletionOne : TextId.DeletionMany, del.ToString("N0")) + " " + Ui.Get(RecycleAll() ? TextId.ToRecycleBin : TextId.Permanently));
-            if (con > 0) parts.Add(Ui.Get(TextId.ConflictsSkippedHint, con.ToString("N0")));
-            if (skip > 0) parts.Add(Ui.Get(TextId.SkippedX, skip.ToString("N0")));
-            if (parts.Count == 0) return Ui.Get(TextId.RightClickToChange);
+            if (ren > 0) parts.Add(L.F(ren == 1 ? "{0} Umbenennung ohne erneutes Übertragen" : "{0} Umbenennungen ohne erneutes Übertragen", ren.ToString("N0")));
+            if (del > 0) parts.Add(L.F(del == 1 ? "{0} Löschung" : "{0} Löschungen", del.ToString("N0")) + " " + L.T(RecycleAll() ? "(in den Papierkorb)" : "(endgültig)"));
+            if (con > 0) parts.Add(L.F("{0} Konflikte werden übersprungen – Rechtsklick zum Entscheiden", con.ToString("N0")));
+            if (skip > 0) parts.Add(L.F("{0} übersprungen", skip.ToString("N0")));
+            if (parts.Count == 0) return L.T("Rechtsklick auf Einträge, um die Aktion zu ändern");
             return string.Join(" · ", parts);
         }
 
@@ -742,8 +742,8 @@ namespace SyncPilot
             analysisThenSync = thenSync;
             progN = 0;
             progI = 0;
-            liveStatus = Ui.Get(TextId.Analyzing);
-            sum1.Text = Ui.Get(TextId.Analyzing);
+            liveStatus = L.T("Analysiere …");
+            sum1.Text = L.T("Analysiere …");
             showingResult = false;
             btnCancel.Enabled = true;
             UpdateUi();
@@ -798,7 +798,7 @@ namespace SyncPilot
             bool wasCancel = cancel;
             an = result;
             error = null;
-            if (err is OperationCanceledException) error = Ui.Get(TextId.AnalysisCancelled);
+            if (err is OperationCanceledException) error = L.T("Analyse abgebrochen");
             else if (err != null) error = err.Message;
             ApplyFilter();
             UpdateUi();
@@ -816,9 +816,9 @@ namespace SyncPilot
             {
                 if (an.CountActive == 0 && !(job.ScriptsAlways && an.CountUnknown == 0)) { }
                 else if (an.CountConflicts > 0)
-                    status.Text = Ui.Get(TextId.ConflictsCheckFirst);
+                    status.Text = L.T("Es gibt Konflikte. Bitte prüfen (Rechtsklick) und dann synchronisieren.");
                 else if (Engine.SafetyCheck(an) != null)
-                    status.Text = Ui.Get(TextId.TooManyDeletes);
+                    status.Text = L.T("Ungewöhnlich viele Löschungen – bitte die Liste prüfen und dann synchronisieren.");
                 else
                 {
                     StartSync(false);
@@ -848,7 +848,7 @@ namespace SyncPilot
             string warn = Engine.SafetyCheck(an);
             if (warn != null)
             {
-                DialogResult r = MessageBox.Show(Ui.Get(TextId.Attention) + ": " + warn + ".\n\n" + Ui.Get(TextId.SyncAnyway), "Sync Pilot",
+                DialogResult r = MessageBox.Show(L.T("Achtung") + ": " + warn + ".\n\n" + L.T("Trotzdem synchronisieren?"), "Sync Pilot",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
                 if (r != DialogResult.Yes) return;
                 // Bestätigt sind genau diese Löschungen: legt das Skript „Vorher“ weitere an, bricht der Lauf ab
@@ -856,7 +856,7 @@ namespace SyncPilot
             }
             else if (ask && !RecycleAll() && an.CountDeletes > 0)
             {
-                DialogResult r = MessageBox.Show(Ui.Get(TextId.PermanentDeleteAsk, an.CountDeletes.ToString("N0")),
+                DialogResult r = MessageBox.Show(L.F("{0} Dateien werden endgültig gelöscht (nicht in den Papierkorb).\n\nFortfahren?", an.CountDeletes.ToString("N0")),
                     "Sync Pilot", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (r != DialogResult.Yes) return;
                 an.ConfirmedDeletes = Engine.DeleteKeys(an);
@@ -867,7 +867,7 @@ namespace SyncPilot
             cancel = false;
             progI = 0;
             progN = an.CountActive;
-            liveStatus = Ui.Get(TextId.Syncing);
+            liveStatus = L.T("Synchronisiere …");
             btnCancel.Enabled = true;
             UpdateUi();
             LayoutFooter();
@@ -884,7 +884,7 @@ namespace SyncPilot
                 {
                     if (carried != null) carried.Adopt();
                     h = Runner.ExecuteAnalysis(current, false, delegate { return cancel; },
-                        delegate (int i, int n, string text) { progI = i; progN = n; liveStatus = Ui.Get(TextId.Syncing) + " " + text; });
+                        delegate (int i, int n, string text) { progI = i; progN = n; liveStatus = L.T("Synchronisiere …") + " " + text; });
                 }
                 catch (Exception ex) { h = Runner.Crash(job, false, ex); }
                 finally
@@ -904,12 +904,12 @@ namespace SyncPilot
             syncing = false;
             lastRun = h;
             resultBad = !h.IsOk;
-            if (h.Cancelled) resultMsg = Ui.Get(TextId.CancelledAfter, h.Copied, h.Deleted);
+            if (h.Cancelled) resultMsg = L.F("Abgebrochen nach {0} Kopien und {1} Löschungen", h.Copied, h.Deleted);
             else if (h.Errors > 0 && h.Copied == 0 && h.Deleted == 0 && !string.IsNullOrEmpty(h.Result) && h.Result.StartsWith("Fehler"))
                 resultMsg = LogText.T(h.Result);
             else
-                resultMsg = Ui.Get(TextId.SyncedSummary, h.Copied, h.Moved > 0 ? Ui.Get(TextId.RenamedX, h.Moved) + ", " : "", h.Deleted,
-                            Ui.Get(h.Errors == 1 ? TextId.ErrorCountOne : TextId.ErrorCountMany, h.Errors), Fmt.Size(h.Bytes));
+                resultMsg = L.F("Synchronisiert: {0} kopiert, {1}{2} gelöscht, {3} ({4})", h.Copied, h.Moved > 0 ? L.F("{0} umbenannt", h.Moved) + ", " : "", h.Deleted,
+                            (h.Errors == 1 ? L.FC("{0} Fehler", "Einzahl", h.Errors) : L.F("{0} Fehler", h.Errors)), Fmt.Size(h.Bytes));
             // Ergebnis stehen lassen statt sofort neu zu analysieren, damit man sieht, was gemacht wurde
             showingResult = true;
             ApplyFilter();

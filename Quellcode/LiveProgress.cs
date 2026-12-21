@@ -97,10 +97,10 @@ namespace SyncPilot
                 string head;
                 switch (phase)
                 {
-                    case LivePhase.ReadA: head = Ui.Get(TextId.LiveReadA, sideA); break;
-                    case LivePhase.ReadB: head = Ui.Get(TextId.LiveReadA, sideB); break;
-                    case LivePhase.Compare: head = Ui.Get(TextId.LiveCompare); break;
-                    case LivePhase.Copy: head = Ui.Get(TextId.LiveCopy); break;
+                    case LivePhase.ReadA: head = L.F("Lese {0}", sideA); break;
+                    case LivePhase.ReadB: head = L.F("Lese {0}", sideB); break;
+                    case LivePhase.Compare: head = L.T("Vergleiche"); break;
+                    case LivePhase.Copy: head = L.T("Synchronisiere"); break;
                     default: head = text.TrimEnd(' ', '\u2026', '.'); break;
                 }
                 // ohne eigenen Text (Start, Warten auf die Sperrdatei): der Aufrufer nimmt die bisherige Statuszeile
@@ -108,21 +108,21 @@ namespace SyncPilot
 
                 if (phase == LivePhase.ReadA || phase == LivePhase.ReadB || phase == LivePhase.Compare)
                 {
-                    if (scanA >= 0) parts.Add(Ui.Get(TextId.LiveEntriesX, sideA, scanA.ToString("N0")));
-                    if (scanB >= 0) parts.Add(Ui.Get(TextId.LiveEntriesX, sideB, scanB.ToString("N0")));
+                    if (scanA >= 0) parts.Add(L.F("{0}: {1} Einträge", sideA, scanA.ToString("N0")));
+                    if (scanB >= 0) parts.Add(L.F("{0}: {1} Einträge", sideB, scanB.ToString("N0")));
                 }
                 if (phase == LivePhase.Compare && stepN > 0)
                 {
-                    parts.Add(Ui.Get(TextId.LiveComparedXofY, stepI.ToString("N0"), stepN.ToString("N0")));
+                    parts.Add(L.F("{0} von {1} verglichen", stepI.ToString("N0"), stepN.ToString("N0")));
                     fraction = (double)stepI / stepN;
                 }
                 else if (phase == LivePhase.Copy && stepN > 0)
                 {
-                    parts.Add(Ui.Get(TextId.XOfYActions, Math.Min(stepI, stepN).ToString("N0"), stepN.ToString("N0")));
+                    parts.Add(L.F("{0} von {1} Aktionen", Math.Min(stepI, stepN).ToString("N0"), stepN.ToString("N0")));
                     double done;
                     if (bytesTotal > 0)
                     {
-                        parts.Add(Ui.Get(TextId.LiveBytesXofY, Fmt.Size(bytesDone), Fmt.Size(bytesTotal)));
+                        parts.Add(L.F("{0} von {1}", Fmt.Size(bytesDone), Fmt.Size(bytesTotal)));
                         double sec = phaseWatch.Elapsed.TotalSeconds;
                         if (sec >= 2 && bytesDone > 0) parts.Add(Fmt.Size((long)(bytesDone / sec)) + "/s");
                         done = (double)bytesDone / bytesTotal;
@@ -132,9 +132,9 @@ namespace SyncPilot
                     // Restzeit erst nach einigen Sekunden, sonst springt sie stark
                     double el = phaseWatch.Elapsed.TotalSeconds;
                     if (el >= 5 && done > 0.01 && done < 1)
-                        parts.Add(Ui.Get(TextId.LiveRemaining, Duration(TimeSpan.FromSeconds(el * (1 - done) / done))));
+                        parts.Add(L.F("noch etwa {0}", Duration(TimeSpan.FromSeconds(el * (1 - done) / done))));
                 }
-                parts.Add(Ui.Get(TextId.LiveElapsed, Clock(total.Elapsed)));
+                parts.Add(L.F("Laufzeit {0}", Clock(total.Elapsed)));
                 if (phase == LivePhase.Copy && item.Length > 0) parts.Add(item);
             }
             line2 = string.Join(" · ", parts.ToArray());
@@ -151,9 +151,9 @@ namespace SyncPilot
         /// <summary>Restzeit grob: „weniger als 1 Min.“, „12 Min.“, „1 Std. 5 Min.“.</summary>
         static string Duration(TimeSpan t)
         {
-            if (t.TotalMinutes < 1) return Ui.Get(TextId.LiveUnderMinute);
-            if (t.TotalHours < 1) return Ui.Get(TextId.LiveMinutes, (int)Math.Ceiling(t.TotalMinutes));
-            return Ui.Get(TextId.LiveHours, (int)t.TotalHours, t.Minutes);
+            if (t.TotalMinutes < 1) return L.T("1 Min.");
+            if (t.TotalHours < 1) return L.F("{0} Min.", (int)Math.Ceiling(t.TotalMinutes));
+            return L.F("{0} Std. {1} Min.", (int)t.TotalHours, t.Minutes);
         }
     }
 

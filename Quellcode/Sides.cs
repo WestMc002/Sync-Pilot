@@ -146,7 +146,7 @@ namespace SyncPilot
             if (!bad)
                 foreach (string seg in rel.Split('\\'))
                     if (seg.Length == 0 || seg == "." || seg == "..") { bad = true; break; }
-            if (bad) throw new SyncException(Ui.Get(TextId.PathOutsideRejected) + " " + rel);
+            if (bad) throw new SyncException(L.T("Ungültiger Pfad außerhalb des Sync-Ordners abgelehnt:") + " " + rel);
         }
     }
 
@@ -244,20 +244,20 @@ namespace SyncPilot
                 // (betrifft nur diese Datei bzw. diesen Unterordner, wird je Eintrag gemeldet)
                 catch (PathTooLongException)
                 {
-                    throw new SyncException(Ui.Get(TextId.PathTooLongAdmin) + " " + p);
+                    throw new SyncException(L.T("Pfad nicht prüfbar (zu lang), Zugriff mit Administratorrechten abgelehnt:") + " " + p);
                 }
                 if ((at & FileAttributes.ReparsePoint) != 0 && Reparse.IsLink(lp))
-                    throw new SyncException(Ui.Get(TextId.LinkRejected) + " " + p);
+                    throw new SyncException(L.T("Verknüpfung im Sync-Ordner abgelehnt (könnte Zugriffe mit Administratorrechten umleiten):") + " " + p);
             }
         }
 
         public void CheckRoot()
         {
-            if (string.IsNullOrEmpty(root)) throw new SyncException(Ui.Get(TextId.FolderXNotSet, label));
+            if (string.IsNullOrEmpty(root)) throw new SyncException(L.F("Ordner {0} ist nicht angegeben.", label));
             if (Directory.Exists(LongPath.Fix(root))) return;
             // Directory.Exists sagt nur "nein" – den eigentlichen Grund ermitteln (Rechner aus, Freigabe fehlt, kein Zugriff, Unterordner fehlt)
             string why = Diagnose(root);
-            throw new SyncException(Ui.Get(TextId.FolderXUnreachable, label) + " " + root + (why != null ? " – " + why : ""));
+            throw new SyncException(L.F("Ordner {0} nicht erreichbar:", label) + " " + root + (why != null ? " – " + why : ""));
         }
 
         static string Diagnose(string path)
@@ -269,7 +269,7 @@ namespace SyncPilot
             }
             catch (UnauthorizedAccessException)
             {
-                return Ui.Get(TextId.DiagNoAccess);
+                return L.T("kein Zugriff. Bei Freigaben unter „Anmeldung“ Benutzer und Kennwort hinterlegen.");
             }
             catch (DirectoryNotFoundException)
             {
@@ -281,12 +281,12 @@ namespace SyncPilot
                     {
                         string parent = Path.GetDirectoryName(p);
                         if (string.IsNullOrEmpty(parent)) break;
-                        if (Directory.Exists(parent)) return Ui.Get(TextId.DiagMissingIn, Ui.Quote(Path.GetFileName(p)), parent);
+                        if (Directory.Exists(parent)) return L.F("{0} gibt es in {1} nicht.", L.Quote(Path.GetFileName(p)), parent);
                         p = parent.TrimEnd('\\');
                     }
                 }
                 catch { }
-                return path.StartsWith("\\\\") ? Ui.Get(TextId.DiagNoShare) : Ui.Get(TextId.DiagNoDrive);
+                return path.StartsWith("\\\\") ? L.T("die Freigabe gibt es so nicht (Name prüfen, z. B. in der Netzwerkumgebung).") : L.T("Laufwerk bzw. Ordner nicht vorhanden.");
             }
             catch (IOException ex)
             {
@@ -320,9 +320,9 @@ namespace SyncPilot
                 try { full = Full(rel); infos = new DirectoryInfo(full).GetFileSystemInfos(); }
                 catch (Exception ex)
                 {
-                    if (rel.Length == 0) throw new SyncException(Ui.Get(TextId.FolderXUnreadable, label) + " " + root + " (" + ex.Message + ")");
+                    if (rel.Length == 0) throw new SyncException(L.F("Ordner {0} nicht lesbar:", label) + " " + root + " (" + ex.Message + ")");
                     unreadable.Add(rel);
-                    errors.Add(Ui.Get(TextId.NotReadable) + " " + LongPath.Show(full) + " (" + ex.Message + ")");
+                    errors.Add(L.T("Nicht lesbar:") + " " + LongPath.Show(full) + " (" + ex.Message + ")");
                     continue;
                 }
                 foreach (FileSystemInfo fi in infos)
@@ -355,7 +355,7 @@ namespace SyncPilot
                             continue;
                         }
                         try { result[r] = new FileEntry { Rel = r, Size = f.Length, Mtime = f.LastWriteTimeUtc }; }
-                        catch (Exception ex) { errors.Add(Ui.Get(TextId.NotReadable) + " " + LongPath.Show(f.FullName) + " (" + ex.Message + ")"); unreadable.Add(r); }
+                        catch (Exception ex) { errors.Add(L.T("Nicht lesbar:") + " " + LongPath.Show(f.FullName) + " (" + ex.Message + ")"); unreadable.Add(r); }
                     }
                     count++;
                     if ((count & 511) == 0) progress(count);
@@ -424,7 +424,7 @@ namespace SyncPilot
         public void Move(string fromRel, string toRel, bool isDir)
         {
             string from = Full(fromRel), to = Full(toRel);
-            if (File.Exists(to) || Directory.Exists(to)) throw new IOException(Ui.Get(TextId.TargetExists) + " " + toRel);
+            if (File.Exists(to) || Directory.Exists(to)) throw new IOException(L.T("Ziel ist schon vorhanden:") + " " + toRel);
             string parent = Path.GetDirectoryName(to);
             if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
             if (isDir) Directory.Move(from, to);
@@ -458,9 +458,9 @@ namespace SyncPilot
         {
             bool? net = recycleWanted ? IsNetwork(p) : false;
             if (net == null)
-                throw new IOException(Ui.Get(TextId.DriveTypeUnknown));
+                throw new IOException(L.T("Nicht gelöscht: Der Laufwerkstyp lässt sich nicht feststellen, der Papierkorb ist deshalb nicht sicher."));
             recycle = recycleWanted && net == false;
-            return Ui.German(recycle ? TextId.LgHowRecycle : recycleWanted ? TextId.LgHowNetNoRecycle : TextId.LgHowPermanent);
+            return L.De(recycle ? "in den Papierkorb" : recycleWanted ? "endgültig, Netzlaufwerk ohne Papierkorb" : "endgültig");
         }
 
         public string DeleteFile(string rel, bool recycleWanted)
@@ -518,7 +518,7 @@ namespace SyncPilot
         void Ensure()
         {
             if (client.Connected) return;
-            if (connectFailed) throw new SyncException(Ui.Get(TextId.NoFtpConnection, label));
+            if (connectFailed) throw new SyncException(L.F("Keine Verbindung zum FTP-Server (Ordner {0}).", label));
             try { client.Connect(); }
             catch
             {
@@ -588,7 +588,7 @@ namespace SyncPilot
             Do(delegate
             {
                 if (!client.DirExists(Full("")))
-                    throw new SyncException(Ui.Get(TextId.FtpFolderNotFound, label) + " " + Full(""));
+                    throw new SyncException(L.F("Ordner {0} auf dem FTP-Server nicht gefunden:", label) + " " + Full(""));
                 return true;
             });
         }
@@ -619,9 +619,9 @@ namespace SyncPilot
                 }
                 catch (FtpException ex)
                 {
-                    if (rel.Length == 0) throw new SyncException(Ui.Get(TextId.FtpFolderUnreadable, label) + " " + ex.Message);
+                    if (rel.Length == 0) throw new SyncException(L.F("Ordner {0} auf dem FTP-Server nicht lesbar:", label) + " " + ex.Message);
                     unreadable.Add(rel);
-                    errors.Add(Ui.Get(TextId.NotReadable) + " " + Full(rel) + " (" + ex.Message + ")");
+                    errors.Add(L.T("Nicht lesbar:") + " " + Full(rel) + " (" + ex.Message + ")");
                     continue;
                 }
                 if (dot) hidesDot = true;
@@ -629,7 +629,7 @@ namespace SyncPilot
                 {
                     // Nicht jede Zeile der Liste war lesbar: in diesem Ordner nichts als gelöscht werten
                     unreadable.Add(rel);
-                    errors.Add(Ui.Get(TextId.ListIncomplete) + " " + Full(rel));
+                    errors.Add(L.T("Ordnerliste unvollständig:") + " " + Full(rel));
                 }
                 foreach (FtpItem fi in items)
                 {
@@ -643,7 +643,7 @@ namespace SyncPilot
                         unreadable.Add(r);
                         string shortName = r.TrimEnd('.', ' ');
                         if (shortName.Length > 0 && shortName != r && !shortName.EndsWith("\\")) unreadable.Add(shortName);
-                        errors.Add(Ui.Get(TextId.InvalidServerName) + " " + Full(rel) + "/" + fi.Name);
+                        errors.Add(L.T("Ungültiger Name vom Server übersprungen:") + " " + Full(rel) + "/" + fi.Name);
                         continue;
                     }
                     if (fi.IsLink || result.ContainsKey(r))
@@ -748,7 +748,7 @@ namespace SyncPilot
             Do(delegate
             {
                 // manche FTP-Server überschreiben ein vorhandenes Ziel beim Umbenennen: vorher prüfen
-                if (client.DirExists(Full(toRel)) || Stat(toRel) != null) throw new IOException(Ui.Get(TextId.TargetExists) + " " + toRel);
+                if (client.DirExists(Full(toRel)) || Stat(toRel) != null) throw new IOException(L.T("Ziel ist schon vorhanden:") + " " + toRel);
                 MakeParents(toRel);
                 client.Rename(Full(fromRel), Full(toRel));
                 if (isDir) madeDirs.Clear(); // Pfade darunter haben sich geändert
@@ -767,7 +767,7 @@ namespace SyncPilot
                     if (ex.Code == 550 && Stat(rel) == null) return null;
                     throw;
                 }
-                return Ui.German(TextId.LgHowFtpNoRecycle);
+                return L.De("endgültig, FTP ohne Papierkorb");
             });
         }
 
@@ -782,7 +782,7 @@ namespace SyncPilot
                 if (items.Count > 0) return null;
                 client.RemoveDir(full);
                 madeDirs.Remove(rel);
-                return Ui.German(TextId.LgHowFtpNoRecycle);
+                return L.De("endgültig, FTP ohne Papierkorb");
             });
         }
 
@@ -822,7 +822,7 @@ namespace SyncPilot
         void Ensure()
         {
             if (client.Connected) return;
-            if (connectFailed) throw new SyncException(Ui.Get(TextId.NoSftpConnection, label));
+            if (connectFailed) throw new SyncException(L.F("Keine Verbindung zum SFTP-Server (Ordner {0}).", label));
             try { client.Connect(); }
             catch
             {
@@ -866,7 +866,7 @@ namespace SyncPilot
             Do(delegate
             {
                 if (!client.DirExists(Full("")))
-                    throw new SyncException(Ui.Get(TextId.SftpFolderNotFound, label) + " " + Full("") + " " + Ui.Get(TextId.SftpPathHint, client.Home));
+                    throw new SyncException(L.F("Ordner {0} auf dem SFTP-Server nicht gefunden:", label) + " " + Full("") + " " + L.F("(der Pfad gilt ab dem Startordner {0}; absolut mit // davor, z. B. sftp://server//var/www)", client.Home));
                 return true;
             });
         }
@@ -896,16 +896,16 @@ namespace SyncPilot
                 }
                 catch (SftpException ex)
                 {
-                    if (rel.Length == 0) throw new SyncException(Ui.Get(TextId.SftpFolderUnreadable, label) + " " + ex.Message);
+                    if (rel.Length == 0) throw new SyncException(L.F("Ordner {0} auf dem SFTP-Server nicht lesbar:", label) + " " + ex.Message);
                     unreadable.Add(rel);
-                    errors.Add(Ui.Get(TextId.NotReadable) + " " + Full(rel) + " (" + ex.Message + ")");
+                    errors.Add(L.T("Nicht lesbar:") + " " + Full(rel) + " (" + ex.Message + ")");
                     continue;
                 }
                 if (incomplete)
                 {
                     // Namen in fremder Zeichenkodierung: in diesem Ordner nichts als gelöscht werten
                     unreadable.Add(rel);
-                    errors.Add(Ui.Get(TextId.ListIncompleteNames) + " " + Full(rel));
+                    errors.Add(L.T("Ordnerliste unvollständig (Namen nicht lesbar):") + " " + Full(rel));
                 }
                 foreach (SftpItem it in items)
                 {
@@ -921,7 +921,7 @@ namespace SyncPilot
                         unreadable.Add(r);
                         string shortName = r.TrimEnd('.', ' ');
                         if (shortName.Length > 0 && shortName != r && !shortName.EndsWith("\\")) unreadable.Add(shortName);
-                        errors.Add(Ui.Get(TextId.InvalidServerName) + " " + Full(rel) + "/" + it.Name);
+                        errors.Add(L.T("Ungültiger Name vom Server übersprungen:") + " " + Full(rel) + "/" + it.Name);
                         continue;
                     }
                     if (special || result.ContainsKey(r))
@@ -1029,7 +1029,7 @@ namespace SyncPilot
                     if (ex.Code == SftpException.NoSuchFile) return null;
                     throw;
                 }
-                return Ui.German(TextId.LgHowSftpNoRecycle);
+                return L.De("endgültig, SFTP ohne Papierkorb");
             });
         }
 
@@ -1044,7 +1044,7 @@ namespace SyncPilot
                 if (items.Count > 0) return null;
                 client.RemoveDir(full);
                 madeDirs.Remove(rel);
-                return Ui.German(TextId.LgHowSftpNoRecycle);
+                return L.De("endgültig, SFTP ohne Papierkorb");
             });
         }
 

@@ -126,9 +126,9 @@ namespace SyncPilot
                 "} catch { exit 1 }";
             int rc = JobSeal.RunElevated(ps);
             if (rc == 0) return null;
-            if (rc == -1) return Ui.Get(TextId.SchedAdminNoConsent);
-            if (rc == -2) return Ui.Get(TextId.PowerShellMissing);
-            return Ui.Get(TextId.SchtasksErrorAdmin, rc);
+            if (rc == -1) return L.T("Für den Zeitplan mit Administratorrechten fehlt die Bestätigung von Windows.");
+            if (rc == -2) return L.T("Windows PowerShell wurde nicht gefunden.");
+            return L.F("schtasks.exe meldet Fehler {0} (mit Administratorrechten)", rc);
         }
 
         static readonly string[] DayNames = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
@@ -244,8 +244,8 @@ namespace SyncPilot
         {
             int rc = Elevation.RunAndWait(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), args);
             if (rc == 0) return null;
-            if (rc == -1) return Ui.Get(TextId.SchedAdminNoConsent);
-            return Ui.Get(TextId.SchtasksErrorAdmin, rc);
+            if (rc == -1) return L.T("Für den Zeitplan mit Administratorrechten fehlt die Bestätigung von Windows.");
+            return L.F("schtasks.exe meldet Fehler {0} (mit Administratorrechten)", rc);
         }
 
         static string Schtasks(string args)
@@ -267,7 +267,7 @@ namespace SyncPilot
                     p.WaitForExit();
                     if (p.ExitCode == 0) return null;
                     string msg = (err + " " + outp).Trim();
-                    return msg.Length == 0 ? Ui.Get(TextId.SchtasksError, p.ExitCode) : msg;
+                    return msg.Length == 0 ? L.F("schtasks.exe meldet Fehler {0}", p.ExitCode) : msg;
                 }
             }
             catch (Exception ex)

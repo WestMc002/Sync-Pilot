@@ -98,7 +98,7 @@ namespace SyncPilot
                     lastRun = null;
                     lastName = null;
                     currentId = currentName = null;
-                    status = Ui.Get(TextId.Starting);
+                    status = L.T("Starte …");
                 }
                 else total += added;
             }
@@ -137,7 +137,7 @@ namespace SyncPilot
                     count = total;
                 }
                 string prefix = count == 1 ? j.Name + ": " : "(" + n + "/" + count + ") " + j.Name + ": ";
-                status = prefix + Ui.Get(TextId.Starting);
+                status = prefix + L.T("Starte …");
                 HistoryEntry h;
                 try
                 {
@@ -169,10 +169,10 @@ namespace SyncPilot
                 queue.Clear();
                 if (done == 1 && lastRun != null)
                     // eine Aufgabe (z. B. Play-Knopf): Ergebnis direkt nennen
-                    text = lastName + ": " + (wasCancelled ? Ui.Get(TextId.Cancelled) : Ui.Get(TextId.DoneX, Fmt.Result(lastRun))) +
-                        (lastRun.Conflicts > 0 ? ". " + Ui.Get(TextId.CheckConflicts) : !lastRun.IsOk ? ". " + Ui.Get(TextId.DetailsInHistory) : "");
+                    text = lastName + ": " + (wasCancelled ? L.T("Abgebrochen") : L.F("Fertig – {0}", Fmt.Result(lastRun))) +
+                        (lastRun.Conflicts > 0 ? ". " + L.T("Konflikte prüfen: „Analysieren“") : !lastRun.IsOk ? ". " + L.T("Details im Verlauf") : "");
                 else
-                    text = (wasCancelled ? Ui.Get(TextId.Cancelled) : Ui.Get(TextId.Done)) + ". " + Ui.Get(TextId.RunSummary, ok, bad);
+                    text = (wasCancelled ? L.T("Abgebrochen") : L.T("Fertig")) + ". " + L.F("{0} ohne Fehler, {1} mit Fehlern oder Hinweisen. Details im Verlauf.", ok, bad);
                 lastOk = !wasCancelled && bad == 0;
                 active = false;
                 cancel = false;

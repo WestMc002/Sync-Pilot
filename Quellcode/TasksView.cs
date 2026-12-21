@@ -46,8 +46,8 @@ namespace SyncPilot
         {
             this.owner = owner;
             Job = job;
-            btnAnalyze = new FlatButton(Ui.Get(TextId.Analyze), null, BtnKind.Secondary);
-            btnSync = new FlatButton(Ui.Get(TextId.Synchronize), null, BtnKind.Soft);
+            btnAnalyze = new FlatButton(L.T("Analysieren"), null, BtnKind.Secondary);
+            btnSync = new FlatButton(L.T("Synchronisieren"), null, BtnKind.Soft);
             foreach (FlatButton b in new FlatButton[] { btnAnalyze, btnSync })
             {
                 b.Height = Theme.P(32);
@@ -59,7 +59,7 @@ namespace SyncPilot
             btnSync.Click += delegate { owner.Main_.ShowAnalysis(Job, true); };
             btnSync.Enabled = !job.Disabled; // deaktiviert: nur noch Analysieren
             DoubleClick += delegate { owner.Main_.ShowEdit(Job); };
-            string tipText = Connections.Tip(job) + "\n\n" + Ui.Get(TextId.TipTile);
+            string tipText = Connections.Tip(job) + "\n\n" + L.T("Doppelklick: bearbeiten · Rechtsklick: weitere Aktionen · Ziehen auf eine Gruppe: verschieben");
             Tip.SetToolTip(this, tipText);
             // Gesperrt von einem anderen PC: wer, seit wann und ab wann die Sperre als verwaist gilt, oben im Tooltip
             MouseEnter += delegate
@@ -115,10 +115,10 @@ namespace SyncPilot
             g.SmoothingMode = SmoothingMode.AntiAlias;
             string stText; Color stFg, stBg;
             TasksView.Status(Last, out stText, out stFg, out stBg);
-            if (Job.Disabled) { stText = Ui.Get(TextId.Disabled); stFg = Theme.Neutral; stBg = Theme.NeutralBg; }
-            if (owner.IsRunningNow(Job)) { stText = Ui.Get(TextId.RunningNow); stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
-            else if (owner.RunningElsewhereHere(Job)) { stText = Ui.Get(TextId.RunningNow); stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
-            else if (owner.LockedByNow(Job) != null) { stText = Ui.Get(TextId.LockedNow); stFg = Theme.Warn; stBg = Theme.WarnBg; }
+            if (Job.Disabled) { stText = L.T("Deaktiviert"); stFg = Theme.Neutral; stBg = Theme.NeutralBg; }
+            if (owner.IsRunningNow(Job)) { stText = L.T("Läuft …"); stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
+            else if (owner.RunningElsewhereHere(Job)) { stText = L.T("Läuft …"); stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
+            else if (owner.LockedByNow(Job) != null) { stText = L.T("Gesperrt"); stFg = Theme.Warn; stBg = Theme.WarnBg; }
 
             int d = Theme.P(36), ix = Theme.P(14), iy = (Height - d) / 2;
             bool ok = TasksView.StatusKind(Last) <= 1;
@@ -155,7 +155,7 @@ namespace SyncPilot
             if (showInfo)
             {
                 int ix2 = right - infoW;
-                string when = Last == null ? Ui.Get(TextId.Never) : Fmt.When(Last.Start);
+                string when = Last == null ? L.T("Noch nie") : Fmt.When(Last.Start);
                 Theme.DrawText(g, when, Theme.Small, new Rectangle(ix2, Theme.P(8), infoW, Theme.P(22)), Theme.Text, TextFormatFlags.Left);
                 Theme.DrawText(g, Job.ModeText + " · " + Job.ScheduleText, Theme.Small,
                     new Rectangle(ix2, Theme.P(32), infoW, Theme.P(22)), Theme.TextDim, TextFormatFlags.Left);
@@ -204,16 +204,16 @@ namespace SyncPilot
 
         public TasksView(MainForm main) : base(main)
         {
-            title = Ui.Label(Ui.Get(TextId.NavJobs), Theme.H1, Theme.Text, Theme.Bg);
-            subtitle = Ui.Label(Ui.Get(TextId.TasksSubtitle), Theme.Body, Theme.TextDim, Theme.Bg);
-            btnAll = new FlatButton(Ui.Get(TextId.SyncAll), Theme.GSync, BtnKind.Secondary);
-            btnNew = new FlatButton(Ui.Get(TextId.NewJob), Theme.GAdd, BtnKind.Primary);
+            title = Ui.Label(L.T("Aufgaben"), Theme.H1, Theme.Text, Theme.Bg);
+            subtitle = Ui.Label(L.T("Ordnerpaare abgleichen, sichern und spiegeln"), Theme.Body, Theme.TextDim, Theme.Bg);
+            btnAll = new FlatButton(L.T("Alle synchronisieren"), Theme.GSync, BtnKind.Secondary);
+            btnNew = new FlatButton(L.T("Neue Aufgabe"), Theme.GAdd, BtnKind.Primary);
             btnAll.Click += delegate { RunAll(); };
             btnNew.Click += delegate { Main.ShowEdit(null); };
 
-            tOk = Tile(Theme.GCheck, Ui.Get(TextId.UpToDate), Theme.Ok, Theme.OkBg);
-            tWarn = Tile(Theme.GWarn, Ui.Get(TextId.WithOpenConflicts), Theme.Warn, Theme.WarnBg);
-            tErr = Tile(Theme.GError, Ui.Get(TextId.ErrorLastRun), Theme.Err, Theme.ErrBg);
+            tOk = Tile(Theme.GCheck, L.T("Aktuell"), Theme.Ok, Theme.OkBg);
+            tWarn = Tile(Theme.GWarn, L.T("Mit offenen Konflikten"), Theme.Warn, Theme.WarnBg);
+            tErr = Tile(Theme.GError, L.T("Fehler beim letzten Lauf"), Theme.Err, Theme.ErrBg);
 
             strip = new RunBar();
             strip.Show_.Visible = false;
@@ -240,18 +240,18 @@ namespace SyncPilot
             list.Scroll += delegate { InvalidateGaps(); };
             list.MouseWheel += delegate { BeginInvoke((MethodInvoker)InvalidateGaps); };
 
-            empty = Ui.WrapLabel(Ui.Get(TextId.NoJobsYet),
+            empty = Ui.WrapLabel(L.T("Noch keine Aufgaben vorhanden.\nLege mit „Neue Aufgabe“ das erste Ordnerpaar an."),
                 Theme.Body, Theme.TextDim, Theme.Bg);
             empty.TextAlign = ContentAlignment.TopCenter;
 
             // Werkzeugleiste: Filter, Ansicht, Gruppen, Auswahl
-            pAll = new Pill(Ui.Get(TextId.FilterAll));
-            pSched = new Pill(Ui.Get(TextId.FilterScheduled));
-            pErr = new Pill(Ui.Get(TextId.FilterErrors));
-            pOld = new Pill(Ui.Get(TextId.FilterOld));
+            pAll = new Pill(L.T("Alle"));
+            pSched = new Pill(L.T("Mit Zeitplan"));
+            pErr = new Pill(L.T("Fehler / Konflikte"));
+            pOld = new Pill(L.T("Länger nicht gelaufen"));
             pAll.Checked = true;
-            BarTip.SetToolTip(pSched, Ui.Get(TextId.TipFilterScheduled));
-            BarTip.SetToolTip(pOld, Ui.Get(TextId.TipFilterOld));
+            BarTip.SetToolTip(pSched, L.T("Mit Zeitplan oder Start bei Ereignissen"));
+            BarTip.SetToolTip(pOld, L.T("Aktive Aufgaben, die seit mehr als 7 Tagen nicht gelaufen sind"));
             foreach (Pill p in new Pill[] { pAll, pSched, pErr, pOld })
             {
                 Pill pp = p;
@@ -264,14 +264,14 @@ namespace SyncPilot
             }
             btnTiles = new FlatButton("", "\uECA5", BtnKind.Secondary);
             btnList = new FlatButton("", "\uE8FD", BtnKind.Secondary);
-            btnTiles.AccessibleName = Ui.Get(TextId.ShowTiles);
-            btnList.AccessibleName = Ui.Get(TextId.ShowList);
-            BarTip.SetToolTip(btnTiles, Ui.Get(TextId.Tiles));
-            BarTip.SetToolTip(btnList, Ui.Get(TextId.List));
+            btnTiles.AccessibleName = L.T("Als Kacheln zeigen");
+            btnList.AccessibleName = L.T("Als Liste zeigen");
+            BarTip.SetToolTip(btnTiles, L.T("Kacheln"));
+            BarTip.SetToolTip(btnList, L.T("Liste"));
             btnTiles.Click += delegate { SetListMode(false); };
             btnList.Click += delegate { SetListMode(true); };
-            btnGroup = new FlatButton(Ui.Get(TextId.Grouped), "\uE8B7", BtnKind.Secondary);
-            BarTip.SetToolTip(btnGroup, Ui.Get(TextId.TipGrouped));
+            btnGroup = new FlatButton(L.T("Gruppiert"), "\uE8B7", BtnKind.Secondary);
+            BarTip.SetToolTip(btnGroup, L.T("Aufgaben nach Gruppe ordnen (Gruppe in „Aufgabe bearbeiten“ festlegen)"));
             btnGroup.Click += delegate
             {
                 if (!Main.Jobs.Any(x => !string.IsNullOrWhiteSpace(x.Group))) { MakeGroups(); return; }
@@ -288,13 +288,13 @@ namespace SyncPilot
                 Rebuild();
             };
             selInfo = Ui.Label("", Theme.Small, Theme.TextDim, Theme.Bg);
-            btnSel = new FlatButton(Ui.Get(TextId.SyncSelected), Theme.GSync, BtnKind.Secondary);
+            btnSel = new FlatButton(L.T("Ausgewählte synchronisieren"), Theme.GSync, BtnKind.Secondary);
             btnSel.Height = Theme.P(32);
             btnSel.FitWidth();
             btnSel.Click += delegate
             {
                 List<SyncJob> sel = Main.Jobs.Where(x => selected.Contains(x.Id) && !x.Disabled).ToList();
-                if (sel.Count > 0) RunJobs(sel, sel.Count == 1 ? Ui.Get(TextId.AskSyncSelectedOne) : Ui.Get(TextId.AskSyncSelectedMany, sel.Count));
+                if (sel.Count > 0) RunJobs(sel, sel.Count == 1 ? L.T("Die ausgewählte Aufgabe jetzt synchronisieren?") : L.F("Die {0} ausgewählten Aufgaben jetzt synchronisieren?", sel.Count));
             };
             foreach (FlatButton b in new FlatButton[] { btnTiles, btnList, btnGroup, btnHidden })
             {
@@ -524,7 +524,7 @@ namespace SyncPilot
                 j.FolderB.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        static string NoGroup { get { return Ui.Get(TextId.NoGroup); } }
+        static string NoGroup { get { return L.T("Ohne Gruppe"); } }
 
         public static string GroupOf(SyncJob j)
         {
@@ -544,10 +544,10 @@ namespace SyncPilot
             int err = js.Count(j => StatusKind(LastOf(j)) == 3), warn = js.Count(j => StatusKind(LastOf(j)) == 2),
                 never = js.Count(j => LastOf(j) == null && !j.Disabled);
             List<string> parts = new List<string>();
-            if (err > 0) parts.Add(Ui.Get(TextId.CountWithError, err));
-            if (warn > 0) parts.Add(Ui.Get(TextId.CountWithConflicts, warn));
-            if (never > 0) parts.Add(Ui.Get(TextId.CountNeverRun, never));
-            return Ui.Get(js.Count == 1 ? TextId.JobCountOne : TextId.JobCountMany, js.Count) + " · " + (parts.Count == 0 ? Ui.Get(TextId.AllUpToDate) : string.Join(", ", parts));
+            if (err > 0) parts.Add(L.F("{0} mit Fehler", err));
+            if (warn > 0) parts.Add(L.F("{0} mit Konflikten", warn));
+            if (never > 0) parts.Add(L.F("{0} noch nie gelaufen", never));
+            return L.F(js.Count == 1 ? "{0} Aufgabe" : "{0} Aufgaben", js.Count) + " · " + (parts.Count == 0 ? L.T("alle aktuell") : string.Join(", ", parts));
         }
 
         IEnumerable<SyncJob> Sorted(IEnumerable<SyncJob> jobs)
@@ -628,18 +628,18 @@ namespace SyncPilot
             bool anyGroup = Main.Jobs.Any(j => !string.IsNullOrWhiteSpace(j.Group));
             btnGroup.Visible = Main.Jobs.Count > 0;
             btnGroup.Kind = anyGroup && AppSettings.Current.TaskGrouped ? BtnKind.Soft : BtnKind.Secondary;
-            BarTip.SetToolTip(btnGroup, anyGroup ? Ui.Get(TextId.TipGroupedToggle) : Ui.Get(TextId.TipNoGroups));
+            BarTip.SetToolTip(btnGroup, anyGroup ? L.T("Aufgaben nach Gruppe ordnen bzw. alle untereinander zeigen") : L.T("Noch keine Gruppen – Klick bildet Gruppen aus den Namen (z. B. „Sync PC <-> NAS (Dokumente)“)"));
             int nDis = Main.Jobs.Count(j => j.Disabled);
             bool hide = AppSettings.Current.HideDisabled;
             btnHidden.Visible = nDis > 0;
             btnHidden.Glyph = hide ? "\uED1A" : "\uE7B3";
             btnHidden.Kind = hide ? BtnKind.Soft : BtnKind.Secondary;
-            btnHidden.AccessibleName = hide ? Ui.Get(TextId.ShowDisabled) : Ui.Get(TextId.HideDisabled);
-            BarTip.SetToolTip(btnHidden, hide ? Ui.Get(nDis == 1 ? TextId.HiddenOne : TextId.HiddenMany, nDis)
-                : Ui.Get(TextId.HideDisabledX, nDis));
+            btnHidden.AccessibleName = hide ? L.T("Deaktivierte Aufgaben einblenden") : L.T("Deaktivierte Aufgaben ausblenden");
+            BarTip.SetToolTip(btnHidden, hide ? L.F(nDis == 1 ? "{0} deaktivierte Aufgabe ist ausgeblendet – Klick blendet sie ein" : "{0} deaktivierte Aufgaben sind ausgeblendet – Klick blendet sie ein", nDis)
+                : L.F("Deaktivierte Aufgaben ausblenden ({0})", nDis));
             btnTiles.Invalidate(); btnList.Invalidate(); btnGroup.Invalidate(); btnHidden.Invalidate();
             int n = selected.Count;
-            selInfo.Text = n > 0 ? Ui.Get(TextId.SelectedX, n) : "";
+            selInfo.Text = n > 0 ? L.F("{0} ausgewählt", n) : "";
             selInfo.Visible = lm && n > 0;
             btnSel.Visible = lm && n > 0;
             listHead.Visible = lm;
@@ -653,7 +653,7 @@ namespace SyncPilot
         /// </summary>
         void MakeGroups()
         {
-            string how = Ui.Get(TextId.GroupHow);
+            string how = L.T("Die Gruppe legst du je Aufgabe in „Aufgabe bearbeiten“ fest (Feld „Gruppe“ neben dem Namen, z. B. „NAS“).");
             List<SyncJob> cand = new List<SyncJob>();
             foreach (SyncJob j in Main.Jobs)
             {
@@ -662,7 +662,7 @@ namespace SyncPilot
             }
             if (cand.Count == 0)
             {
-                MessageBox.Show(Ui.Get(TextId.NoGroupsYet) + "\n\n" + how, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(L.T("Es gibt noch keine Gruppen.") + "\n\n" + how, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             string sg, sn;
@@ -674,8 +674,8 @@ namespace SyncPilot
                 Easy2SyncImport.SuggestGroup(j.Name, out g, out n);
                 if (!gs.Contains(g, StringComparer.OrdinalIgnoreCase)) gs.Add(g);
             }
-            DialogResult r = MessageBox.Show(Ui.Get(TextId.MakeGroupsAsk, cand.Count, Main.Jobs.Count, string.Join(", ", gs.Take(6)) + (gs.Count > 6 ? ", …" : ""),
-                Ui.Quote(cand[0].Name), Ui.Quote(sg), Ui.Quote(sn)) + "\n\n" + how,
+            DialogResult r = MessageBox.Show(L.F("{0} von {1} Aufgaben lassen sich aus ihrem Namen in Gruppen ordnen ({2}), z. B.:\n\n{3}\n→ Gruppe {4}, Name {5}\n\nJa = Gruppe und kurzen Namen übernehmen\nNein = nur die Gruppe, Namen bleiben", cand.Count, Main.Jobs.Count, string.Join(", ", gs.Take(6)) + (gs.Count > 6 ? ", …" : ""),
+                L.Quote(cand[0].Name), L.Quote(sg), L.Quote(sn)) + "\n\n" + how,
                 "Sync Pilot", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (r == DialogResult.Cancel) return;
             foreach (SyncJob j in cand)
@@ -699,7 +699,7 @@ namespace SyncPilot
         {
             string[] ids = DragIds(job);
             string cur = GroupOf(job);
-            ToolStripMenuItem sub = mb.Item(ids.Length > 1 ? Ui.Get(TextId.MoveToGroup) + " (" + ids.Length + ")" : Ui.Get(TextId.MoveToGroup), '\uE8DE', null);
+            ToolStripMenuItem sub = mb.Item(ids.Length > 1 ? L.T("In Gruppe verschieben") + " (" + ids.Length + ")" : L.T("In Gruppe verschieben"), '\uE8DE', null);
             List<string> groups = Main.Jobs.Where(j => !string.IsNullOrWhiteSpace(j.Group)).Select(j => j.Group.Trim())
                 .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(g => g, StringComparer.CurrentCultureIgnoreCase).ToList();
             foreach (string g in groups)
@@ -713,10 +713,10 @@ namespace SyncPilot
             GlyphMenuItem none = mb.Item(NoGroup, '\0', delegate { MoveToGroup(ids, NoGroup); });
             none.Enabled = WouldMove(ids, NoGroup);
             sub.DropDownItems.Add(none);
-            GlyphMenuItem neu = mb.Item(Ui.Get(TextId.NewGroup) + " …", Theme.GAdd[0], delegate
+            GlyphMenuItem neu = mb.Item(L.T("Neue Gruppe") + " …", Theme.GAdd[0], delegate
             {
-                using (GroupDialog d = new GroupDialog(Ui.Get(TextId.MoveToNewGroup),
-                    ids.Length > 1 ? Ui.Get(TextId.MovingMany, ids.Length) : Ui.Get(TextId.MovingOne, Ui.Quote(job.Name)),
+                using (GroupDialog d = new GroupDialog(L.T("In neue Gruppe verschieben"),
+                    ids.Length > 1 ? L.F("{0} ausgewählte Aufgaben werden verschoben.", ids.Length) : L.F("{0} wird verschoben. Eine vorhandene Gruppe kannst du auch eintippen.", L.Quote(job.Name)),
                     groups.ToArray()))
                 {
                     if (d.ShowDialog(FindForm()) != DialogResult.OK) return;
@@ -735,11 +735,11 @@ namespace SyncPilot
         void SwapSides(SyncJob job)
         {
             string a = job.SideTitle(true), b = job.SideTitle(false);
-            string q = Ui.Get(TextId.SwapAsk, Ui.Quote(job.Name)) + "\n\n" +
-                Ui.Get(TextId.Before) + ":  " + a + "  →  " + b + "\n" + Ui.Get(TextId.After) + ":  " + b + "  →  " + a + "\n\n" +
-                Ui.Get(TextId.SwapAlso);
+            string q = L.F("Quelle und Ziel von {0} tauschen?", L.Quote(job.Name)) + "\n\n" +
+                L.T("Vorher") + ":  " + a + "  →  " + b + "\n" + L.T("Nachher") + ":  " + b + "  →  " + a + "\n\n" +
+                L.T("Getauscht werden auch Gerät, Bezeichnung, Anmeldung, Überwachung, „niemals löschen“ und die Konfliktregel.");
             if (job.Mode != SyncMode.Abgleichen)
-                q += "\n\n" + Ui.Get(job.Mode == SyncMode.Spiegeln ? TextId.SwapWarnMirror : TextId.SwapWarnBackup);
+                q += "\n\n" + L.T(job.Mode == SyncMode.Spiegeln ? "Achtung: „Spiegeln“ kopiert danach in die andere Richtung und löscht im neuen Ziel, was es in der neuen Quelle nicht gibt. Bitte vor dem ersten Lauf „Analysieren“." : "Achtung: „Sichern“ kopiert danach in die andere Richtung. Bitte vor dem ersten Lauf „Analysieren“.");
             if (MessageBox.Show(q, "Sync Pilot", MessageBoxButtons.YesNo,
                     job.Mode == SyncMode.Spiegeln ? MessageBoxIcon.Warning : MessageBoxIcon.Question,
                     job.Mode == SyncMode.Spiegeln ? MessageBoxDefaultButton.Button2 : MessageBoxDefaultButton.Button1) != DialogResult.Yes) return;
@@ -750,8 +750,8 @@ namespace SyncPilot
             Main.SaveJobs();
             if (err == null) err = JobSeal.Ensure(job);
             if (err != null)
-                MessageBox.Show(Ui.Get(TextId.SwappedButError) + "\n\n" + err, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            Main.ShowNotice(Ui.Get(TextId.Swapped, Ui.Quote(job.Name)), true);
+                MessageBox.Show(L.T("Getauscht, aber der Zeitplan bzw. die Bestätigung für Administratorrechte konnte nicht aktualisiert werden:") + "\n\n" + err, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Main.ShowNotice(L.F("Quelle und Ziel von {0} getauscht", L.Quote(job.Name)), true);
             BeginInvoke((MethodInvoker)delegate { Rebuild(); });
         }
 
@@ -970,12 +970,12 @@ namespace SyncPilot
                 {
                     AppSettings.Current.CollapsedGroups.RemoveAll(x => string.Equals(x, targetGroup, StringComparison.OrdinalIgnoreCase));
                     AppSettings.Current.Save();
-                    Main.ShowNotice(changed == 1 ? Ui.Get(TextId.MovedOne, Ui.Quote(targetGroup)) : Ui.Get(TextId.MovedMany, changed, Ui.Quote(targetGroup)), true);
+                    Main.ShowNotice(changed == 1 ? L.F("In Gruppe {0} verschoben", L.Quote(targetGroup)) : L.F("{0} Aufgaben in Gruppe {1} verschoben", changed, L.Quote(targetGroup)), true);
                 }
             }
             if (skipped.Count > 0)
-                MessageBox.Show(Ui.Get(TextId.GroupNameExists, Ui.Quote(targetGroup)) + "\n\n" +
-                    string.Join("\n", skipped.Select(x => "• " + x)) + "\n\n" + Ui.Get(TextId.PleaseRenameFirst), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(L.F("In der Gruppe {0} gibt es schon eine Aufgabe mit diesem Namen:", L.Quote(targetGroup)) + "\n\n" +
+                    string.Join("\n", skipped.Select(x => "• " + x)) + "\n\n" + L.T("Bitte vorher umbenennen."), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
             // erst nach dem Ziehen neu aufbauen (Quelle und Ziel werden dabei ersetzt)
             BeginInvoke((MethodInvoker)delegate { Rebuild(); });
         }
@@ -1033,11 +1033,11 @@ namespace SyncPilot
                 AppSettings.Current.CollapsedGroups.RemoveAll(x => string.Equals(x, group, StringComparison.OrdinalIgnoreCase));
                 AppSettings.Current.TaskGrouped = true;
                 AppSettings.Current.Save();
-                Main.ShowNotice(moved == 1 ? Ui.Get(TextId.MovedOne, Ui.Quote(group)) : Ui.Get(TextId.MovedMany, moved, Ui.Quote(group)), true);
+                Main.ShowNotice(moved == 1 ? L.F("In Gruppe {0} verschoben", L.Quote(group)) : L.F("{0} Aufgaben in Gruppe {1} verschoben", moved, L.Quote(group)), true);
             }
             if (skipped.Count > 0)
-                MessageBox.Show(Ui.Get(TextId.GroupNameExists, Ui.Quote(group)) + "\n\n" +
-                    string.Join("\n", skipped.Select(n => "• " + n)) + "\n\n" + Ui.Get(TextId.PleaseRenameFirst), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(L.F("In der Gruppe {0} gibt es schon eine Aufgabe mit diesem Namen:", L.Quote(group)) + "\n\n" +
+                    string.Join("\n", skipped.Select(n => "• " + n)) + "\n\n" + L.T("Bitte vorher umbenennen."), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
             // erst nach dem Ziehen neu aufbauen (Quelle und Ziel werden dabei ersetzt)
             BeginInvoke((MethodInvoker)delegate { LoadHistory(); Rebuild(); });
         }
@@ -1068,7 +1068,7 @@ namespace SyncPilot
             AppSettings.Current.Save();
             SortColumn = -1;
             SortDesc = false;
-            Main.ShowNotice(Ui.Get(asc ? TextId.SortedNameAsc : TextId.SortedNameDesc), true);
+            Main.ShowNotice(L.T(asc ? "Liste sortiert: Name (A–Z)." : "Liste sortiert: Name (Z–A)."), true);
             BeginInvoke((MethodInvoker)delegate { Rebuild(); });
         }
 
@@ -1090,7 +1090,7 @@ namespace SyncPilot
         {
             List<SyncJob> js = Main.Jobs.Where(j => GroupOf(j) == g && !j.Disabled).ToList();
             if (js.Count == 0) return;
-            RunJobs(js, Ui.Get(TextId.AskSyncGroup, js.Count, Ui.Quote(g)));
+            RunJobs(js, L.F("Alle {0} aktiven Aufgaben der Gruppe {1} jetzt synchronisieren?", js.Count, L.Quote(g)));
         }
 
         /// <summary>Klick auf eine Zeile: auswählen; Strg = hinzufügen/entfernen, Umschalt = Bereich.</summary>
@@ -1170,10 +1170,10 @@ namespace SyncPilot
         {
             switch (StatusKind(h))
             {
-                case 1: text = Ui.Get(TextId.UpToDate); fg = Theme.Ok; bg = Theme.OkBg; break;
-                case 2: text = Ui.Get(h.Conflicts == 1 ? TextId.ConflictOpenOne : TextId.ConflictOpenMany, h.Conflicts); fg = Theme.Warn; bg = Theme.WarnBg; break;
-                case 3: text = h.Cancelled ? Ui.Get(TextId.Cancelled) : Ui.Get(TextId.Error); fg = Theme.Err; bg = Theme.ErrBg; break;
-                default: text = Ui.Get(TextId.NeverRun); fg = Theme.Neutral; bg = Theme.NeutralBg; break;
+                case 1: text = L.T("Aktuell"); fg = Theme.Ok; bg = Theme.OkBg; break;
+                case 2: text = L.F(h.Conflicts == 1 ? "{0} Konflikt offen" : "{0} Konflikte offen", h.Conflicts); fg = Theme.Warn; bg = Theme.WarnBg; break;
+                case 3: text = h.Cancelled ? L.T("Abgebrochen") : L.T("Fehler"); fg = Theme.Err; bg = Theme.ErrBg; break;
+                default: text = L.T("Noch nie ausgeführt"); fg = Theme.Neutral; bg = Theme.NeutralBg; break;
             }
         }
 
@@ -1260,7 +1260,7 @@ namespace SyncPilot
             }
             empty.SetBounds(pad, y + Theme.P(40), W - 2 * pad, Theme.P(60));
             empty.Visible = items.Count == 0;
-            empty.Text = Main.Jobs.Count == 0 ? Ui.Get(TextId.NoJobsYet) : Ui.Get(TextId.NoJobMatches);
+            empty.Text = Main.Jobs.Count == 0 ? L.T("Noch keine Aufgaben vorhanden.\nLege mit „Neue Aufgabe“ das erste Ordnerpaar an.") : L.T("Keine Aufgabe passt zu Filter bzw. Suche.");
             if (empty.Visible) empty.BringToFront();
             LayoutCards();
         }
@@ -1424,75 +1424,75 @@ namespace SyncPilot
         {
             ModernMenuBuilder mb = new ModernMenuBuilder(this);
             ContextMenuStrip m = mb.CreateMenu();
-            m.Items.Add(mb.Item(Ui.Get(TextId.Edit), '\uE70F', delegate { Main.ShowEdit(job); }));
+            m.Items.Add(mb.Item(L.T("Bearbeiten"), '\uE70F', delegate { Main.ShowEdit(job); }));
             m.Items.Add(GroupMenu(mb, job));
-            GlyphMenuItem swap = mb.Item(Ui.Get(TextId.SwapSides) + " …", '\uE8AB', delegate { SwapSides(job); });
+            GlyphMenuItem swap = mb.Item(L.T("Quelle und Ziel tauschen") + " …", '\uE8AB', delegate { SwapSides(job); });
             swap.Enabled = !BatchRun.Contains(job.Id) && !Runner.IsRunning(job.Id);
             m.Items.Add(swap);
-            m.Items.Add(mb.Item(Ui.Get(TextId.Duplicate), '\uE8C8', delegate
+            m.Items.Add(mb.Item(L.T("Duplizieren"), '\uE8C8', delegate
             {
                 SyncJob copy = job.Clone();
                 copy.Id = Guid.NewGuid().ToString("N");
-                copy.Name = job.Name + " (" + Ui.German(TextId.CopyWord) + ")"; // gespeicherte Daten bleiben deutsch
+                copy.Name = job.Name + " (" + L.De("Kopie") + ")"; // gespeicherte Daten bleiben deutsch
                 copy.Schedule = ScheduleKind.Manuell;
                 copy.ScheduledTask = null;
                 Main.Jobs.Add(copy);
                 Main.SaveJobs();
                 Main.ShowTasks();
             }));
-            m.Items.Add(mb.Item(job.Disabled ? Ui.Get(TextId.Enable) : Ui.Get(TextId.DisableVerb), job.Disabled ? '\uE768' : '\uE769', delegate
+            m.Items.Add(mb.Item(job.Disabled ? L.T("Aktivieren") : L.T("Deaktivieren"), job.Disabled ? '\uE768' : '\uE769', delegate
             {
                 job.Disabled = !job.Disabled;
                 string err = Scheduler.Apply(job); // Zeitplan ruht, solange die Aufgabe deaktiviert ist
                 Main.SaveJobs();
                 if (err != null)
-                    MessageBox.Show(Ui.Get(TextId.ScheduleNotAdjusted) + "\n" + err, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(L.T("Zeitplan konnte nicht angepasst werden:") + "\n" + err, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 Main.ShowTasks();
             }));
-            ToolStripMenuItem link = mb.Item(Ui.Get(TextId.CreateShortcut), '\uE71B', null);
-            link.DropDownItems.Add(mb.Item(Ui.Get(TextId.OnDesktop), '\uE7F4', delegate { Shortcuts.Create(this, job, null); }));
-            link.DropDownItems.Add(mb.Item(Ui.Get(TextId.InOtherFolder) + " …", MenuHelper.Folder, delegate
+            ToolStripMenuItem link = mb.Item(L.T("Verknüpfung anlegen"), '\uE71B', null);
+            link.DropDownItems.Add(mb.Item(L.T("Auf dem Desktop"), '\uE7F4', delegate { Shortcuts.Create(this, job, null); }));
+            link.DropDownItems.Add(mb.Item(L.T("In einem anderen Ordner") + " …", MenuHelper.Folder, delegate
             {
-                string dir = FolderPicker.Pick(this, Ui.Get(TextId.ShortcutFolderFor, Ui.Quote(job.Name)), null);
+                string dir = FolderPicker.Pick(this, L.F("Ordner für die Verknüpfung zu {0}", L.Quote(job.Name)), null);
                 if (dir != null) Shortcuts.Create(this, job, dir);
             }));
             mb.StyleDropDown(link);
             m.Items.Add(link);
-            m.Items.Add(mb.Item(Ui.Get(TextId.CopyCommandLine), '\uE756', delegate
+            m.Items.Add(mb.Item(L.T("Befehlszeile kopieren"), '\uE756', delegate
             {
                 try { Clipboard.SetText(Scheduler.Command(job)); } catch { }
             }));
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(mb.Item(Ui.Get(TextId.OpenX, job.SideTitle(true)), MenuHelper.Folder, delegate { Ui.Explore(Paths.TryResolve(job.FolderA), false); }));
-            m.Items.Add(mb.Item(Ui.Get(TextId.OpenX, job.SideTitle(false)), MenuHelper.Folder, delegate { Ui.Explore(Paths.TryResolve(job.FolderB), false); }));
-            GlyphMenuItem log = mb.Item(Ui.Get(TextId.OpenLastLog), MenuHelper.Document, delegate
+            m.Items.Add(mb.Item(L.F("{0} öffnen", job.SideTitle(true)), MenuHelper.Folder, delegate { Ui.Explore(Paths.TryResolve(job.FolderA), false); }));
+            m.Items.Add(mb.Item(L.F("{0} öffnen", job.SideTitle(false)), MenuHelper.Folder, delegate { Ui.Explore(Paths.TryResolve(job.FolderB), false); }));
+            GlyphMenuItem log = mb.Item(L.T("Letztes Protokoll öffnen"), MenuHelper.Document, delegate
             {
                 if (last != null) Main.ShowLog(last, false);
             });
             log.Enabled = last != null && !string.IsNullOrEmpty(last.LogFile) && File.Exists(last.LogFile);
             m.Items.Add(log);
-            m.Items.Add(mb.Item(Ui.Get(TextId.ResetState) + " …", '\uE72C', delegate
+            m.Items.Add(mb.Item(L.T("Gespeicherten Stand zurücksetzen") + " …", '\uE72C', delegate
             {
-                DialogResult r = MessageBox.Show(Ui.Get(TextId.ResetStateAsk, Ui.Quote(job.Name)),
+                DialogResult r = MessageBox.Show(L.F("Gespeicherten Stand von {0} zurücksetzen?\n\nSync Pilot vergisst, welche Dateien beim letzten Lauf auf beiden Seiten waren. Der nächste Lauf ist dann wie ein erster Abgleich: Nur auf einer Seite vorhandene Dateien werden kopiert, nichts wird gelöscht. Dateien selbst bleiben unverändert.", L.Quote(job.Name)),
                     "Sync Pilot", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (r != DialogResult.Yes) return;
                 if (Runner.IsRunning(job.Id))
                 {
-                    MessageBox.Show(Ui.Get(TextId.JobRunningWait), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(L.T("Die Aufgabe läuft gerade. Bitte warten, bis sie fertig ist."), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 StateStore.Reset(job.Id);
-                Main.ShowNotice(Ui.Get(TextId.StateReset, Ui.Quote(job.Name)), true);
+                Main.ShowNotice(L.F("Gespeicherter Stand von {0} zurückgesetzt", L.Quote(job.Name)), true);
             }));
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(mb.Item(Ui.Get(TextId.Delete) + " …", '\uE74D', delegate
+            m.Items.Add(mb.Item(L.T("Löschen") + " …", '\uE74D', delegate
             {
                 if (Runner.IsRunning(job.Id))
                 {
-                    MessageBox.Show(Ui.Get(TextId.JobRunningWait), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(L.T("Die Aufgabe läuft gerade. Bitte warten, bis sie fertig ist."), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
-                DialogResult r = MessageBox.Show(Ui.Get(TextId.DeleteJobAsk, Ui.Quote(job.Name)),
+                DialogResult r = MessageBox.Show(L.F("Aufgabe {0} löschen?\n\nDie Ordner und Dateien selbst bleiben unverändert.", L.Quote(job.Name)),
                     "Sync Pilot", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (r != DialogResult.Yes) return;
                 Main.DeleteJob(job);
@@ -1514,7 +1514,7 @@ namespace SyncPilot
         {
             List<SyncJob> all = Main.Jobs.Where(x => !x.Disabled).ToList(); // deaktivierte nicht
             if (all.Count == 0) return;
-            RunJobs(all, Ui.Get(TextId.AskSyncAll, all.Count), true);
+            RunJobs(all, L.F("Alle {0} aktiven Aufgaben jetzt synchronisieren?", all.Count), true);
         }
 
         /// <summary>Mehrere Aufgaben nacheinander synchronisieren (alle, eine Gruppe oder die ausgewählten).</summary>
@@ -1535,7 +1535,7 @@ namespace SyncPilot
             if (jobs.Count == 0) return;
             if (question != null)
             {
-                DialogResult r = MessageBox.Show(question + "\n\n" + Ui.Get(TextId.SyncAllHint),
+                DialogResult r = MessageBox.Show(question + "\n\n" + L.T("Konflikte werden dabei übersprungen. Bei auffällig vielen Löschungen wird eine Aufgabe zur Sicherheit nicht ausgeführt."),
                     "Sync Pilot", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (r != DialogResult.Yes) return;
             }
@@ -1545,7 +1545,7 @@ namespace SyncPilot
                 // ein Neustart als Administrator würde den laufenden Abgleich beenden
                 if (!Elevation.IsAdmin && !Demo.Active && jobs.Any(j => j.RunAsAdmin))
                 {
-                    MessageBox.Show(Ui.Get(TextId.QueueAdminLater), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(L.T("Es läuft gerade ein Abgleich. Aufgaben mit Administratorrechten bitte danach starten – ein Neustart als Administrator würde den laufenden Abgleich beenden."), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
             }
@@ -1556,7 +1556,7 @@ namespace SyncPilot
             if (running)
             {
                 // läuft schon etwas: anhängen statt warten
-                Main.ShowNotice(added > 0 ? Ui.Get(added == 1 ? TextId.QueuedOne : TextId.QueuedMany, added) : Ui.Get(TextId.AlreadyQueued), added > 0);
+                Main.ShowNotice(added > 0 ? L.F(added == 1 ? "{0} Aufgabe angehängt – sie läuft nach den anderen" : "{0} Aufgaben angehängt – sie laufen nach den anderen", added) : L.T("Die Aufgaben laufen schon oder warten bereits"), added > 0 ? InfoKind.Ok : InfoKind.Info);
                 return;
             }
             if (added == 0) return;
@@ -1587,8 +1587,8 @@ namespace SyncPilot
         {
             int d, t;
             BatchRun.Progress(out d, out t);
-            string prefix = t > 1 ? Ui.Get(TextId.RunBarJobXofY, Math.Min(d + 1, t), t) : null;
-            string l1 = BatchRun.Cancelling ? Ui.Get(TextId.Cancelling) : BatchRun.Status, l2 = prefix ?? "";
+            string prefix = t > 1 ? L.F("Aufgabe {0} von {1}", Math.Min(d + 1, t), t) : null;
+            string l1 = BatchRun.Cancelling ? L.T("Wird abgebrochen …") : BatchRun.Status, l2 = prefix ?? "";
             double frac = t > 1 ? (double)d / t : -1;
             LiveProgress lp = BatchRun.Cancelling ? null : LiveProgress.For(BatchRun.CurrentId);
             if (lp != null) MainForm.DescribeLive(lp, prefix, ref l1, ref l2, ref frac);

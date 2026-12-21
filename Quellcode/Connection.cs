@@ -67,7 +67,7 @@ namespace SyncPilot
                 case ConnKind.Ftps: return "FTPS";
                 case ConnKind.Sftp: return "SFTP";
                 case ConnKind.Ftp: return "FTP";
-                default: return Ui.Get(TextId.ConnLocal);
+                default: return L.T("Lokal");
             }
         }
 
@@ -88,18 +88,18 @@ namespace SyncPilot
         {
             switch (k)
             {
-                case ConnKind.Smb: return Ui.Get(TextId.ConnDescSmb);
-                case ConnKind.Ftps: return Ui.Get(TextId.ConnDescFtps);
-                case ConnKind.Sftp: return Ui.Get(TextId.ConnDescSftp);
-                case ConnKind.Ftp: return Ui.Get(TextId.ConnDescFtp);
-                default: return Ui.Get(TextId.ConnDescLocal);
+                case ConnKind.Smb: return L.T("Netzwerkfreigabe (SMB)");
+                case ConnKind.Ftps: return L.T("FTPS (verschlüsselt)");
+                case ConnKind.Sftp: return L.T("SFTP über SSH (verschlüsselt)");
+                case ConnKind.Ftp: return L.T("FTP unverschlüsselt – Kennwort und Daten gehen im Klartext übers Netz");
+                default: return L.T("lokal bzw. USB");
             }
         }
 
         /// <summary>Zeile für den Tooltip, z. B. „Verbindung – PC: lokal · Server: SFTP über SSH (verschlüsselt)“.</summary>
         public static string Tip(SyncJob job)
         {
-            return Ui.Get(TextId.ConnTip, job.ShortSide(true), Describe(Of(job.FolderA)), job.ShortSide(false), Describe(Of(job.FolderB)));
+            return L.F("Verbindung – {0}: {1} · {2}: {3}", job.ShortSide(true), Describe(Of(job.FolderA)), job.ShortSide(false), Describe(Of(job.FolderB)));
         }
 
         // ---------- Zeichnen ----------

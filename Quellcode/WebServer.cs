@@ -133,8 +133,8 @@ namespace SyncPilot
             {
                 running = false;
                 LastError = ex.SocketErrorCode == SocketError.AddressAlreadyInUse || ex.SocketErrorCode == SocketError.AccessDenied
-                    ? Ui.Get(TextId.PortInUse, s.WebPort)
-                    : Ui.Get(TextId.PortCannotOpen, s.WebPort) + " " + ex.Message;
+                    ? L.F("Port {0} ist schon belegt (anderes Programm oder Dienst). Bitte einen anderen Port wählen.", s.WebPort)
+                    : L.F("Port {0} kann nicht geöffnet werden:", s.WebPort) + " " + ex.Message;
             }
         }
 
@@ -753,20 +753,20 @@ namespace SyncPilot
             g = (g ?? "").Trim();
             List<SyncJob> jobs = Store.LoadJobs().Where(j => !j.Disabled &&
                 string.Equals((j.Group ?? "").Trim(), g, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (jobs.Count == 0) return Ui.Get(TextId.GroupNoActiveJob);
+            if (jobs.Count == 0) return L.T("In dieser Gruppe gibt es keine aktive Aufgabe.");
             lock (Gate)
             {
-                if (busy) return Ui.Get(TextId.GroupAlreadyRunning, group);
+                if (busy) return L.F("Es läuft schon eine Gruppe ({0}).", group);
                 busy = true;
-                group = g.Length == 0 ? Ui.Get(TextId.NoGroup) : g;
-                status = Ui.Get(TextId.Starting);
+                group = g.Length == 0 ? L.T("Ohne Gruppe") : g;
+                status = L.T("Starte …");
                 result = null;
                 Cancel = false;
             }
-            UiLanguage? lang = Ui.ThreadLanguage; // Sprache der Anfrage auch im Hintergrundlauf
+            L.Language lang = L.ThreadLanguage; // Sprache der Anfrage auch im Hintergrundlauf
             Thread t = new Thread(delegate ()
             {
-                Ui.ThreadLanguage = lang;
+                L.SetThreadLanguage(lang);
                 int ok = 0, bad = 0, n = 0;
                 foreach (SyncJob j in jobs)
                 {
@@ -787,7 +787,7 @@ namespace SyncPilot
                 {
                     busy = false;
                     resultBad = bad > 0;
-                    result = (Cancel ? Ui.Get(TextId.Cancelled) : Ui.Get(TextId.Done)) + ". " + Ui.Get(TextId.RunSummaryShort, ok, bad);
+                    result = (Cancel ? L.T("Abgebrochen") : L.T("Fertig")) + ". " + L.F("{0} ohne Fehler, {1} mit Fehlern oder Hinweisen.", ok, bad);
                 }
             });
             t.IsBackground = true;
@@ -863,16 +863,16 @@ namespace SyncPilot
                 AnalyzedAt = DateTime.UtcNow;
                 JobKey = JobSeal.SettingsHash(job);
                 Phase = "analyse";
-                Status = Ui.Get(TextId.Analyzing);
+                Status = L.T("Analysiere …");
                 Error = null;
                 Cancel = false;
                 ProgI = ProgN = 0;
                 Version++;
             }
-            UiLanguage? lang = Ui.ThreadLanguage;
+            L.Language lang = L.ThreadLanguage;
             Thread t = new Thread(delegate ()
             {
-                Ui.ThreadLanguage = lang;
+                L.SetThreadLanguage(lang);
                 Analysis an = null;
                 try
                 {
@@ -885,7 +885,7 @@ namespace SyncPilot
                     {
                         An = null;
                         Phase = "fehler";
-                        Error = ex is OperationCanceledException ? Ui.Get(TextId.AnalysisCancelled) : ex.Message;
+                        Error = ex is OperationCanceledException ? L.T("Analyse abgebrochen") : ex.Message;
                         Status = "";
                         Version++;
                     }
@@ -903,22 +903,22 @@ namespace SyncPilot
                 {
                     An = an;
                     Phase = "bereit";
-                    Status = Ui.Get(TextId.AnalysisDone) + " · " + Fmt.Duration(an.Seconds);
+                    Status = L.T("Analyse abgeschlossen") + " · " + Fmt.Duration(an.Seconds);
                     Version++;
                     bool sync = thenSync && (an.CountActive > 0 || (job.ScriptsAlways && an.CountUnknown == 0)) &&
                                 an.CountConflicts == 0 && Engine.SafetyCheck(an) == null;
                     if (thenSync && !sync && an.CountActive > 0)
-                        Status = an.CountConflicts > 0 ? Ui.Get(TextId.WebConflicts) : Ui.Get(TextId.WebTooManyDeletes);
+                        Status = an.CountConflicts > 0 ? L.T("Es gibt Konflikte – bitte prüfen und dann synchronisieren.") : L.T("Ungewöhnlich viele Löschungen – bitte prüfen.");
                     if (sync && saved != null && saved.Disabled)
                     {
                         // während der Analyse am PC deaktiviert: nur das Ergebnis zeigen, nicht abgleichen
                         sync = false;
-                        Status = Ui.Get(TextId.JobIsDisabled);
+                        Status = L.T("Die Aufgabe ist deaktiviert.");
                     }
                     else if (sync && !Matches(saved))
                     {
                         sync = false;
-                        Status = Ui.Get(TextId.JobChangedReanalyze);
+                        Status = L.T("Die Aufgabe wurde seit der Analyse geändert – bitte neu analysieren.");
                     }
                     if (sync) StartSync(job, an);
                 }
@@ -942,28 +942,28 @@ namespace SyncPilot
                 if (expected != null && !ReferenceEquals(An, expected)) return;
                 current = An;
                 Phase = "sync";
-                Status = Ui.Get(TextId.Syncing);
+                Status = L.T("Synchronisiere …");
                 Cancel = false;
                 ProgI = 0;
                 ProgN = current.CountActive;
                 Version++;
             }
-            UiLanguage? lang = Ui.ThreadLanguage;
+            L.Language lang = L.ThreadLanguage;
             Thread t = new Thread(delegate ()
             {
-                Ui.ThreadLanguage = lang;
+                L.SetThreadLanguage(lang);
                 HistoryEntry h;
                 try
                 {
                     h = Runner.ExecuteAnalysis(current, false, delegate { return Cancel; },
-                        delegate (int i, int n, string text) { ProgI = i; ProgN = n; Status = Ui.Get(TextId.Syncing) + " " + text; });
+                        delegate (int i, int n, string text) { ProgI = i; ProgN = n; Status = L.T("Synchronisiere …") + " " + text; });
                 }
                 catch (Exception ex) { h = Runner.Crash(job, false, ex); }
                 string msg;
-                if (h.Cancelled) msg = Ui.Get(TextId.CancelledAfter, h.Copied, h.Deleted);
+                if (h.Cancelled) msg = L.F("Abgebrochen nach {0} Kopien und {1} Löschungen", h.Copied, h.Deleted);
                 else if (h.Errors > 0 && h.Copied == 0 && h.Deleted == 0 && !string.IsNullOrEmpty(h.Result) && h.Result.StartsWith("Fehler"))
                     msg = LogText.T(h.Result);
-                else msg = Ui.Get(TextId.SyncedSummary, h.Copied, "", h.Deleted, Ui.Get(h.Errors == 1 ? TextId.ErrorCountOne : TextId.ErrorCountMany, h.Errors), Fmt.Size(h.Bytes));
+                else msg = L.F("Synchronisiert: {0} kopiert, {1}{2} gelöscht, {3} ({4})", h.Copied, "", h.Deleted, (h.Errors == 1 ? L.FC("{0} Fehler", "Einzahl", h.Errors) : L.F("{0} Fehler", h.Errors)), Fmt.Size(h.Bytes));
                 lock (this)
                 {
                     Result = msg;
@@ -989,33 +989,25 @@ namespace SyncPilot
         /// <summary>Antwort in der Sprache der Seite (Kopfzeile X-Sprache); ohne Kopfzeile nach Einstellung bzw. Browser.</summary>
         public static WebResponse_ Handle(WebRequest_ rq)
         {
-            Ui.ThreadLanguage = RequestLanguage(rq);
+            L.SetThreadLanguage(RequestLanguage(rq));
             try { return HandleCore(rq); }
-            finally { Ui.ThreadLanguage = null; }
+            finally { L.SetThreadLanguage(null); }
         }
 
-        static UiLanguage RequestLanguage(WebRequest_ rq)
+        static L.Language RequestLanguage(WebRequest_ rq)
         {
-            string h;
-            if (rq.Headers.TryGetValue("X-Sprache", out h))
-            {
-                h = (h ?? "").Trim().ToLowerInvariant();
-                if (h == "de") return UiLanguage.DE;
-                if (h == "en") return UiLanguage.EN;
-            }
-            UiLanguage set = Ui.ParseLanguage(AppSettings.Current.Language);
-            if (set != UiLanguage.Auto) return set;
-            string al;
+            string h, al;
+            rq.Headers.TryGetValue("X-Sprache", out h);
             rq.Headers.TryGetValue("Accept-Language", out al);
-            return (al ?? "").Trim().StartsWith("de", StringComparison.OrdinalIgnoreCase) ? UiLanguage.DE : UiLanguage.EN;
+            return L.RequestLanguage(h, al);
         }
 
-        /// <summary>app.js mit vorangestellter Spracheinstellung (DE, EN oder Auto = Browser).</summary>
+        /// <summary>app.js mit vorangestellter Spracheinstellung (Code der Sprache oder Auto = Browser).</summary>
         static WebResponse_ AppJs()
         {
             WebResponse_ r = Static("web.app.js", "text/javascript; charset=utf-8");
             if (r.Status != 200) return r;
-            byte[] pre = Encoding.UTF8.GetBytes("var SP_LANG_SETTING = \"" + Ui.LanguageKey(Ui.ParseLanguage(AppSettings.Current.Language)) + "\";\n");
+            byte[] pre = Encoding.UTF8.GetBytes("var SP_LANG_SETTING = \"" + L.ParseSetting(AppSettings.Current.Language) + "\";\n");
             byte[] js = r.Body;
             int skip = js.Length >= 3 && js[0] == 0xEF && js[1] == 0xBB && js[2] == 0xBF ? 3 : 0;
             byte[] all = new byte[pre.Length + js.Length - skip];
@@ -1046,12 +1038,12 @@ namespace SyncPilot
                 }
             }
             if (rq.Method == "POST" && !rq.Headers.ContainsKey("X-Sync-Pilot"))
-                return WebResponse_.Error(403, Ui.Get(TextId.BadRequest));
+                return WebResponse_.Error(403, L.T("Ungültige Anfrage."));
             if (rq.Method == "POST" && path == "/api/login") return Login(rq);
             if (rq.Method == "POST" && path == "/api/pair") return Pair(rq);
 
             string token = rq.Cookie("sp");
-            if (!WebAuth.Valid(token)) return WebResponse_.Error(401, Ui.Get(TextId.PleaseSignIn));
+            if (!WebAuth.Valid(token)) return WebResponse_.Error(401, L.T("Bitte anmelden."));
 
             if (rq.Method == "POST" && path == "/api/logout")
             {
@@ -1081,9 +1073,9 @@ namespace SyncPilot
             if (path.StartsWith("/api/jobs/"))
             {
                 string[] parts = path.Substring(10).Split('/');
-                if (parts.Length != 2) return WebResponse_.Error(404, Ui.Get(TextId.Unknown2));
+                if (parts.Length != 2) return WebResponse_.Error(404, L.T("Unbekannt."));
                 SyncJob job = Store.LoadJobs().FirstOrDefault(j => j.Id == parts[0]);
-                if (job == null) return WebResponse_.Error(404, Ui.Get(TextId.JobNotFound));
+                if (job == null) return WebResponse_.Error(404, L.T("Aufgabe nicht gefunden."));
                 RemoteRun run = RemoteRun.Get(job.Id, true);
                 Dictionary<string, object> body = ParseBody(rq);
                 switch (rq.Method + " " + parts[1])
@@ -1097,22 +1089,22 @@ namespace SyncPilot
                         // (sonst liefe ein Plan, der so nicht freigegeben wurde). Mit „rev“ nur den Stand, den das Handy zeigt.
                         lock (run)
                         {
-                            if (job.Disabled) return WebResponse_.Error(409, Ui.Get(TextId.JobIsDisabled));
-                            if (run.An == null) return WebResponse_.Error(409, Ui.Get(TextId.AnalyzeFirst));
+                            if (job.Disabled) return WebResponse_.Error(409, L.T("Die Aufgabe ist deaktiviert."));
+                            if (run.An == null) return WebResponse_.Error(409, L.T("Bitte zuerst analysieren."));
                             // die Analyse gehört zu genau diesem Stand der Aufgabe (z. B. Ordner); geändert = neu analysieren
-                            if (!run.Matches(job)) return WebResponse_.Error(409, Ui.Get(TextId.JobChangedReanalyze));
+                            if (!run.Matches(job)) return WebResponse_.Error(409, L.T("Die Aufgabe wurde seit der Analyse geändert – bitte neu analysieren."));
                             object rev;
                             bool hasRev = body.TryGetValue("rev", out rev) && rev is int && (int)rev >= 0;
                             if (hasRev && (int)rev != run.Version)
-                                return WebResponse_.Error(409, Ui.Get(TextId.ListChangedCheck));
+                                return WebResponse_.Error(409, L.T("Die Liste hat sich geändert – bitte noch einmal prüfen."));
                             if ((DateTime.UtcNow - run.AnalyzedAt).TotalMinutes > 15)
-                                return WebResponse_.Error(409, Ui.Get(TextId.AnalysisTooOld));
+                                return WebResponse_.Error(409, L.T("Die Analyse ist älter als 15 Minuten – bitte neu analysieren."));
                             string warn = Engine.SafetyCheck(run.An);
                             // „Trotzdem“ gilt nur für genau den Stand, zu dem die Warnung kam (rev aus der Warnung), sonst neu fragen
                             if (warn != null && (!Flag(body, "force") || !hasRev))
                             {
                                 Dictionary<string, object> d = new Dictionary<string, object>();
-                                d["confirm"] = Ui.Get(TextId.Attention) + ": " + warn + ". " + Ui.Get(TextId.SyncAnyway);
+                                d["confirm"] = L.T("Achtung") + ": " + warn + ". " + L.T("Trotzdem synchronisieren?");
                                 d["rev"] = run.Version;
                                 WebResponse_ r = WebResponse_.Json(d);
                                 r.Status = 409;
@@ -1128,7 +1120,7 @@ namespace SyncPilot
                         return Choose(job, run, body);
                 }
             }
-            return WebResponse_.Error(404, Ui.Get(TextId.Unknown2));
+            return WebResponse_.Error(404, L.T("Unbekannt."));
         }
 
         static WebResponse_ Static(string name, string type)
@@ -1139,7 +1131,7 @@ namespace SyncPilot
 
         static WebResponse_ Png(byte[] b)
         {
-            return b == null ? WebResponse_.Error(404, Ui.Get(TextId.ImageMissing)) : WebResponse_.Bytes("image/png", b);
+            return b == null ? WebResponse_.Error(404, L.T("Bild fehlt.")) : WebResponse_.Bytes("image/png", b);
         }
 
         static Dictionary<string, object> ParseBody(WebRequest_ rq)
@@ -1165,7 +1157,7 @@ namespace SyncPilot
             if (token == null)
             {
                 WebResponse_ e = WebResponse_.Error(wait > 0 ? 429 : 401,
-                    wait > 0 ? Ui.Get(TextId.TooManyAttemptsMin, Math.Max(1, (wait + 59) / 60)) : Ui.Get(TextId.WrongPassword));
+                    wait > 0 ? L.F("Zu viele Fehlversuche. Bitte in {0} Minute(n) erneut versuchen.", Math.Max(1, (wait + 59) / 60)) : L.T("Kennwort falsch."));
                 return e;
             }
             WebResponse_ r = WebResponse_.Json(new Dictionary<string, object>());
@@ -1181,7 +1173,7 @@ namespace SyncPilot
             int wait;
             string token = WebAuth.Pair(rq.Remote, code as string ?? "", out wait);
             if (token == null)
-                return WebResponse_.Error(wait > 0 ? 429 : 401, wait > 0 ? Ui.Get(TextId.TooManyAttempts) : Ui.Get(TextId.QrExpired));
+                return WebResponse_.Error(wait > 0 ? 429 : 401, wait > 0 ? L.T("Zu viele Fehlversuche. Bitte später erneut versuchen.") : L.T("Der QR-Code ist abgelaufen oder wurde schon benutzt. Bitte in Sync Pilot einen neuen anzeigen."));
             WebResponse_ r = WebResponse_.Json(new Dictionary<string, object>());
             r.ExtraHeaders.Add(WebAuth.CookieHeader(token, false));
             return r;
@@ -1231,7 +1223,7 @@ namespace SyncPilot
                 d["conn"] = Connections.Key(Connections.Of(j));
                 d["status"] = text;
                 d["kind"] = Kind(h);
-                d["last"] = h == null ? Ui.Get(TextId.Never) : Fmt.When(h.Start);
+                d["last"] = h == null ? L.T("Noch nie") : Fmt.When(h.Start);
                 d["busy"] = run != null && run.Busy;
                 d["phase"] = run == null ? "leer" : run.Phase;
                 d["running"] = Runner.IsRunning(j.Id); // z. B. Zeitplan, PC oder Gruppe
@@ -1258,7 +1250,7 @@ namespace SyncPilot
         {
             if (e == null) return "—";
             if (e.IsDir) return "";
-            return e.Mtime.ToLocalTime().ToString(Ui.Language == UiLanguage.EN ? "d MMM yy HH:mm" : "dd.MM.yy HH:mm", Ui.Culture);
+            return e.Mtime.ToLocalTime().ToString(L.English ? "d MMM yy HH:mm" : "dd.MM.yy HH:mm", L.Culture);
         }
 
         static WebResponse_ AnalysisJson(SyncJob job, RemoteRun run)
@@ -1287,7 +1279,7 @@ namespace SyncPilot
                 r["nameB"] = shown.SideName(false);
                 bool stale = plan && !run.Busy && !run.Matches(job);
                 r["stale"] = stale;
-                if (stale) r["status"] = Ui.Get(TextId.JobChangedReanalyze);
+                if (stale) r["status"] = L.T("Die Aufgabe wurde seit der Analyse geändert – bitte neu analysieren.");
                 if (plan)
                 {
                     r["filesA"] = an.FilesA;
@@ -1332,7 +1324,7 @@ namespace SyncPilot
         {
             lock (run)
             {
-                if (run.An == null || run.Busy) return WebResponse_.Error(409, Ui.Get(TextId.NotPossibleNow));
+                if (run.An == null || run.Busy) return WebResponse_.Error(409, L.T("Gerade nicht möglich."));
                 object action, items, rels;
                 body.TryGetValue("action", out action);
                 body.TryGetValue("items", out items);
@@ -1340,12 +1332,12 @@ namespace SyncPilot
                 string a = action as string ?? "";
                 System.Collections.IList idx = items as System.Collections.IList;
                 System.Collections.IList names = rels as System.Collections.IList;
-                if (idx == null || names == null || names.Count != idx.Count) return WebResponse_.Error(400, Ui.Get(TextId.NoEntriesChosen));
+                if (idx == null || names == null || names.Count != idx.Count) return WebResponse_.Error(400, L.T("Keine Einträge gewählt."));
                 // Erst alles prüfen (Stand und jeder Eintrag), dann alles auf einmal übernehmen: Eine abgelehnte Anfrage
                 // ändert nichts – sonst gälte eine frühere Bestätigung für einen halb geänderten Plan
                 object rev;
                 if (body.TryGetValue("rev", out rev) && rev is int && (int)rev >= 0 && (int)rev != run.Version)
-                    return WebResponse_.Error(409, Ui.Get(TextId.ListChangedSelect));
+                    return WebResponse_.Error(409, L.T("Die Liste hat sich geändert – bitte erneut auswählen."));
                 List<PlanItem> chosen = new List<PlanItem>();
                 for (int n = 0; n < idx.Count; n++)
                 {
@@ -1355,12 +1347,12 @@ namespace SyncPilot
                     if (i < 0 || i >= run.An.Actions.Count) continue;
                     PlanItem it = run.An.Actions[i];
                     string rel = it.IsDir ? it.Rel + "\\" : it.Rel;
-                    if (rel != names[n] as string) return WebResponse_.Error(409, Ui.Get(TextId.ListChangedSelect));
+                    if (rel != names[n] as string) return WebResponse_.Error(409, L.T("Die Liste hat sich geändert – bitte erneut auswählen."));
                     chosen.Add(it);
                 }
                 ActionKind kind = ActionKind.Keine;
                 bool proposal = a == "Vorschlag";
-                if (!proposal && !Enum.TryParse(a, out kind)) return WebResponse_.Error(400, Ui.Get(TextId.UnknownAction));
+                if (!proposal && !Enum.TryParse(a, out kind)) return WebResponse_.Error(400, L.T("Unbekannte Aktion."));
                 foreach (PlanItem it in chosen)
                 {
                     if (proposal) it.Choose(it.Proposed);
@@ -1410,18 +1402,18 @@ namespace SyncPilot
         static WebResponse_ Log(string key)
         {
             HistoryEntry h = Store.LoadHistory().FirstOrDefault(x => Key(x) == key);
-            if (h == null || string.IsNullOrEmpty(h.LogFile)) return WebResponse_.Error(404, Ui.Get(TextId.LogNotFound));
+            if (h == null || string.IsNullOrEmpty(h.LogFile)) return WebResponse_.Error(404, L.T("Protokoll nicht gefunden."));
             // nur Dateien aus dem Protokollordner ausliefern
             string full = Path.GetFullPath(h.LogFile);
             if (!full.StartsWith(Path.GetFullPath(Store.LogDir) + "\\", StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
-                return WebResponse_.Error(404, Ui.Get(TextId.LogNotFound));
+                return WebResponse_.Error(404, L.T("Protokoll nicht gefunden."));
             string text;
             using (FileStream fs = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             {
                 long start = Math.Max(0, fs.Length - 300 * 1024);
                 fs.Seek(start, SeekOrigin.Begin);
                 using (StreamReader sr = new StreamReader(fs, Encoding.UTF8)) text = sr.ReadToEnd();
-                if (start > 0) text = "… (" + Ui.Get(TextId.LogTruncated) + ")\n" + text;
+                if (start > 0) text = "… (" + L.T("gekürzt, nur das Ende") + ")\n" + text;
             }
             Dictionary<string, object> r = new Dictionary<string, object>();
             r["job"] = h.JobName;
@@ -1568,12 +1560,12 @@ namespace SyncPilot
                 }
                 catch (InvalidOperationException ex) { throw new SyncException(ex.Message); }
                 catch (FileNotFoundException ex) { throw new SyncException(ex.Message); }
-                catch (CryptographicException ex) { throw new SyncException(Ui.Get(TextId.CertUnreadable) + " " + ex.Message); }
-                if (c.NotAfter < DateTime.Now) throw new SyncException(Ui.Get(TextId.CertExpiredOn, Ui.Date(c.NotAfter)));
+                catch (CryptographicException ex) { throw new SyncException(L.T("Zertifikat nicht lesbar:") + " " + ex.Message); }
+                if (c.NotAfter < DateTime.Now) throw new SyncException(L.F("Das Zertifikat ist am {0} abgelaufen.", L.Date(c.NotAfter)));
             }
             else
             {
-                if (string.IsNullOrEmpty(name)) throw new SyncException(Ui.Get(TextId.ChooseCertDomain));
+                if (string.IsNullOrEmpty(name)) throw new SyncException(L.T("Bitte die Domain des Zertifikats angeben."));
                 c = null;
                 // Benutzer und Computer; "WebHosting" des Computers, weil win-acme Zertifikate oft dort ablegt
                 X509Store[] stores =
@@ -1598,7 +1590,7 @@ namespace SyncPilot
                     finally { store.Close(); }
                 }
                 if (c == null)
-                    throw new SyncException(Ui.Get(TextId.NoCertForName, Ui.Quote(name)));
+                    throw new SyncException(L.F("Kein gültiges Zertifikat mit privatem Schlüssel für {0} im Zertifikatspeicher gefunden.", L.Quote(name)));
             }
             try
             {
@@ -1606,11 +1598,11 @@ namespace SyncPilot
                 using (RSA rsa = c.GetRSAPrivateKey())
                     if (rsa == null)
                         using (ECDsa ec = c.GetECDsaPrivateKey())
-                            if (ec == null) throw new SyncException(Ui.Get(TextId.CertKeyTypeUnsupported));
+                            if (ec == null) throw new SyncException(L.T("Der Schlüsseltyp des Zertifikats wird nicht unterstützt."));
             }
             catch (CryptographicException)
             {
-                throw new SyncException(Ui.Get(TextId.NoKeyAccess));
+                throw new SyncException(L.T("Kein Zugriff auf den privaten Schlüssel. Liegt das Zertifikat beim Computer (z. B. von win-acme), in certlm.msc beim Zertifikat „Alle Aufgaben › Private Schlüssel verwalten …“ dem eigenen Benutzer Lesen erlauben – oder das Zertifikat als Datei angeben."));
             }
             catch (NotSupportedException) { }
             return c;

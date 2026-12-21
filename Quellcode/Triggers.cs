@@ -34,7 +34,7 @@ namespace SyncPilot
                 if (FtpUrl.IsRemote(path))
                 {
                     FtpUrl u = FtpUrl.Parse(path);
-                    return Port(u.Host, u.Port, 5000) ? null : Ui.Get(TextId.XNotReachableShort, u.Host);
+                    return Port(u.Host, u.Port, 5000) ? null : L.F("{0} nicht erreichbar", u.Host);
                 }
                 string r;
                 try { r = Paths.Resolve(path); }
@@ -43,11 +43,11 @@ namespace SyncPilot
                 if (share != null)
                 {
                     try { NetShare.Connect(r, user, pass); } catch { }
-                    return Directory.Exists(share) ? null : Ui.Get(TextId.XNotReachableShort, share);
+                    return Directory.Exists(share) ? null : L.F("{0} nicht erreichbar", share);
                 }
                 string root = Path.GetPathRoot(r);
                 if (string.IsNullOrEmpty(root)) return null;
-                return Directory.Exists(root) ? null : Ui.Get(TextId.DriveXUnavailable, root);
+                return Directory.Exists(root) ? null : L.F("Laufwerk {0} nicht verfügbar", root);
             }
             catch (Exception ex) { return ex.Message; }
         }
@@ -239,7 +239,7 @@ namespace SyncPilot
                     pending = false;
                     where = pendingWhere;
                 }
-            if (where != null) Run(Ui.Get(TextId.ChangeInX, where), where);
+            if (where != null) Run(L.F("Änderung in {0}", where), where);
             if (stop) return;
 
             // 2. Trigger-Datei: existiert sie, löschen und starten
@@ -255,7 +255,7 @@ namespace SyncPilot
                     {
                         try { File.Delete(f); }
                         catch { blockedStamp = stamp; }
-                        Run(Ui.Get(TextId.TriggerFile) + " " + Path.GetFileName(f));
+                        Run(L.T("Trigger-Datei") + " " + Path.GetFileName(f));
                     }
                 }
             }
@@ -270,7 +270,7 @@ namespace SyncPilot
                 {
                     // Wartezeit vor dem Abgleich (z. B. bis das Laufwerk fertig eingebunden ist)
                     if (job.AvailDelay > 0 && wake.WaitOne(job.AvailDelay * 1000) && stop) return;
-                    if (!stop) Run(Ui.Get(TextId.XIsAvailable, became));
+                    if (!stop) Run(L.F("{0} ist verfügbar", became));
                 }
             }
         }
@@ -298,7 +298,7 @@ namespace SyncPilot
                     Triggers.LastAvail[key] = now;
                 }
                 if (now && !before && became == null)
-                    became = Ui.Get(i == 0 ? TextId.FolderX : i == 1 ? TextId.ComputerX : TextId.DriveX, v);
+                    became = L.F(i == 0 ? "Ordner {0}" : i == 1 ? "Computer {0}" : "Laufwerk {0}", v);
             }
             return became;
         }
@@ -316,7 +316,7 @@ namespace SyncPilot
             w.IncludeSubdirectories = true;
             w.InternalBufferSize = 64 * 1024;
             w.NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size;
-            string where = Ui.Get(i == 0 ? TextId.FolderA : TextId.FolderB);
+            string where = L.T(i == 0 ? "Ordner A" : "Ordner B");
             FileSystemEventHandler h = delegate { Changed(where); };
             w.Changed += h;
             w.Created += h;
@@ -354,7 +354,7 @@ namespace SyncPilot
                 // eigene Änderungen beim Abgleich nicht als neuen Anlass werten
                 if (Running || DateTime.UtcNow < ignoreUntil) return;
                 if (!pending) pendingWhere = where;
-                else if (pendingWhere != where) pendingWhere = Ui.Get(TextId.FoldersAandB);
+                else if (pendingWhere != where) pendingWhere = L.T("Ordner A und B");
                 pending = true;
                 lastChange = DateTime.UtcNow;
             }
@@ -369,7 +369,7 @@ namespace SyncPilot
                 // läuft gerade (Oberfläche, Handy, Zeitplan) oder Update beginnt: danach erneut versuchen
                 lock (changeLock)
                 {
-                    if (!pending) pendingWhere = changeWhere ?? Ui.Get(TextId.FolderA);
+                    if (!pending) pendingWhere = changeWhere ?? L.T("Ordner A");
                     pending = true;
                     lastChange = DateTime.UtcNow;
                 }
@@ -390,7 +390,7 @@ namespace SyncPilot
                 {
                     lock (changeLock)
                     {
-                        string deferred = " (" + Ui.Get(TextId.DeferredWord) + ")";
+                        string deferred = " (" + L.T("zurückgestellt") + ")";
                         if (deferredReason == null) deferredReason = reason.EndsWith(deferred) ? reason : reason + deferred;
                         deferUntil = next;
                     }

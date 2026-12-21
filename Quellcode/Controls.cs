@@ -41,7 +41,7 @@ namespace SyncPilot
             Cursor = Cursors.Hand;
             Height = Theme.P(kind == BtnKind.Nav ? 40 : 36);
             FitWidth();
-            if (string.IsNullOrEmpty(text) && !string.IsNullOrEmpty(glyph)) AccessibleName = Ui.Get(TextId.ButtonWord);
+            if (string.IsNullOrEmpty(text) && !string.IsNullOrEmpty(glyph)) AccessibleName = L.T("Schaltfläche");
         }
 
         public void FitWidth()

@@ -27,7 +27,7 @@ namespace SyncPilot
         [XmlAttribute("Tage")] public int Days = 127;
         [XmlAttribute("Uhrzeit")] public string At = "22:00";
 
-        public static string[] DayShort { get { return Ui.Get(TextId.DayShortList).Split(','); } }
+        public static string[] DayShort { get { return L.T("Mo,Di,Mi,Do,Fr,Sa,So").Split(','); } }
 
         public TimeSlot() { }
         public TimeSlot(int days, string at) { Days = days; At = at; }
@@ -43,8 +43,8 @@ namespace SyncPilot
         public static string DaysText(int days)
         {
             days &= 127;
-            if (days == 127) return Ui.Get(TextId.Daily);
-            if (days == 31) return Ui.Get(TextId.MonFri);
+            if (days == 127) return L.T("Täglich");
+            if (days == 31) return L.T("Mo–Fr");
             if (days == 96) return DayShort[5] + ", " + DayShort[6];
             // zusammenhängende Folge von mindestens drei Tagen als Bereich
             List<int> on = new List<int>();
@@ -267,14 +267,14 @@ namespace SyncPilot
             if (p.Length > 0 && !list.Exists(x => string.Equals(x, p, StringComparison.OrdinalIgnoreCase))) list.Add(p);
         }
 
-        public string ModeText { get { return Sides(Ui.Get(ModeId)); } }
+        public string ModeText { get { return Sides(L.T(ModeId)); } }
 
         /// <summary>Wie ModeText, aber immer deutsch (für das Protokoll).</summary>
-        public string ModeTextDe { get { return Sides(Ui.German(ModeId)); } }
+        public string ModeTextDe { get { return Sides(L.De(ModeId)); } }
 
-        TextId ModeId
+        string ModeId
         {
-            get { return Mode == SyncMode.Sichern ? TextId.ModeTextBackup : Mode == SyncMode.Spiegeln ? TextId.ModeTextMirror : TextId.ModeTextSync; }
+            get { return Mode == SyncMode.Sichern ? "Sichern A → B" : Mode == SyncMode.Spiegeln ? "Spiegeln A → B" : "Abgleichen A ⇄ B"; }
         }
 
         /// <summary>Bezeichnung von Ordner A bzw. B: eigener Name oder "A"/"B".</summary>
@@ -357,7 +357,7 @@ namespace SyncPilot
         public string SideTitle(bool a)
         {
             string n = a ? NameA : NameB;
-            return string.IsNullOrWhiteSpace(n) ? Ui.Get(a ? TextId.FolderA : TextId.FolderB) : n.Trim();
+            return string.IsNullOrWhiteSpace(n) ? L.T(a ? "Ordner A" : "Ordner B") : n.Trim();
         }
 
         static readonly System.Text.RegularExpressions.Regex SideWord = new System.Text.RegularExpressions.Regex(@"(?<![\w\\:])([AB])(?![\w:])");
@@ -381,8 +381,8 @@ namespace SyncPilot
 
         public static string IntervalText(int minutes)
         {
-            if (minutes % 60 == 0) return minutes == 60 ? Ui.Get(TextId.Hourly) : Ui.Get(TextId.EveryXHours, minutes / 60);
-            return Ui.Get(TextId.EveryXMinutes, minutes);
+            if (minutes % 60 == 0) return minutes == 60 ? L.T("Stündlich") : L.F("Alle {0} Stunden", minutes / 60);
+            return L.F("Alle {0} Minuten", minutes);
         }
 
         public string ScheduleText
@@ -392,19 +392,19 @@ namespace SyncPilot
                 List<string> parts = new List<string>();
                 switch (Schedule)
                 {
-                    case ScheduleKind.Taeglich: parts.Add(Ui.Get(TextId.Daily) + " " + ScheduleTime); break;
-                    case ScheduleKind.Stuendlich: parts.Add(Ui.Get(TextId.Hourly)); break;
-                    case ScheduleKind.BeiAnmeldung: parts.Add(Ui.Get(TextId.AtSignIn)); break;
+                    case ScheduleKind.Taeglich: parts.Add(L.T("Täglich") + " " + ScheduleTime); break;
+                    case ScheduleKind.Stuendlich: parts.Add(L.T("Stündlich")); break;
+                    case ScheduleKind.BeiAnmeldung: parts.Add(L.T("Bei Anmeldung")); break;
                     case ScheduleKind.Intervall: parts.Add(IntervalText(IntervalMinutes)); break;
                     case ScheduleKind.Uhrzeiten:
                         if (Times == null || Times.Count == 0) break;
-                        parts.Add(Times.Count == 1 ? Times[0].ToString() : Ui.Get(TextId.XFixedTimes, Times.Count));
+                        parts.Add(Times.Count == 1 ? Times[0].ToString() : L.F("{0} feste Uhrzeiten", Times.Count));
                         break;
                 }
-                if (WatchA || WatchB) parts.Add(Ui.Get(TextId.OnChange));
-                if (!string.IsNullOrWhiteSpace(TriggerFile)) parts.Add(Ui.Get(TextId.TriggerFile));
-                if (HasAvail) parts.Add(Ui.Get(TextId.WhenAvailableShort));
-                return parts.Count == 0 ? Ui.Get(TextId.SchedManual) : string.Join(" · ", parts.ToArray());
+                if (WatchA || WatchB) parts.Add(L.T("Bei Änderung"));
+                if (!string.IsNullOrWhiteSpace(TriggerFile)) parts.Add(L.T("Trigger-Datei"));
+                if (HasAvail) parts.Add(L.T("Wenn verfügbar"));
+                return parts.Count == 0 ? L.T("Nur manuell") : string.Join(" · ", parts.ToArray());
             }
         }
     }
@@ -554,7 +554,7 @@ namespace SyncPilot
                 {
                     try { own = m.WaitOne(10000); }
                     catch (AbandonedMutexException) { own = true; }
-                    if (!own) throw new IOException(Ui.Get(TextId.DataLocked));
+                    if (!own) throw new IOException(L.T("Die Datendateien sind gerade gesperrt. Bitte später erneut versuchen."));
                     a();
                 }
                 finally
@@ -651,11 +651,11 @@ namespace SyncPilot
         {
             // einmal öffnen, Grenze beim Lesen (SafeIo); geprüft und übernommen wird genau dieser Inhalt
             byte[] data = SafeIo.ReadBytes(file, 16 * 1024 * 1024);
-            if (data == null) throw new InvalidDataException(Ui.Get(TextId.FileTooLarge));
+            if (data == null) throw new InvalidDataException(L.T("Die Datei ist zu groß."));
             JobFile jf;
             using (MemoryStream ms = new MemoryStream(data)) jf = (JobFile)new XmlSerializer(typeof(JobFile)).Deserialize(ms);
             List<SyncJob> list = (jf != null ? jf.Jobs : null) ?? new List<SyncJob>();
-            if (list.Count > 5000) throw new InvalidDataException(Ui.Get(TextId.FileTooManyJobs));
+            if (list.Count > 5000) throw new InvalidDataException(L.T("Die Datei enthält zu viele Aufgaben."));
             list.RemoveAll(j => j == null);
             // doppelte Kennungen schon vor der Vorschau ablehnen; die Kennung wird Teil von Dateinamen (Abgleichstand,
             // geplante Aufgabe) und kommt deshalb nur in der erwarteten Form an (32 Hex-Zeichen), sonst neu vergeben
@@ -663,7 +663,7 @@ namespace SyncPilot
             foreach (SyncJob j in list)
             {
                 if (string.IsNullOrEmpty(j.Id)) continue;
-                if (!seen.Add(j.Id)) throw new InvalidDataException(Ui.Get(TextId.FileDuplicateIds));
+                if (!seen.Add(j.Id)) throw new InvalidDataException(L.T("Die Datei enthält mehrere Aufgaben mit derselben Kennung."));
             }
             foreach (SyncJob j in list)
             {
@@ -777,17 +777,17 @@ namespace SyncPilot
         public static string When(DateTime t)
         {
             DateTime today = DateTime.Today;
-            if (t.Date == today) return Ui.Get(TextId.TodayX, t.ToString("HH:mm"));
-            if (t.Date == today.AddDays(-1)) return Ui.Get(TextId.YesterdayX, t.ToString("HH:mm"));
-            return Ui.Date(t) + ", " + t.ToString("HH:mm");
+            if (t.Date == today) return L.F("Heute, {0}", t.ToString("HH:mm"));
+            if (t.Date == today.AddDays(-1)) return L.F("Gestern, {0}", t.ToString("HH:mm"));
+            return L.Date(t) + ", " + t.ToString("HH:mm");
         }
 
         public static string Duration(double seconds)
         {
-            if (seconds < 60) return Ui.Get(TextId.DurSec, seconds.ToString("0.0", Ui.Culture));
+            if (seconds < 60) return L.F("{0} Sek.", seconds.ToString("0.0", L.Culture));
             TimeSpan ts = TimeSpan.FromSeconds(seconds);
-            if (ts.TotalHours < 1) return Ui.Get(TextId.DurMinSec, (int)ts.TotalMinutes, ts.Seconds);
-            return Ui.Get(TextId.DurHourMin, (int)ts.TotalHours, ts.Minutes);
+            if (ts.TotalHours < 1) return L.F("{0} Min. {1} Sek.", (int)ts.TotalMinutes, ts.Seconds);
+            return L.F("{0} Std. {1} Min.", (int)ts.TotalHours, ts.Minutes);
         }
 
         public static string SafeFileName(string s)

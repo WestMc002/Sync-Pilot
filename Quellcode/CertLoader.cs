@@ -39,17 +39,17 @@ namespace SyncPilot
         /// <summary>Zertifikat mit privatem Schlüssel laden. keyFile leer: Schlüssel steht in der Zertifikatsdatei (oder .pfx).</summary>
         public static X509Certificate2 Load(string certFile, string keyFile, string password, string keyName = KeyName)
         {
-            if (string.IsNullOrEmpty(certFile)) throw new InvalidOperationException(Ui.Get(TextId.ChooseCertFile));
-            if (!File.Exists(certFile)) throw new FileNotFoundException(Ui.Get(TextId.CertFileNotFound) + " " + certFile);
+            if (string.IsNullOrEmpty(certFile)) throw new InvalidOperationException(L.T("Bitte eine Zertifikatsdatei auswählen."));
+            if (!File.Exists(certFile)) throw new FileNotFoundException(L.T("Die Zertifikatsdatei wurde nicht gefunden:") + " " + certFile);
             X509Certificate2 cert;
             var chain = new List<X509Certificate2>();
             if (IsPfx(certFile))
             {
                 var all = new X509Certificate2Collection();
                 try { all.Import(File.ReadAllBytes(certFile), password ?? "", X509KeyStorageFlags.UserKeySet); }
-                catch (CryptographicException ex) { throw new InvalidOperationException(Ui.Get(TextId.CertOpenFailed, ex.Message.Trim())); }
+                catch (CryptographicException ex) { throw new InvalidOperationException(L.F("Die Datei lässt sich nicht öffnen – Kennwort falsch? ({0})", ex.Message.Trim())); }
                 cert = all.Cast<X509Certificate2>().FirstOrDefault(c => c.HasPrivateKey);
-                if (cert == null) throw new InvalidOperationException(Ui.Get(TextId.NoPrivateKeyInFile));
+                if (cert == null) throw new InvalidOperationException(L.T("In der Datei ist kein privater Schlüssel enthalten."));
                 chain.AddRange(all.Cast<X509Certificate2>().Where(c => c != cert));
             }
             else
@@ -67,11 +67,11 @@ namespace SyncPilot
                 string keyText = null;
                 if (!string.IsNullOrEmpty(keyFile))
                 {
-                    if (!File.Exists(keyFile)) throw new FileNotFoundException(Ui.Get(TextId.KeyFileNotFound) + " " + keyFile);
+                    if (!File.Exists(keyFile)) throw new FileNotFoundException(L.T("Die Schlüsseldatei wurde nicht gefunden:") + " " + keyFile);
                     keyText = File.ReadAllText(keyFile, Encoding.ASCII);
                 }
                 else if (text.Contains("PRIVATE KEY-----")) keyText = text;
-                if (keyText == null) throw new InvalidOperationException(Ui.Get(TextId.ChooseKeyFile));
+                if (keyText == null) throw new InvalidOperationException(L.T("Bitte die Datei mit dem privaten Schlüssel (.key bzw. privkey.pem) auswählen."));
                 cert = AttachKey(cert, keyText, keyName);
             }
 
@@ -132,7 +132,7 @@ namespace SyncPilot
         {
             var names = DnsNames(cert);
             string who = names.Count > 0 ? string.Join(", ", names.Take(3)) : cert.Subject;
-            return who + " · " + Ui.Get(TextId.ValidUntilX, Ui.Date(cert.NotAfter));
+            return who + " · " + L.F("gültig bis {0}", L.Date(cert.NotAfter));
         }
 
         // ------------------------------------------------------------------ PEM
@@ -149,7 +149,7 @@ namespace SyncPilot
         private static X509Certificate2 AttachKey(X509Certificate2 cert, string keyText, string keyName)
         {
             if (keyText.Contains("BEGIN ENCRYPTED PRIVATE KEY") || keyText.Contains("Proc-Type: 4,ENCRYPTED"))
-                throw new InvalidOperationException(Ui.Get(TextId.KeyEncrypted));
+                throw new InvalidOperationException(L.T("Der private Schlüssel ist mit einem Kennwort verschlüsselt. Bitte einen unverschlüsselten Schlüssel oder eine .pfx-Datei mit Kennwort verwenden."));
             byte[] pkcs8;
             var p8 = Blocks(keyText, "PRIVATE KEY");
             var rsa = Blocks(keyText, "RSA PRIVATE KEY");
@@ -158,7 +158,7 @@ namespace SyncPilot
             if (p8.Count > 0) pkcs8 = isEc ? EcPkcs8(cert, Pkcs8Inner(p8[0])) : p8[0];
             else if (rsa.Count > 0) pkcs8 = RsaPkcs8(rsa[0]);
             else if (ec.Count > 0) pkcs8 = EcPkcs8(cert, ec[0]);
-            else throw new InvalidOperationException(Ui.Get(TextId.NoKeyInKeyFile));
+            else throw new InvalidOperationException(L.T("In der Schlüsseldatei wurde kein privater Schlüssel gefunden."));
 
             using (var key = ImportPersisted(pkcs8, keyName))
             {
@@ -170,7 +170,7 @@ namespace SyncPilot
                 }
                 catch (ArgumentException)
                 {
-                    throw new InvalidOperationException(Ui.Get(TextId.CertKeyMismatch));
+                    throw new InvalidOperationException(L.T("Zertifikat und privater Schlüssel passen nicht zusammen."));
                 }
             }
         }
@@ -271,7 +271,7 @@ namespace SyncPilot
                 Marshal.StructureToPtr(b, buffer, false);
                 var desc = new NCryptBufferDesc { ulVersion = 0, cBuffers = 1, pBuffers = buffer };
                 hr = NCryptImportKey(provider, IntPtr.Zero, "PKCS8_PRIVATEKEY", ref desc, out key, pkcs8, pkcs8.Length, NCRYPT_OVERWRITE_KEY_FLAG | NCRYPT_SILENT_FLAG);
-                if (hr != 0) throw new InvalidOperationException(Ui.Get(TextId.KeyImportFailed, hr.ToString("X8")));
+                if (hr != 0) throw new InvalidOperationException(L.F("Der private Schlüssel konnte nicht übernommen werden (Fehler 0x{0}).", hr.ToString("X8")));
             }
             finally
             {
@@ -369,18 +369,18 @@ namespace SyncPilot
 
         private void Header(int tag, out int start, out int len)
         {
-            if (_pos >= _end || _data[_pos] != tag) throw new InvalidOperationException(Ui.Get(TextId.KeyUnexpected));
+            if (_pos >= _end || _data[_pos] != tag) throw new InvalidOperationException(L.T("Unerwarteter Aufbau des Schlüssels."));
             _pos++;
             int b = _data[_pos++];
             if (b < 0x80) len = b;
             else
             {
                 int n = b & 0x7F;
-                if (n < 1 || n > 3) throw new InvalidOperationException(Ui.Get(TextId.KeyUnexpected));
+                if (n < 1 || n > 3) throw new InvalidOperationException(L.T("Unerwarteter Aufbau des Schlüssels."));
                 len = 0;
                 for (int i = 0; i < n; i++) len = (len << 8) | _data[_pos++];
             }
-            if (_pos + len > _end) throw new InvalidOperationException(Ui.Get(TextId.KeyUnexpected));
+            if (_pos + len > _end) throw new InvalidOperationException(L.T("Unerwarteter Aufbau des Schlüssels."));
             start = _pos;
             _pos += len;
         }

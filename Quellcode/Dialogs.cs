@@ -163,11 +163,11 @@ namespace SyncPilot
             string[] labels; DialogResult[] results;
             switch (buttons)
             {
-                case MessageBoxButtons.OKCancel: labels = new[] { Ui.Get(TextId.Ok), Ui.Get(TextId.Cancel) }; results = new[] { DialogResult.OK, DialogResult.Cancel }; break;
-                case MessageBoxButtons.YesNo: labels = new[] { Ui.Get(TextId.Yes), Ui.Get(TextId.No) }; results = new[] { DialogResult.Yes, DialogResult.No }; break;
-                case MessageBoxButtons.YesNoCancel: labels = new[] { Ui.Get(TextId.Yes), Ui.Get(TextId.No), Ui.Get(TextId.Cancel) }; results = new[] { DialogResult.Yes, DialogResult.No, DialogResult.Cancel }; break;
-                case MessageBoxButtons.RetryCancel: labels = new[] { Ui.Get(TextId.Retry), Ui.Get(TextId.Cancel) }; results = new[] { DialogResult.Retry, DialogResult.Cancel }; break;
-                default: labels = new[] { Ui.Get(TextId.Ok) }; results = new[] { DialogResult.OK }; break;
+                case MessageBoxButtons.OKCancel: labels = new[] { L.T("OK"), L.T("Abbrechen") }; results = new[] { DialogResult.OK, DialogResult.Cancel }; break;
+                case MessageBoxButtons.YesNo: labels = new[] { L.T("Ja"), L.T("Nein") }; results = new[] { DialogResult.Yes, DialogResult.No }; break;
+                case MessageBoxButtons.YesNoCancel: labels = new[] { L.T("Ja"), L.T("Nein"), L.T("Abbrechen") }; results = new[] { DialogResult.Yes, DialogResult.No, DialogResult.Cancel }; break;
+                case MessageBoxButtons.RetryCancel: labels = new[] { L.T("Wiederholen"), L.T("Abbrechen") }; results = new[] { DialogResult.Retry, DialogResult.Cancel }; break;
+                default: labels = new[] { L.T("OK") }; results = new[] { DialogResult.OK }; break;
             }
             int defIndex = def == MessageBoxDefaultButton.Button3 ? 2 : def == MessageBoxDefaultButton.Button2 ? 1 : 0;
             if (customLabels != null)
@@ -202,7 +202,7 @@ namespace SyncPilot
             Shown += delegate { Activate(); btns[defIndex].Focus(); };
         }
 
-        /// <summary>Schließen mit X bzw. Esc: bei Ja/Nein als Ui.Get(TextId.No) werten (wie bei Windows).</summary>
+        /// <summary>Schließen mit X bzw. Esc: bei Ja/Nein als L.T("Nein") werten (wie bei Windows).</summary>
         public DialogResult Map(DialogResult r)
         {
             if (r == DialogResult.Cancel || r == DialogResult.None)

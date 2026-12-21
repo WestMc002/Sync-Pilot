@@ -48,7 +48,7 @@ namespace SyncPilot
             bool shots = args.Any(x => x.Equals("--screenshots", StringComparison.OrdinalIgnoreCase));
             if (!shots) Store.Migrate();
             // Sprache der Oberfläche (Screenshots für GitHub immer deutsch)
-            Ui.Language = shots ? UiLanguage.DE : Ui.ParseLanguage(AppSettings.Current.Language);
+            L.Set(shots ? "de" : AppSettings.Current.Language);
             bool explorer = false, startSync = false;
             if (args.Length > 0)
             {

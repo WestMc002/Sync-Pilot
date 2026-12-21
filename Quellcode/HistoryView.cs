@@ -71,10 +71,10 @@ namespace SyncPilot
 
         public HistoryView(MainForm main) : base(main)
         {
-            title = Ui.Label(Ui.Get(TextId.NavHistory), Theme.H1, Theme.Text, Theme.Bg);
-            subtitle = Ui.Label(Ui.Get(TextId.HistorySubtitle), Theme.Body, Theme.TextDim, Theme.Bg);
-            btnFolder = new FlatButton(Ui.Get(TextId.LogFolder), Theme.GFolder, BtnKind.Secondary);
-            btnClear = new FlatButton(Ui.Get(TextId.ClearHistory), null, BtnKind.Subtle);
+            title = Ui.Label(L.T("Verlauf"), Theme.H1, Theme.Text, Theme.Bg);
+            subtitle = Ui.Label(L.T("Alle Läufe mit Ergebnis – Doppelklick zeigt das Protokoll"), Theme.Body, Theme.TextDim, Theme.Bg);
+            btnFolder = new FlatButton(L.T("Protokollordner"), Theme.GFolder, BtnKind.Secondary);
+            btnClear = new FlatButton(L.T("Verlauf leeren"), null, BtnKind.Subtle);
             btnFolder.Click += delegate
             {
                 Directory.CreateDirectory(Store.LogDir);
@@ -82,7 +82,7 @@ namespace SyncPilot
             };
             btnClear.Click += delegate
             {
-                if (MessageBox.Show(Ui.Get(TextId.ClearHistoryAsk), "Sync Pilot",
+                if (MessageBox.Show(L.T("Den Verlauf leeren? Die Protokolldateien bleiben erhalten."), "Sync Pilot",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 try { Store.ClearHistory(); } catch (Exception ex) { MessageBox.Show(ex.Message, "Sync Pilot"); }
                 Reload();
@@ -92,15 +92,15 @@ namespace SyncPilot
             list = new ThemedListView();
             // Zeitpunkt mit Uhr-Symbol bei Läufen per Zeitplan/Ereignis (wie "Zuletzt" in der Aufgabenliste);
             // die frühere Spalte "Start" (Zeitplan/Manuell) entfällt dafür, damit keine waagrechte Leiste entsteht
-            list.Columns.Add(Ui.Get(TextId.ColWhen), Theme.P(170));
-            list.Columns.Add(Ui.Get(TextId.SecFolders), Theme.P(220));
-            list.Columns.Add(Ui.Get(TextId.JobLabel), Theme.P(170));
-            list.Columns.Add(Ui.Get(TextId.ResultWord), Theme.P(120));
-            list.Columns.Add(Ui.Get(TextId.CopiedWord), Theme.P(76), HorizontalAlignment.Right);
-            list.Columns.Add(Ui.Get(TextId.DeletedWord), Theme.P(82), HorizontalAlignment.Right);
-            list.Columns.Add(Ui.Get(TextId.ConflictsWord), Theme.P(86), HorizontalAlignment.Right);
-            list.Columns.Add(Ui.Get(TextId.ErrorsWord), Theme.P(74), HorizontalAlignment.Right);
-            list.Columns.Add(Ui.Get(TextId.ColDuration), Theme.P(120), HorizontalAlignment.Right); // Platz für „12 Min. 52 Sek.“
+            list.Columns.Add(L.T("Zeitpunkt"), Theme.P(170));
+            list.Columns.Add(L.T("Ordner", "Mehrzahl"), Theme.P(220));
+            list.Columns.Add(L.T("Aufgabe"), Theme.P(170));
+            list.Columns.Add(L.T("Ergebnis"), Theme.P(120));
+            list.Columns.Add(L.T("Kopiert"), Theme.P(76), HorizontalAlignment.Right);
+            list.Columns.Add(L.T("Gelöscht"), Theme.P(82), HorizontalAlignment.Right);
+            list.Columns.Add(L.T("Konflikte"), Theme.P(86), HorizontalAlignment.Right);
+            list.Columns.Add(L.T("Fehler", "Mehrzahl"), Theme.P(74), HorizontalAlignment.Right);
+            list.Columns.Add(L.T("Dauer"), Theme.P(120), HorizontalAlignment.Right); // Platz für „12 Min. 52 Sek.“
             list.FillColumn = 1;   // Ordner bekommt die restliche Breite, keine waagrechte Bildlaufleiste
             list.FillMin = 200;
             // Ordner: beim Darüberfahren die vollständigen Pfade
@@ -110,7 +110,7 @@ namespace SyncPilot
                 if (col == 0)
                 {
                     HistoryEntry he = list.Items[row].Tag as HistoryEntry;
-                    return he == null ? null : (he.Scheduled ? Ui.Get(TextId.StartedScheduled) : Ui.Get(TextId.StartedManually));
+                    return he == null ? null : (he.Scheduled ? L.T("Per Zeitplan oder Ereignis gestartet") : L.T("Von Hand gestartet"));
                 }
                 if (col != 1) return null;
                 SyncJob j = JobOf(list.Items[row].Tag as HistoryEntry);
@@ -132,7 +132,7 @@ namespace SyncPilot
             listCard.Controls.Add(list);
             listCard.HostList(list);
 
-            empty = Ui.WrapLabel(Ui.Get(TextId.NoRunsYet), Theme.Body, Theme.TextDim, Theme.Surface);
+            empty = Ui.WrapLabel(L.T("Noch keine Läufe."), Theme.Body, Theme.TextDim, Theme.Surface);
             empty.TextAlign = ContentAlignment.MiddleCenter;
             listCard.Controls.Add(empty);
             empty.BringToFront();
@@ -229,18 +229,18 @@ namespace SyncPilot
             SyncJob job = Main.Jobs.FirstOrDefault(j => j.Id == h.JobId);
             ModernMenuBuilder mb = new ModernMenuBuilder(this);
             ContextMenuStrip m = mb.CreateMenu();
-            GlyphMenuItem open = mb.Item(Ui.Get(TextId.ShowLog), '\uE8A5', delegate { Main.ShowLog(h, true); });
+            GlyphMenuItem open = mb.Item(L.T("Protokoll anzeigen"), '\uE8A5', delegate { Main.ShowLog(h, true); });
             open.Enabled = hasLog;
-            GlyphMenuItem text = mb.Item(Ui.Get(TextId.OpenAsText), MenuHelper.Document, delegate { Ui.Open(h.LogFile); });
+            GlyphMenuItem text = mb.Item(L.T("Als Text öffnen"), MenuHelper.Document, delegate { Ui.Open(h.LogFile); });
             text.Enabled = hasLog;
-            GlyphMenuItem show = mb.Item(Ui.Get(TextId.ShowLogInFolder), MenuHelper.Folder, delegate { Ui.Explore(h.LogFile, true); });
+            GlyphMenuItem show = mb.Item(L.T("Protokoll im Ordner anzeigen"), MenuHelper.Folder, delegate { Ui.Explore(h.LogFile, true); });
             show.Enabled = hasLog;
             m.Items.Add(open);
             m.Items.Add(text);
             m.Items.Add(show);
             m.Items.Add(new ToolStripSeparator());
-            GlyphMenuItem an = mb.Item(Ui.Get(TextId.AnalyzeJob), '\uE721', delegate { Main.ShowAnalysis(job, false); });
-            GlyphMenuItem ed = mb.Item(Ui.Get(TextId.EditJob), '\uE70F', delegate { Main.ShowEdit(job); });
+            GlyphMenuItem an = mb.Item(L.T("Aufgabe analysieren"), '\uE721', delegate { Main.ShowAnalysis(job, false); });
+            GlyphMenuItem ed = mb.Item(L.T("Aufgabe bearbeiten"), '\uE70F', delegate { Main.ShowEdit(job); });
             an.Enabled = ed.Enabled = job != null;
             m.Items.Add(an);
             m.Items.Add(ed);
@@ -254,7 +254,7 @@ namespace SyncPilot
             if (h == null) return;
             if (string.IsNullOrEmpty(h.LogFile) || !File.Exists(h.LogFile))
             {
-                MessageBox.Show(Ui.Get(TextId.NoLogFile), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(L.T("Zu diesem Lauf gibt es keine Protokolldatei mehr."), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             Main.ShowLog(h, true);

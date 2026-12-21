@@ -17,18 +17,46 @@ namespace SyncPilot
     {
         public const int Name = 0, Folders = 1, Status = 2, Last = 3;
 
-        /// <summary>x-Position und Breite der Spalten: Symbol, Name, Ordner, Status, Zuletzt, Aktionen.</summary>
+        /// <summary>
+        /// x-Position und Breite der Spalten: Symbol, Name, Ordner, Status, Zuletzt, Aktionen. Der Name hat eine
+        /// Mindestbreite (Regel „Listen in Karten“ › Mindestbreite für den Namen): bei Platzmangel zuerst die Spalte
+        /// „Ordner“ schmaler (zuletzt ganz ausgeblendet, Breite 0), dann Status und Zuletzt; der Spaltenkopf rechnet
+        /// mit derselben Aufteilung und wandert mit.
+        /// </summary>
         public static void Compute(int width, out Rectangle icon, out Rectangle name, out Rectangle folders,
                                    out Rectangle status, out Rectangle last, out Rectangle actions, int height)
         {
             int pad = Theme.P(12), gap = Theme.P(12);
             int iw = Theme.P(28), sw = Theme.P(150), lw = Theme.P(150), aw = Theme.P(76);
-            int flex = Math.Max(Theme.P(120), width - 2 * pad - iw - sw - lw - aw - 5 * gap);
-            int nw = flex * 55 / 100, fw = flex - nw;
+            int nameMin = Theme.P(160), folderMin = Theme.P(90), swMin = Theme.P(100), lwMin = Theme.P(112);
+            int avail = width - 2 * pad - iw - aw - 5 * gap;
+            int flex = avail - sw - lw;
+            int nw, fw;
+            if (flex >= nameMin + folderMin)
+            {
+                nw = Math.Max(nameMin, flex * 55 / 100);
+                if (flex - nw < folderMin) nw = flex - folderMin;
+                fw = flex - nw;
+            }
+            else
+            {
+                // 1. Ordner bis zur Mindestbreite, 2. Status und Zuletzt schmaler, 3. Ordner ausblenden
+                int need = nameMin + folderMin - flex;
+                int cut = Math.Min(need, (sw - swMin) + (lw - lwMin));
+                int cs = Math.Min(sw - swMin, cut / 2);
+                int cl = Math.Min(lw - lwMin, cut - cs);
+                cs = Math.Min(sw - swMin, cut - cl);
+                sw -= cs; lw -= cl;
+                flex = avail - sw - lw;
+                if (flex >= nameMin + folderMin) { nw = flex - folderMin; fw = folderMin; }
+                else if (flex - nameMin >= Theme.P(48)) { nw = nameMin; fw = flex - nameMin; }
+                else { nw = Math.Max(Theme.P(40), flex + gap); fw = 0; }
+            }
             int x = pad;
             icon = new Rectangle(x, 0, iw, height); x += iw + gap;
             name = new Rectangle(x, 0, nw, height); x += nw + gap;
-            folders = new Rectangle(x, 0, fw, height); x += fw + gap;
+            if (fw > 0) { folders = new Rectangle(x, 0, fw, height); x += fw + gap; }
+            else folders = new Rectangle(x, 0, 0, height);
             status = new Rectangle(x, 0, sw, height); x += sw + gap;
             last = new Rectangle(x, 0, lw, height); x += lw + gap;
             actions = new Rectangle(x, 0, aw, height);
@@ -39,7 +67,7 @@ namespace SyncPilot
     public class TaskListHeader : Control
     {
         readonly TasksView owner;
-        static string[] Titles { get { return new string[] { Ui.Get(TextId.ColName), Ui.Get(TextId.SecFolders), Ui.Get(TextId.ColStatus), Ui.Get(TextId.ColLast) }; } }
+        static string[] Titles { get { return new string[] { L.T("Name"), L.T("Ordner", "Mehrzahl"), L.T("Status"), L.T("Zuletzt") }; } }
 
         public TaskListHeader(TasksView owner)
         {
@@ -60,7 +88,7 @@ namespace SyncPilot
         {
             Rectangle[] c = Cols();
             for (int i = 0; i < c.Length; i++)
-                if (x >= c[i].Left - Theme.P(6) && x < c[i].Right + Theme.P(6)) return i;
+                if (c[i].Width > 0 && x >= c[i].Left - Theme.P(6) && x < c[i].Right + Theme.P(6)) return i;
             return -1;
         }
 
@@ -75,7 +103,7 @@ namespace SyncPilot
                 hover = h;
                 Invalidate();
                 // Hinweis: „Name“ stellt die Reihenfolge dauerhaft um, die anderen Spalten sortieren nur die Ansicht
-                Tip.SetToolTip(this, h < 0 ? null : h == TaskColumns.Name ? Ui.Get(TextId.TipSortName) : Ui.Get(TextId.TipSortView, Ui.Quote(Titles[h])));
+                Tip.SetToolTip(this, h < 0 ? null : h == TaskColumns.Name ? L.T("Nach Name sortieren (erneut klicken: umgekehrt). Die Reihenfolge lässt sich danach weiter per Ziehen ändern.") : L.F("Ansicht nach {0} sortieren (erneut klicken: umgekehrt, ein drittes Mal: eigene Reihenfolge)", L.Quote(Titles[h])));
             }
             Cursor = h >= 0 ? Cursors.Hand : Cursors.Default;
         }
@@ -119,6 +147,7 @@ namespace SyncPilot
             int gap = Theme.P(5), gw = Theme.P(12), ph = Theme.P(24);
             for (int i = 0; i < c.Length; i++)
             {
+                if (c[i].Width <= 0) continue; // ausgeblendete Spalte (zu schmales Fenster)
                 // Name: Pfeil, solange die eigene Reihenfolge der Sortierung nach Name entspricht (nach dem Ziehen weg)
                 bool byName = i == TaskColumns.Name && owner.SortColumn < 0 && owner.NameOrder != 0;
                 bool active = owner.SortColumn == i || byName;
@@ -161,7 +190,7 @@ namespace SyncPilot
             string[] ids = owner.DragIds(job);
             DataObject d = new DataObject();
             d.SetData(Format, string.Join("|", ids));
-            d.SetData(DataFormats.UnicodeText, ids.Length == 1 ? job.Name : Ui.Get(TextId.JobCountMany, ids.Length));
+            d.SetData(DataFormats.UnicodeText, ids.Length == 1 ? job.Name : L.F("{0} Aufgaben", ids.Length));
             try { src.DoDragDrop(d, DragDropEffects.Move); }
             finally { owner.EndDrag(); }
         }
@@ -220,12 +249,12 @@ namespace SyncPilot
         public static string KeyOf(SyncJob j) { return string.IsNullOrWhiteSpace(j.Group) ? "" : j.Group.Trim(); }
 
         /// <summary>Anzeigename einer Gruppe („Ohne Gruppe“ für den leeren Schlüssel).</summary>
-        public static string Display(string key) { return string.IsNullOrEmpty(key) ? Ui.Get(TextId.NoGroup) : key; }
+        public static string Display(string key) { return string.IsNullOrEmpty(key) ? L.T("Ohne Gruppe") : key; }
 
         /// <summary>Schlüssel zu einem Anzeigenamen (Gegenstück zu Display).</summary>
         public static string KeyOfDisplay(string display)
         {
-            return string.Equals(display, Ui.Get(TextId.NoGroup), StringComparison.OrdinalIgnoreCase) ? "" : (display ?? "").Trim();
+            return string.Equals(display, L.T("Ohne Gruppe"), StringComparison.OrdinalIgnoreCase) ? "" : (display ?? "").Trim();
         }
 
         static int IndexIn(List<string> order, string key)
@@ -305,13 +334,13 @@ namespace SyncPilot
         public GroupDialog(string title, string hint, string[] existing) : base(title)
         {
             int W = Theme.P(420), pad = Theme.P(24), y = Theme.P(20), g = Theme.P(8);
-            Label l = Ui.Label(Ui.Get(TextId.GroupName), Theme.Bold, Theme.Text, Theme.Bg);
+            Label l = Ui.Label(L.T("Name der Gruppe"), Theme.Bold, Theme.Text, Theme.Bg);
             l.Location = new Point(pad, y);
             y += Theme.P(26);
             box = new InputBox(false, false);
             box.BackColor = Theme.Bg;
-            box.Box.AccessibleName = Ui.Get(TextId.GroupName);
-            box.Cue = Ui.Get(TextId.CueNas);
+            box.Box.AccessibleName = L.T("Name der Gruppe");
+            box.Cue = L.T("z. B. NAS");
             AutoCompleteStringCollection ac = new AutoCompleteStringCollection();
             ac.AddRange(existing);
             box.Box.AutoCompleteCustomSource = ac;
@@ -323,9 +352,9 @@ namespace SyncPilot
             int hh = TextRenderer.MeasureText(hint, Theme.Small, new Size(W - 2 * pad, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + Theme.P(4);
             h.SetBounds(pad, y, W - 2 * pad, hh);
             y += hh + Theme.P(20);
-            FlatButton ok = new FlatButton(Ui.Get(TextId.MoveVerb), Theme.GCheck, BtnKind.Primary);
-            FlatButton cancel = new FlatButton(Ui.Get(TextId.Cancel), null, BtnKind.Secondary);
-            // Ui.Get(TextId.Cancel) links, Primärknopf ganz rechts (Globale Richtlinien), 10 Abstand
+            FlatButton ok = new FlatButton(L.T("Verschieben"), Theme.GCheck, BtnKind.Primary);
+            FlatButton cancel = new FlatButton(L.T("Abbrechen"), null, BtnKind.Secondary);
+            // L.T("Abbrechen") links, Primärknopf ganz rechts (Globale Richtlinien), 10 Abstand
             ok.Location = new Point(W - pad - ok.Width, y);
             cancel.Location = new Point(ok.Left - Theme.P(10) - cancel.Width, y);
             cancel.DialogResult = DialogResult.Cancel;
@@ -432,7 +461,7 @@ namespace SyncPilot
             Theme.DrawText(g, Group, Theme.Bold, new Rectangle(x, 0, Math.Min(nw + 4, Width / 2), Height), Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             x += Math.Min(nw + 4, Width / 2) + Theme.P(10);
 
-            string run = Ui.Get(TextId.SyncGroup);
+            string run = L.T("Gruppe synchronisieren");
             int rw = TextRenderer.MeasureText(g, run, Theme.Small, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.P(24);
             link = new Rectangle(Width - Theme.P(14) - rw, (Height - Theme.P(26)) / 2, rw, Theme.P(26));
             if (CanRun)
@@ -452,7 +481,7 @@ namespace SyncPilot
             {
                 Theme.DrawRound(g, new Rectangle(1, 1, Width - 3, Height - 3), Theme.P(4), Theme.Accent, 2f);
                 if (CanRun) Theme.FillRound(g, link, Theme.P(4), BackColor);
-                Theme.DrawText(g, Ui.Get(TextId.MoveHere), Theme.Small, link, Theme.AccentSoftText,
+                Theme.DrawText(g, L.T("Hierher verschieben"), Theme.Small, link, Theme.AccentSoftText,
                     TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             }
         }
@@ -486,7 +515,7 @@ namespace SyncPilot
             AccessibleRole = AccessibleRole.ListItem;
             AccessibleName = job.Name;
             tipText = job.FolderA + "\n" + (job.Mode == SyncMode.Abgleichen ? "⇄ " : "→ ") + job.FolderB +
-                "\n" + Connections.Tip(job) + "\n\n" + Ui.Get(TextId.TipTile);
+                "\n" + Connections.Tip(job) + "\n\n" + L.T("Doppelklick: bearbeiten · Rechtsklick: weitere Aktionen · Ziehen auf eine Gruppe: verschieben");
             Tip.SetToolTip(this, tipText);
             TaskDrag.Target(this, owner);
         }
@@ -531,8 +560,8 @@ namespace SyncPilot
             {
                 hotAction = h;
                 Cursor = h >= 0 ? Cursors.Hand : Cursors.Default;
-                Tip.SetToolTip(this, h == 0 ? Ui.Get(TextId.TipAnalyze)
-                    : h == 1 ? Ui.Get(TextId.TipSyncNow) : RowTip());
+                Tip.SetToolTip(this, h == 0 ? L.T("Analysieren – Vorschau mit allen Änderungen")
+                    : h == 1 ? L.T("Jetzt synchronisieren – ohne Vorschau, Konflikte werden übersprungen") : RowTip());
                 Invalidate();
             }
         }
@@ -612,15 +641,19 @@ namespace SyncPilot
             string arrow = Job.Mode == SyncMode.Abgleichen ? "  ⇄  " : "  →  ";
             TextFormatFlags pf = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
             // vorne die Verbindung (Lokal, SMB, FTP …) in fester Breite, damit die Ordner bündig beginnen
+            // bei sehr schmalem Fenster ist die Spalte ausgeblendet (TaskColumns.Compute); ist sie schmaler als die
+            // Verbindungs-Plakette, nur die Ordner zeigen
             int slot = Connections.SlotWidth(g);
+            if (fo.Width > 0 && fo.Width < slot + Theme.P(40)) slot = 0;
             Rectangle foText = new Rectangle(fo.X + slot, fo.Y, Math.Max(0, fo.Width - slot), fo.Height);
-            Connections.Draw(g, Connections.Of(Job), new Rectangle(fo.X, fo.Y, slot, fo.Height), Job.Disabled, Theme.Small, foText);
-            TextRenderer.DrawText(g, Job.ShortSide(true) + arrow + Job.ShortSide(false), Theme.Small, foText, dim, pf | TextFormatFlags.EndEllipsis);
+            if (slot > 0) Connections.Draw(g, Connections.Of(Job), new Rectangle(fo.X, fo.Y, slot, fo.Height), Job.Disabled, Theme.Small, foText);
+            if (fo.Width > 0)
+                TextRenderer.DrawText(g, Job.ShortSide(true) + arrow + Job.ShortSide(false), Theme.Small, foText, dim, pf | TextFormatFlags.EndEllipsis);
             // Status
-            if (Job.Disabled) { stText = Ui.Get(TextId.Disabled); stFg = Theme.Neutral; stBg = Theme.NeutralBg; }
-            if (owner.IsRunningNow(Job)) { stText = Ui.Get(TextId.RunningNow); stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
-            else if (owner.RunningElsewhereHere(Job)) { stText = Ui.Get(TextId.RunningNow); stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
-            else if (owner.LockedByNow(Job) != null) { stText = Ui.Get(TextId.LockedNow); stFg = Theme.Warn; stBg = Theme.WarnBg; }
+            if (Job.Disabled) { stText = L.T("Deaktiviert"); stFg = Theme.Neutral; stBg = Theme.NeutralBg; }
+            if (owner.IsRunningNow(Job)) { stText = L.T("Läuft …"); stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
+            else if (owner.RunningElsewhereHere(Job)) { stText = L.T("Läuft …"); stFg = Theme.AccentSoftText; stBg = Theme.AccentSoft; }
+            else if (owner.LockedByNow(Job) != null) { stText = L.T("Gesperrt"); stFg = Theme.Warn; stBg = Theme.WarnBg; }
             int maxChip = st.Width;
             string chip = stText;
             while (chip.Length > 3 && Theme.ChipWidth(g, chip, Theme.Small) > maxChip) chip = chip.Substring(0, chip.Length - 2) + "…";
@@ -632,7 +665,7 @@ namespace SyncPilot
                 Theme.DrawGlyph(g, "\uE823", 9f, new Rectangle(lx, 0, Theme.P(18), Height), Job.Disabled ? Theme.DisabledText : Theme.AccentSoftText, TextFormatFlags.Left);
                 lx += Theme.P(20);
             }
-            Theme.DrawText(g, last == null ? Ui.Get(TextId.Never) : Fmt.When(last.Start), Theme.Small, new Rectangle(lx, 0, la.Right - lx, Height), dim,
+            Theme.DrawText(g, last == null ? L.T("Noch nie") : Fmt.When(last.Start), Theme.Small, new Rectangle(lx, 0, la.Right - lx, Height), dim,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             // Aktionen nur bei Maus darüber bzw. ausgewählt
             int bs = Theme.P(30);

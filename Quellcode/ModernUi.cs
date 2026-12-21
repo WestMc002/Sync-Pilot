@@ -305,7 +305,7 @@ namespace SyncPilot
 
         private AboutDialog(Form owner, UpdateHooks updates)
         {
-            Text = Ui.Get(TextId.AboutTitle);
+            Text = L.T("Info über Sync Pilot");
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             // Normaler Rahmen wie bei den Hauptfenstern (Icon mit gleichem Abstand), Größe bleibt fest
             FormBorderStyle = FormBorderStyle.Sizable;
@@ -333,9 +333,9 @@ namespace SyncPilot
             Controls.Add(CenterLabel("Sync Pilot", new Font("Segoe UI Semibold", 15f), Theme.Text, y, S(36), W));
             y += S(38);
             // nur Haupt.Neben; die volle Nummer (mit Datum) im Tooltip
-            Label versionLabel = CenterLabel(Ui.Get(TextId.VersionX, Ui.DisplayVersion), new Font("Segoe UI", 10.5f), Theme.AccentSoftText, y, S(26), W);
+            Label versionLabel = CenterLabel(L.F("Version {0}", Ui.DisplayVersion), new Font("Segoe UI", 10.5f), Theme.AccentSoftText, y, S(26), W);
             Controls.Add(versionLabel);
-            new ModernToolTip().SetToolTip(versionLabel, Ui.Get(TextId.FullVersionTip, AppInfo.Version));
+            new ModernToolTip().SetToolTip(versionLabel, L.F("Build {0}", AppInfo.Version));
             y += S(40);
 
             // ---------- Karte mit Eckdaten ----------
@@ -351,12 +351,12 @@ namespace SyncPilot
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             ModernToolTip tip = new ModernToolTip();
             string built;
-            try { built = Ui.Date(File.GetLastWriteTime(Application.ExecutablePath)); }
+            try { built = L.Date(File.GetLastWriteTime(Application.ExecutablePath)); }
             catch { built = "-"; }
-            AddRow(table, tip, Ui.Get(TextId.Developer), "Günther Schoder");
-            AddRow(table, tip, Ui.Get(TextId.Built), built);
-            AddRow(table, tip, Ui.Get(TextId.ColorScheme), Ui.Get(Theme.Dark ? TextId.SchemeDark : TextId.SchemeLight));
-            AddRow(table, tip, Ui.Get(TextId.ProgramFolder), Demo.Active ? @"C:\Tools\Sync Pilot" : Application.StartupPath); // Screenshots: kein privater Pfad
+            AddRow(table, tip, L.T("Entwickler"), "Günther Schoder");
+            AddRow(table, tip, L.T("Erstellt"), built);
+            AddRow(table, tip, L.T("Farbschema"), L.T(Theme.Dark ? "dunkel (folgt Windows)" : "hell (folgt Windows)"));
+            AddRow(table, tip, L.T("Programm"), Demo.Active ? @"C:\Tools\Sync Pilot" : Application.StartupPath); // Screenshots: kein privater Pfad
             card.Controls.Add(table);
             if (updates != null)
             {
@@ -369,15 +369,15 @@ namespace SyncPilot
             y += card.Height + S(24);
 
             // ---------- Knöpfe ----------
-            ModernButton manual = new ModernButton(Ui.Get(TextId.Manual), MenuHelper.Document, false);
-            manual.Click += delegate { Open(AppInfo.ManualPath, true); };
-            ModernButton logs = new ModernButton(Ui.Get(TextId.Logs), MenuHelper.Folder, false);
+            ModernButton manual = new ModernButton(L.T("Anleitung"), MenuHelper.Document, false);
+            manual.Click += delegate { Open(L.ManualPath, true); };
+            ModernButton logs = new ModernButton(L.T("Protokolle"), MenuHelper.Folder, false);
             logs.Click += delegate
             {
                 try { Directory.CreateDirectory(Store.LogDir); } catch { }
                 Open(Store.LogDir, false);
             };
-            ModernButton close = new ModernButton(Ui.Get(TextId.Close), '\0', true);
+            ModernButton close = new ModernButton(L.T("Schließen"), '\0', true);
             close.DialogResult = DialogResult.Cancel;
             int gap = S(14);
             int total = manual.Width + logs.Width + close.Width + 2 * gap;
@@ -496,7 +496,7 @@ namespace SyncPilot
 
             // „Details“ hinter der Kurzmeldung: klappt den Originaltext auf und zu
             Label more = new Label();
-            more.Text = Ui.Get(TextId.Details);
+            more.Text = L.T("Details");
             more.ForeColor = Theme.AccentSoftText;
             more.BackColor = Theme.Surface;
             more.UseMnemonic = false;
@@ -507,11 +507,11 @@ namespace SyncPilot
             more.Click += delegate { if (expand != null) expand(!moreFrame.Visible); };
             card.Controls.Add(more);
 
-            ModernButton check = new ModernButton(Ui.Get(TextId.CheckNow), '\uE72C', false);
-            ModernButton install = new ModernButton(Ui.Get(TextId.UpdateButton), '\uE896', true);
-            ModernButton page = new ModernButton(Ui.Get(TextId.ReleasePage), '\uE71B', false);
+            ModernButton check = new ModernButton(L.T("Jetzt prüfen"), '\uE72C', false);
+            ModernButton install = new ModernButton(L.T("Aktualisieren"), '\uE896', true);
+            ModernButton page = new ModernButton(L.T("Release-Seite"), '\uE71B', false);
             ModernToolTip tip = new ModernToolTip();
-            tip.SetToolTip(install, Ui.Get(TextId.TipInstall));
+            tip.SetToolTip(install, L.T("Sync Pilot beenden, auf die neue Version aktualisieren und neu starten"));
             foreach (ModernButton b in new ModernButton[] { check, install, page })
             {
                 b.Font = new Font("Segoe UI Semibold", 9f);
@@ -540,7 +540,7 @@ namespace SyncPilot
                 // automatische Prüfung aus: statt „Zuletzt geprüft …“ der Hinweis, warum nichts gefunden wird (Datum im Tooltip)
                 bool autoOff = updates.Auto != null && !updates.Auto() &&
                     (st.Kind == UpdateKind.Current || (st.Kind == UpdateKind.Unknown && string.IsNullOrEmpty(st.Detail)));
-                string detailText = autoOff ? Ui.Get(TextId.AutoCheckOff) : st.Detail;
+                string detailText = autoOff ? L.T("Automatische Prüfung aus") : st.Detail;
                 detail.Text = detailText;
                 tip.SetToolTip(detail, autoOff && !string.IsNullOrEmpty(st.Detail) ? st.Detail : detailText);
                 bool available = st.Kind == UpdateKind.Available;
@@ -578,14 +578,14 @@ namespace SyncPilot
 
             check.Click += async delegate
             {
-                show(new UpdateStatus(UpdateKind.Checking, Ui.Get(TextId.CheckingGitHub), ""));
+                show(new UpdateStatus(UpdateKind.Checking, L.T("Prüfe auf GitHub …"), ""));
                 UpdateStatus st;
                 try { st = await updates.CheckNow(); }
                 catch (Exception ex)
                 {
                     string brief, detailText;
                     MainForm.UpdateCheckError(ex, out brief, out detailText);
-                    st = new UpdateStatus(UpdateKind.Failed, Ui.Get(TextId.CheckNotPossible), brief);
+                    st = new UpdateStatus(UpdateKind.Failed, L.T("Prüfung nicht möglich"), brief);
                     st.More = detailText;
                 }
                 if (!IsDisposed) show(st);
@@ -617,7 +617,7 @@ namespace SyncPilot
                 }
                 int d = open ? grown : -grown;
                 moreFrame.Visible = open;
-                more.Text = open ? Ui.Get(TextId.Less) : Ui.Get(TextId.Details);
+                more.Text = open ? L.T("Weniger") : L.T("Details");
                 more.Width = TextRenderer.MeasureText(more.Text, more.Font).Width + S(2);
                 card.Height += d;
                 foreach (Control c in Controls)

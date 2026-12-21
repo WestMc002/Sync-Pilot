@@ -146,9 +146,9 @@ namespace SyncPilot
             if (s.StartsWith("Sync Pilot "))
             {
                 expectSides = 2;
-                Set(e, LogKind.Header, Ui.Get(TextId.ChipStart), null, null);
+                Set(e, LogKind.Header, L.T("Start"), null, null);
                 int i = s.IndexOf("Aufgabe:");
-                e.Text = i >= 0 ? Ui.Get(TextId.JobLabel) + ": " + s.Substring(i + 8).Trim() : s;
+                e.Text = i >= 0 ? L.T("Aufgabe") + ": " + s.Substring(i + 8).Trim() : s;
                 e.Detail = s.Substring(0, i > 0 ? i : s.Length).Trim().TrimEnd('\u2013', '-').Trim();
                 return;
             }
@@ -170,22 +170,22 @@ namespace SyncPilot
             if (s.StartsWith("Modus:"))
             {
                 Mode = LogText.Mode(s.Substring(6).Trim(), SideA, SideB);
-                Set(e, LogKind.Header, Ui.Get(TextId.ChipMode), null, null);
+                Set(e, LogKind.Header, L.T("Modus"), null, null);
                 e.Text = Mode;
                 return;
             }
             if (s.StartsWith("Skript:"))
             {
-                Set(e, LogKind.ScriptOut, Ui.Get(TextId.ChipOutput), null, null);
+                Set(e, LogKind.ScriptOut, L.T("Ausgabe"), null, null);
                 e.Text = s.Substring(7).Trim();
                 return;
             }
             if (s.StartsWith("Skript"))
             {
-                Set(e, LogKind.Script, Ui.Get(TextId.ChipScript), null, null);
+                Set(e, LogKind.Script, L.T("Skript"), null, null);
                 int i = s.IndexOf(": ");
                 if (s.StartsWith("Skript beendet")) { e.Text = LogText.T(s); if (!s.EndsWith(" 0")) { e.Kind = LogKind.Warn; ShowScriptOutput(); } }
-                else if (s.StartsWith("Skript konnte") || s.StartsWith("Skript abgebrochen")) { e.Kind = LogKind.Warn; e.Chip = Ui.Get(TextId.ChipScript); e.Text = LogText.T(s); ShowScriptOutput(); }
+                else if (s.StartsWith("Skript konnte") || s.StartsWith("Skript abgebrochen")) { e.Kind = LogKind.Warn; e.Chip = L.T("Skript"); e.Text = LogText.T(s); ShowScriptOutput(); }
                 else if (i > 0) { e.Text = s.Substring(i + 2); e.Detail = LogText.T(s.Substring(0, i)); }
                 else e.Text = s;
                 return;
@@ -194,20 +194,20 @@ namespace SyncPilot
             {
                 string rest = s.Substring(11);
                 int i = rest.IndexOf(": ");
-                if (i > 0) Set(e, LogKind.Error, Ui.Get(TextId.Error), rest.Substring(0, i), LogText.T(rest.Substring(i + 2)));
-                else Set(e, LogKind.Error, Ui.Get(TextId.Error), null, rest);
+                if (i > 0) Set(e, LogKind.Error, L.T("Fehler"), rest.Substring(0, i), LogText.T(rest.Substring(i + 2)));
+                else Set(e, LogKind.Error, L.T("Fehler"), null, rest);
                 if (e.Rel == null) e.Text = rest;
                 return;
             }
             if (s.StartsWith("FEHLER"))
             {
-                Set(e, LogKind.Error, Ui.Get(TextId.Error), null, null);
+                Set(e, LogKind.Error, L.T("Fehler"), null, null);
                 e.Text = LogText.T(s.Substring(6).TrimStart(':', ' '));
                 return;
             }
             if (s.StartsWith("Ergebnis:"))
             {
-                Set(e, LogKind.Result, Ui.Get(TextId.ResultWord), null, null);
+                Set(e, LogKind.Result, L.T("Ergebnis"), null, null);
                 e.Text = s.Substring(9).Trim();
                 Copied = Num(s, "kopiert");
                 Moved = Math.Max(0, Num(s, "umbenannt/verschoben"));
@@ -216,14 +216,14 @@ namespace SyncPilot
                 Skipped = Math.Max(0, Num(s, "übersprungen"));
                 Errors = Math.Max(0, Num(s, "Fehler"));
                 if (Copied >= 0) e.Text = Moved > 0
-                    ? Ui.Get(TextId.LgResultLineMoved, Copied, Moved, Deleted, Conflicts, Skipped, Errors)
-                    : Ui.Get(TextId.LgResultLine, Copied, Deleted, Conflicts, Skipped, Errors);
+                    ? L.F("{0} kopiert, {1} umbenannt/verschoben, {2} gelöscht, {3} Konflikte, {4} übersprungen, {5} Fehler", Copied, Moved, Deleted, Conflicts, Skipped, Errors)
+                    : L.F("{0} kopiert, {1} gelöscht, {2} Konflikte, {3} übersprungen, {4} Fehler", Copied, Deleted, Conflicts, Skipped, Errors);
                 return;
             }
-            if (s.StartsWith("Warnung:")) { Set(e, LogKind.Warn, Ui.Get(TextId.Warning), null, null); e.Text = LogText.T(s.Substring(8).Trim()); return; }
-            if (s.StartsWith("Hinweis:")) { Set(e, LogKind.Info, Ui.Get(TextId.Note), null, null); e.Text = LogText.T(s.Substring(8).Trim(), SideA, SideB); return; }
-            if (s.StartsWith("Vom Benutzer abgebrochen")) { Set(e, LogKind.Warn, Ui.Get(TextId.Cancelled), null, null); e.Text = LogText.T(s); return; }
-            if (s.StartsWith("Übersprungen: ")) { Set(e, LogKind.Skip, Ui.Get(TextId.SkippedChip), s.Substring(14), null); return; }
+            if (s.StartsWith("Warnung:")) { Set(e, LogKind.Warn, L.T("Warnung"), null, null); e.Text = LogText.T(s.Substring(8).Trim()); return; }
+            if (s.StartsWith("Hinweis:")) { Set(e, LogKind.Info, L.T("Hinweis"), null, null); e.Text = LogText.T(s.Substring(8).Trim(), SideA, SideB); return; }
+            if (s.StartsWith("Vom Benutzer abgebrochen")) { Set(e, LogKind.Warn, L.T("Abgebrochen"), null, null); e.Text = LogText.T(s); return; }
+            if (s.StartsWith("Übersprungen: ")) { Set(e, LogKind.Skip, L.T("Übersprungen"), s.Substring(14), null); return; }
 
             Match m = LabelRx.Match(s);
             if (m.Success)
@@ -240,22 +240,22 @@ namespace SyncPilot
                     {
                         bool toB = TargetIsB(label);
                         string target = toB ? SideB : SideA;
-                        Set(e, toB ? LogKind.ToB : LogKind.ToA, (toB ? "→ " : "← ") + Ui.Get(TextId.ToX, target), rest, null);
-                        if (what != "Kopiert") { e.IsDir = true; e.Detail = Ui.Get(TextId.FolderCreated); }
+                        Set(e, toB ? LogKind.ToB : LogKind.ToA, (toB ? "→ " : "← ") + L.F("Nach {0}", target), rest, null);
+                        if (what != "Kopiert") { e.IsDir = true; e.Detail = L.T("Ordner angelegt"); }
                         return;
                     }
                     case "Gelöscht":
                     case "Ordner gelöscht":
                         how = LogText.T(how);
-                        Set(e, LogKind.Delete, Ui.Get(TextId.DeletedInX, side), rest, how);
+                        Set(e, LogKind.Delete, L.F("Gelöscht in {0}", side), rest, how);
                         e.IsDir = what != "Gelöscht";
-                        if (e.IsDir) e.Detail = Ui.Get(TextId.FolderWord) + (how.Length > 0 ? ", " + how : "");
+                        if (e.IsDir) e.Detail = L.T("Ordner") + (how.Length > 0 ? ", " + how : "");
                         return;
                     case "Schon nicht mehr vorhanden":
-                        Set(e, LogKind.Skip, Ui.Get(TextId.AlreadyGone), rest, Ui.Get(TextId.AlreadyDeletedInX, side));
+                        Set(e, LogKind.Skip, L.T("Schon weg"), rest, L.F("War in {0} schon gelöscht", side));
                         return;
                     case "Ordner nicht leer oder nicht vorhanden, bleibt":
-                        Set(e, LogKind.Skip, Ui.Get(TextId.FolderStays), rest, Ui.Get(TextId.NotEmptyInX, side));
+                        Set(e, LogKind.Skip, L.T("Ordner bleibt"), rest, L.F("In {0} nicht leer oder nicht vorhanden", side));
                         e.IsDir = true;
                         return;
                     case "Umbenannt/verschoben":
@@ -270,15 +270,15 @@ namespace SyncPilot
                             int p = from.LastIndexOf('\\');
                             to = (p >= 0 ? from.Substring(0, p + 1) : "") + to;
                         }
-                        Set(e, LogKind.Rename, Ui.Get(what == "Schreibweise angeglichen" ? TextId.CaseInX : TextId.RenamedInX, side), to, Ui.Get(TextId.PreviouslyX, from));
+                        Set(e, LogKind.Rename, L.F(what == "Schreibweise angeglichen" ? "Schreibweise in {0}" : "Umbenannt in {0}", side), to, L.F("vorher: {0}", from));
                         e.IsDir = what.StartsWith("Ordner");
                         return;
                     }
                     case "Konflikt, übersprungen":
-                        Set(e, LogKind.Conflict, Ui.Get(TextId.Conflict), rest, LogText.Reason(label, SideA, SideB));
+                        Set(e, LogKind.Conflict, L.T("Konflikt"), rest, LogText.Reason(label, SideA, SideB));
                         return;
                     case "Bisherige Fassung aufbewahrt":
-                        Set(e, LogKind.Info, Ui.Get(TextId.VersionKept), null, Ui.Get(TextId.InX, side));
+                        Set(e, LogKind.Info, L.T("Fassung aufbewahrt"), null, L.F("in {0}", side));
                         e.Text = rest;
                         return;
                 }
@@ -332,19 +332,19 @@ namespace SyncPilot
             job = main.Jobs.FirstOrDefault(j => j.Id == entry.JobId);
 
             btnBack = new FlatButton("", Theme.GBack, BtnKind.Subtle);
-            btnBack.AccessibleName = fromHistory ? Ui.Get(TextId.BackToHistory) : Ui.Get(TextId.BackToJobs);
+            btnBack.AccessibleName = fromHistory ? L.T("Zurück zum Verlauf") : L.T("Zurück zu den Aufgaben");
             btnBack.Click += delegate { GoBack(); };
-            title = Ui.Label(Ui.Get(TextId.LogWord) + " · " + entry.JobName, Theme.H1, Theme.Text, Theme.Bg);
+            title = Ui.Label(L.T("Protokoll") + " · " + entry.JobName, Theme.H1, Theme.Text, Theme.Bg);
             title.AutoSize = false;
             title.AutoEllipsis = true;
             status = Ui.WrapLabel("", Theme.Body, Theme.TextDim, Theme.Bg);
             status.AutoEllipsis = true;
 
-            btnText = new FlatButton(Ui.Get(TextId.OpenAsText), Theme.GDoc, BtnKind.Secondary);
+            btnText = new FlatButton(L.T("Als Text öffnen"), Theme.GDoc, BtnKind.Secondary);
             btnText.Click += delegate { if (HasFile) Ui.Open(h.LogFile); };
-            btnFolder = new FlatButton(Ui.Get(TextId.ShowInFolder), Theme.GFolder, BtnKind.Subtle);
+            btnFolder = new FlatButton(L.T("Im Ordner zeigen"), Theme.GFolder, BtnKind.Subtle);
             btnFolder.Click += delegate { if (HasFile) Ui.Explore(h.LogFile, true); };
-            btnAnalyse = new FlatButton(Ui.Get(TextId.Reanalyze), Theme.GRefresh, BtnKind.Secondary);
+            btnAnalyse = new FlatButton(L.T("Neu analysieren"), Theme.GRefresh, BtnKind.Secondary);
             btnAnalyse.Click += delegate { if (job != null) Main.ShowAnalysis(job, false); };
             btnText.Enabled = btnFolder.Enabled = HasFile || Demo.Active;
             btnAnalyse.Enabled = job != null;
@@ -371,7 +371,7 @@ namespace SyncPilot
             pillBar = new Panel();
             pillBar.BackColor = Theme.Bg;
             pillBar.Height = Theme.P(36);
-            string[] names = { Ui.Get(TextId.FilterAll), "→ " + Ui.Get(TextId.ToB), "← " + Ui.Get(TextId.ToA), Ui.Get(TextId.DeletedWord), Ui.Get(TextId.RenamedWord), Ui.Get(TextId.ConflictsSkipped), Ui.Get(TextId.Error), Ui.Get(TextId.ScriptAndNotes) };
+            string[] names = { L.T("Alle"), "→ " + L.T("Nach B"), "← " + L.T("Nach A"), L.T("Gelöscht"), L.T("Umbenannt"), L.T("Konflikte & Übersprungen"), L.T("Fehler"), L.T("Skript & Hinweise") };
             pills = new Pill[names.Length];
             for (int i = 0; i < names.Length; i++)
             {
@@ -382,7 +382,7 @@ namespace SyncPilot
                 pillBar.Controls.Add(p);
             }
             search = new InputBox(false, false);
-            search.Cue = Ui.Get(TextId.SearchFileOrMessage);
+            search.Cue = L.T("Datei oder Meldung suchen");
             search.Width = Theme.P(240);
             searchTimer = new System.Windows.Forms.Timer();
             searchTimer.Interval = 250;
@@ -398,9 +398,9 @@ namespace SyncPilot
             listCard = new Card();
             list = new ThemedListView();
             list.VirtualMode = true;
-            list.Columns.Add(Ui.Get(TextId.ColTime), Theme.P(84));
-            list.Columns.Add(Ui.Get(TextId.ColAction), Theme.P(150));
-            list.Columns.Add(Ui.Get(TextId.ColFileMessage), Theme.P(420));
+            list.Columns.Add(L.T("Zeit"), Theme.P(84));
+            list.Columns.Add(L.T("Aktion"), Theme.P(150));
+            list.Columns.Add(L.T("Datei / Meldung"), Theme.P(420));
             list.Columns.Add("Details", Theme.P(280));
             list.FillColumn = 2;
             list.FillMin = 200;
@@ -424,12 +424,12 @@ namespace SyncPilot
             // Rechtsklick: Datei öffnen, vergleichen, im Ordner zeigen
             ModernMenuBuilder mb = new ModernMenuBuilder(this);
             ContextMenuStrip menu = mb.CreateMenu();
-            miOpenA = mb.Item(Ui.Get(TextId.OpenFromX, "A"), (char)0xE8E5, delegate { OpenFile(true); });
-            miOpenB = mb.Item(Ui.Get(TextId.OpenFromX, "B"), (char)0xE8E5, delegate { OpenFile(false); });
-            miCompare = mb.Item(Ui.Get(TextId.CompareContent) + " …", (char)0xE8A7, delegate { Compare(); });
-            miShowA = mb.Item(Ui.Get(TextId.ShowInX, "A"), MenuHelper.Folder, delegate { Reveal(true); });
-            miShowB = mb.Item(Ui.Get(TextId.ShowInX, "B"), MenuHelper.Folder, delegate { Reveal(false); });
-            miCopy = mb.Item(Ui.Get(TextId.CopyLines), (char)0xE8C8, delegate { CopyLines(); });
+            miOpenA = mb.Item(L.F("Öffnen aus {0}", "A"), (char)0xE8E5, delegate { OpenFile(true); });
+            miOpenB = mb.Item(L.F("Öffnen aus {0}", "B"), (char)0xE8E5, delegate { OpenFile(false); });
+            miCompare = mb.Item(L.T("Inhalt vergleichen") + " …", (char)0xE8A7, delegate { Compare(); });
+            miShowA = mb.Item(L.F("In {0} anzeigen", "A"), MenuHelper.Folder, delegate { Reveal(true); });
+            miShowB = mb.Item(L.F("In {0} anzeigen", "B"), MenuHelper.Folder, delegate { Reveal(false); });
+            miCopy = mb.Item(L.T("Zeilen kopieren"), (char)0xE8C8, delegate { CopyLines(); });
             menu.Items.AddRange(new ToolStripItem[] { miOpenA, miOpenB, miCompare, miShowA, miShowB, new ToolStripSeparator(), miCopy });
             menu.Opening += MenuOpening;
             list.ContextMenuStrip = menu;
@@ -446,19 +446,19 @@ namespace SyncPilot
             }
             else if (!HasFile)
             {
-                loadError = Ui.Get(TextId.NoLogFileOld);
+                loadError = L.T("Zu diesem Lauf gibt es keine Protokolldatei mehr (ältere Protokolle werden nach der eingestellten Zeit gelöscht).");
                 Loaded();
             }
             else
             {
-                status.Text = Ui.Get(TextId.ReadingLog);
+                status.Text = L.T("Protokoll wird gelesen …");
                 string file = h.LogFile;
                 Thread t = new Thread(delegate ()
                 {
                     LogParser p = null;
                     string err = null;
                     try { p = LogParser.FromFile(file); }
-                    catch (Exception ex) { err = Ui.Get(TextId.LogNotReadable) + " " + ex.Message; }
+                    catch (Exception ex) { err = L.T("Das Protokoll ließ sich nicht lesen:") + " " + ex.Message; }
                     try
                     {
                         BeginInvoke((MethodInvoker)delegate
@@ -507,12 +507,12 @@ namespace SyncPilot
         {
             if (log != null)
             {
-                pills[1].Text = "→ " + Ui.Get(TextId.ToX, log.SideB);
-                pills[2].Text = "← " + Ui.Get(TextId.ToX, log.SideA);
-                miOpenA.Text = Ui.Get(TextId.OpenFromX, log.SideA);
-                miOpenB.Text = Ui.Get(TextId.OpenFromX, log.SideB);
-                miShowA.Text = Ui.Get(TextId.ShowInX, log.SideA);
-                miShowB.Text = Ui.Get(TextId.ShowInX, log.SideB);
+                pills[1].Text = "→ " + L.F("Nach {0}", log.SideB);
+                pills[2].Text = "← " + L.F("Nach {0}", log.SideA);
+                miOpenA.Text = L.F("Öffnen aus {0}", log.SideA);
+                miOpenB.Text = L.F("Öffnen aus {0}", log.SideB);
+                miShowA.Text = L.F("In {0} anzeigen", log.SideA);
+                miShowB.Text = L.F("In {0} anzeigen", log.SideB);
                 // Spalte "Aktion" so breit wie die längste Plakette
                 int w = Theme.P(110);
                 using (Graphics g = Graphics.FromHwnd(IntPtr.Zero))
@@ -532,8 +532,8 @@ namespace SyncPilot
             if (loadError != null) { status.Text = loadError; return; }
             List<string> parts = new List<string>();
             parts.Add(Fmt.When(h.Start));
-            if (h.Seconds > 0) parts.Add(Ui.Get(TextId.DurationX, Fmt.Duration(h.Seconds)));
-            parts.Add(h.Scheduled ? Ui.Get(TextId.SecSchedule) : Ui.Get(TextId.ManualRun));
+            if (h.Seconds > 0) parts.Add(L.F("Dauer {0}", Fmt.Duration(h.Seconds)));
+            parts.Add(h.Scheduled ? L.T("Zeitplan") : L.T("Manuell"));
             if (log != null) parts.Add(log.SideA + " \u2192 " + log.SideB);
             status.Text = string.Join("  ·  ", parts.ToArray());
         }
@@ -591,10 +591,10 @@ namespace SyncPilot
             catch (ArgumentOutOfRangeException) { }
             list.Stretch();
             list.Invalidate();
-            if (loadError != null) empty.Text = Ui.Get(TextId.NoLog);
-            else if (log == null) empty.Text = Ui.Get(TextId.Reading);
-            else if (q.Length > 0) empty.Text = Ui.Get(TextId.NothingFoundFor, Ui.Quote(q));
-            else empty.Text = filterIndex == 6 ? Ui.Get(TextId.NoErrorsAllFine) : Ui.Get(TextId.NoEntries);
+            if (loadError != null) empty.Text = L.T("Kein Protokoll vorhanden.");
+            else if (log == null) empty.Text = L.T("Wird gelesen …");
+            else if (q.Length > 0) empty.Text = L.F("Nichts gefunden für {0}.", L.Quote(q));
+            else empty.Text = filterIndex == 6 ? L.T("Keine Fehler – alles in Ordnung.") : L.T("Keine Einträge.");
             empty.Visible = view.Count == 0;
         }
 
@@ -654,7 +654,7 @@ namespace SyncPilot
             int k = TasksView.StatusKind(h);
             Color fg = k == 3 ? Theme.Err : k == 2 ? Theme.Warn : Theme.Ok;
             Color cbg = k == 3 ? Theme.ErrBg : k == 2 ? Theme.WarnBg : Theme.OkBg;
-            Theme.DrawText(g, Ui.Get(TextId.ResultWord).ToUpper(Ui.Culture), Theme.Small, new Rectangle(pad, Theme.P(12), left - pad, Theme.P(20)), Theme.TextDim, TextFormatFlags.Left);
+            Theme.DrawText(g, L.T("Ergebnis").ToUpper(L.Culture), Theme.Small, new Rectangle(pad, Theme.P(12), left - pad, Theme.P(20)), Theme.TextDim, TextFormatFlags.Left);
             string res = Fmt.Result(h);
             int maxW = left - pad - Theme.P(8);
             if (Theme.ChipWidth(g, res, Theme.Small) > maxW)
@@ -679,13 +679,13 @@ namespace SyncPilot
                 copied = h.Copied; moved = h.Moved; deleted = h.Deleted;
                 conflicts = h.Conflicts; skipped = h.Skipped; errors = h.Errors;
             }
-            string[] labels = { Ui.Get(TextId.CopiedWord), Ui.Get(TextId.DeletedWord), Ui.Get(TextId.ConflictsWord), Ui.Get(TextId.ErrorsWord) };
+            string[] labels = { L.T("Kopiert"), L.T("Gelöscht"), L.T("Konflikte"), L.T("Fehler", "Mehrzahl") };
             int[] vals = { copied, deleted, conflicts, errors };
             string[] subs =
             {
                 h.Bytes > 0 && !Demo.Active ? Fmt.Size(h.Bytes) : "",
-                moved > 0 ? Ui.Get(TextId.RenamedX, moved.ToString("N0")) : "",
-                skipped > 0 ? "+ " + Ui.Get(TextId.SkippedX, skipped.ToString("N0")) : "",
+                moved > 0 ? L.F("{0} umbenannt", moved.ToString("N0")) : "",
+                skipped > 0 ? "+ " + L.F("{0} übersprungen", skipped.ToString("N0")) : "",
                 ""
             };
             Color[] cols = { Theme.Text, Theme.Text, conflicts > 0 ? Theme.Warn : Theme.Text, errors > 0 ? Theme.Err : Theme.Text };
@@ -826,7 +826,7 @@ namespace SyncPilot
             miCompare.Enabled = miOpenA.Enabled && miOpenB.Enabled;
             miShowA.Enabled = Exists(pa);
             miShowB.Enabled = Exists(pb);
-            miCopy.Text = sel.Count == 1 ? Ui.Get(TextId.CopyLine) : Ui.Get(TextId.CopyXLines, sel.Count.ToString("N0"));
+            miCopy.Text = sel.Count == 1 ? L.T("Zeile kopieren") : L.F("{0} Zeilen kopieren", sel.Count.ToString("N0"));
         }
 
         void OpenFile(bool sideA)

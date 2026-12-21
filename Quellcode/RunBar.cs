@@ -13,18 +13,19 @@ namespace SyncPilot
     /// <summary>
     /// Leiste im Stil der Update-Hinweisleiste: Status in fetter Schrift, darunter „Aufgabe 2 von 5“, unten ein
     /// schmaler Fortschrittsbalken (ohne bekannten Anteil ein wandernder Abschnitt). Rechts „Anzeigen“ und „Abbrechen“.
-    /// Nach dem Lauf zeigt sie das Ergebnis: „OK“ verschwindet nach 10 Sekunden von selbst, Fehler, Konflikte und Abbruch
-    /// bleiben stehen; ein Klick auf die Leiste oder auf ✕ blendet das Ergebnis sofort aus (<see cref="Dismissed"/>).
+    /// Nach dem Lauf zeigt sie das Ergebnis im Aussehen der Info-/Statuszeile (<see cref="InfoLine"/>: runde Ecken 4,
+    /// Fläche und Rand in der Statusfarbe, Symbol links): „OK“ verschwindet nach 5 Sekunden von selbst, Fehler, Konflikte
+    /// und Abbruch bleiben stehen; ein Klick auf die Leiste oder auf ✕ blendet das Ergebnis sofort aus (<see cref="Dismissed"/>).
     /// </summary>
     public class RunBar : Control
     {
-        public readonly FlatButton Show_ = new FlatButton(Ui.Get(TextId.RunBarShow), null, BtnKind.Subtle);
-        public readonly FlatButton Cancel = new FlatButton(Ui.Get(TextId.Cancel), Theme.GCancel, BtnKind.Secondary);
+        public readonly FlatButton Show_ = new FlatButton(L.T("Anzeigen"), null, BtnKind.Subtle);
+        public readonly FlatButton Cancel = new FlatButton(L.T("Abbrechen"), Theme.GCancel, BtnKind.Secondary);
         /// <summary>✕ zum Ausblenden des Ergebnisses (nur nach dem Lauf sichtbar).</summary>
         public readonly FlatButton Close = new FlatButton("", Theme.GCancel, BtnKind.Subtle);
-        /// <summary>Das Ergebnis wurde ausgeblendet (Klick, ✕ oder nach 10 Sekunden bei „OK“): Leiste verstecken.</summary>
+        /// <summary>Das Ergebnis wurde ausgeblendet (Klick, ✕ oder nach 5 Sekunden bei „OK“): Leiste verstecken.</summary>
         public event EventHandler Dismissed;
-        const int OkSeconds = 10;
+        const int OkSeconds = InfoLine.OkSeconds;
         readonly Timer hideTimer = new Timer();
         static readonly ModernToolTip Tip = new ModernToolTip();
         readonly Font iconFont = Theme.IconFont(14f);
@@ -41,8 +42,8 @@ namespace SyncPilot
             Controls.Add(Show_);
             Controls.Add(Cancel);
             Close.Visible = false;
-            Close.AccessibleName = Ui.Get(TextId.Close);
-            Tip.SetToolTip(Close, Ui.Get(TextId.Close));
+            Close.AccessibleName = L.T("Schließen");
+            Tip.SetToolTip(Close, L.T("Schließen"));
             Close.Click += delegate { Dismiss(); };
             Controls.Add(Close);
             hideTimer.Interval = OkSeconds * 1000;
@@ -57,7 +58,10 @@ namespace SyncPilot
             if (Dismissed != null) Dismissed(this, EventArgs.Empty);
         }
 
-        static Color Tint { get { return Theme.Blend(Theme.Bg, Theme.Accent, 0.10f); } }
+        static Color RunTint { get { return Theme.Blend(Theme.Bg, Theme.Accent, 0.10f); } }
+        // Ergebnis: Farben der Info-/Statuszeile (Erfolg grün, sonst Warnung orange)
+        Color ResultColor { get { return InfoLine.ColorOf(resultOk ? InfoKind.Ok : InfoKind.Warn); } }
+        Color Tint { get { return result ? Theme.Blend(Theme.Bg, ResultColor, 0.08f) : RunTint; } }
         public override Color BackColor { get { return Tint; } set { } }
 
         /// <summary>Anzeige setzen; fraction &lt; 0 = Anteil unbekannt (wandernder Abschnitt).</summary>
@@ -69,10 +73,11 @@ namespace SyncPilot
             {
                 result = false;
                 hideTimer.Stop();
+                Tip.SetToolTip(this, null);
                 Close.Visible = false;
                 Cursor = Cursors.Default;
                 PerformLayout();
-                Invalidate();
+                Invalidate(true);
             }
             if (status == line1 && detail == line2 && Math.Abs(frac - fraction) < 0.001 && frac >= 0) return;
             line1 = status;
@@ -91,13 +96,14 @@ namespace SyncPilot
             line2 = "";
             fraction = 1;
             AccessibleName = line1;
+            Tip.SetToolTip(this, line1.Length > 0 ? line1 : null); // ganzer Text, falls die Zeile ihn kürzt
             Close.Visible = true;
             Cursor = Cursors.Hand;
             // „OK“ verschwindet von selbst, Fehler, Konflikte und Abbruch bleiben stehen, bis man sie wegklickt
             hideTimer.Stop();
             if (ok) hideTimer.Start();
             PerformLayout();
-            Invalidate();
+            Invalidate(true);
         }
 
         protected override void OnClick(EventArgs e)
@@ -146,9 +152,9 @@ namespace SyncPilot
             g.Clear(Theme.Bg);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-            using (GraphicsPath path = Shapes.Rounded(r, Theme.P(8)))
+            using (GraphicsPath path = result ? Theme.Round(r, Theme.P(4)) : Shapes.Rounded(r, Theme.P(8)))
             using (SolidBrush brush = new SolidBrush(Tint))
-            using (Pen pen = new Pen(Theme.Blend(Theme.Bg, Theme.Accent, 0.40f)))
+            using (Pen pen = new Pen(result ? Theme.Blend(Theme.Bg, ResultColor, 0.28f) : Theme.Blend(Theme.Bg, Theme.Accent, 0.40f)))
             {
                 g.FillPath(brush, path);
                 // Fortschrittsbalken unten im Rahmen (nicht beim Ergebnis)
@@ -178,8 +184,18 @@ namespace SyncPilot
 
             int x = Theme.P(16);
             int textH = Height - Theme.P(4);
-            TextRenderer.DrawText(g, result ? (resultOk ? Theme.GCheck : Theme.GWarn) : Theme.GSync, iconFont,
-                new Rectangle(x, 0, Theme.P(20), textH), result ? (resultOk ? Theme.Ok : Theme.Warn) : Theme.Accent,
+            if (result)
+            {
+                // Ergebnis wie die Info-/Statuszeile: Symbol aus Segoe Fluent Icons, eine Zeile in der Oberflächenschrift
+                int right0 = Show_.Visible ? Show_.Left : Cancel.Visible ? Cancel.Left : Close.Visible ? Close.Left : Width - Theme.P(10);
+                Theme.DrawGlyph(g, resultOk ? "\uE930" : "\uE7BA", 11f, new Rectangle(Theme.P(12), 0, Theme.P(16), Height), ResultColor, TextFormatFlags.HorizontalCenter);
+                int tx = Theme.P(12) + Theme.P(16) + Theme.P(10);
+                TextRenderer.DrawText(g, line1, InfoLine.TextFont, new Rectangle(tx, 0, Math.Max(10, right0 - Theme.P(12) - tx), Height), Theme.Text,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+                return;
+            }
+            TextRenderer.DrawText(g, Theme.GSync, iconFont,
+                new Rectangle(x, 0, Theme.P(20), textH), Theme.Accent,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             x += Theme.P(34);
             int right = Show_.Visible ? Show_.Left : Cancel.Visible ? Cancel.Left : Close.Visible ? Close.Left : Width - Theme.P(10);

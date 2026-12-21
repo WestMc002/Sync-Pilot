@@ -289,8 +289,17 @@ Abgleich im Hintergrund
   ein Hinweis meldet das. Ein laufender Abgleich hält die Seite fest. Die Seite "Aufgaben"
   zeigt "Läuft …" schon während der Analyse.
   Nach dem Lauf zeigt der Streifen auf der Seite "Aufgaben" das Ergebnis:
-  "OK" verschwindet nach 10 Sekunden, Fehler, Konflikte und Abbruch bleiben
+  "OK" verschwindet nach 5 Sekunden, Fehler, Konflikte und Abbruch bleiben
   stehen, bis man auf den Streifen oder sein ✕ klickt.
+  Meldungen erscheinen überall gleich: eine Zeile mit Symbol (Haken grün,
+  Hinweis blau, Warnung orange, Fehler rot). Erfolgsmeldungen verschwinden
+  nach 5 Sekunden, Hinweise, Warnungen und Fehler bleiben stehen (oben ein
+  Klick darauf blendet sie aus). Auf Seiten mit "Abbrechen" und "Speichern"
+  steht die Zeile links neben den Knöpfen. Ist der Text zu lang, steht er
+  ganz im Tooltip.
+  Ist das Fenster schmal, behält der Name in der Aufgabenliste eine
+  Mindestbreite: zuerst wird die Spalte "Ordner" schmaler, dann Status und
+  Zuletzt; reicht der Platz dann noch nicht, wird "Ordner" ausgeblendet.
 
 Quelle und Ziel tauschen
   Rechtsklick auf eine Aufgabe > "Quelle und Ziel tauschen …" oder in

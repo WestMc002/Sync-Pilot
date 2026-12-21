@@ -191,18 +191,18 @@ namespace SyncPilot
                 string a, b;
                 old.TryGetValue("Einstellungen", out a);
                 now.TryGetValue("Einstellungen", out b);
-                if (a != b) list.Add(Ui.Get(TextId.SealPartSettings));
+                if (a != b) list.Add(L.T("Einstellungen der Aufgabe"));
                 foreach (KeyValuePair<string, string> n in now)
                 {
                     if (!n.Key.StartsWith("Datei ")) continue;
                     string file = n.Key.Substring(6).TrimStart('?');
                     string o;
-                    if (!old.TryGetValue(n.Key, out o)) list.Add(Ui.Get(TextId.SealPartFileNew, Ui.Quote(file)));
-                    else if (o != n.Value) list.Add(Ui.Get(TextId.SealPartFile, Ui.Quote(file)));
+                    if (!old.TryGetValue(n.Key, out o)) list.Add(L.F("Skriptdatei {0} (neu aufgerufen)", L.Quote(file)));
+                    else if (o != n.Value) list.Add(L.F("Skriptdatei {0}", L.Quote(file)));
                 }
                 foreach (string k in old.Keys)
                     if (k.StartsWith("Datei ") && !now.ContainsKey(k))
-                        list.Add(Ui.Get(TextId.SealPartFileGone, Ui.Quote(k.Substring(6).TrimStart('?'))));
+                        list.Add(L.F("Skriptdatei {0} (nicht mehr aufgerufen)", L.Quote(k.Substring(6).TrimStart('?'))));
                 return list.Count == 0 ? null : string.Join("; ", list.ToArray());
             }
             catch { return null; }
@@ -326,7 +326,7 @@ namespace SyncPilot
         /// <summary>Zeitlimit für die Musterprüfungen: lieber „nicht eindeutig prüfbar“ als eine hängende Prüfung.</summary>
         private static readonly TimeSpan RxTimeout = TimeSpan.FromMilliseconds(250);
 
-        private static string RxTimeoutReason { get { return Ui.Get(TextId.SealRxTimeout); } }
+        private static string RxTimeoutReason { get { return L.T("Aufruf nicht eindeutig prüfbar (die Prüfung hat das Zeitlimit überschritten) – läuft deshalb nicht mit Adminrechten"); } }
 
         private static string ProfileShell(string cmd)
         {
@@ -337,7 +337,7 @@ namespace SyncPilot
         private static string ProfileShellCore(string cmd)
         {
             if (string.IsNullOrEmpty(cmd)) return null;
-            string Reason = Ui.Get(TextId.SealPsNoProfile);
+            string Reason = L.T("PowerShell läuft mit Adminrechten nur mit -NoProfile bei jedem Aufruf (sonst lädt es Profilskripte, die jedes Programm ändern kann)");
             // for /f … in ('befehl') (mit usebackq: in (`befehl`)) startet den Befehl in einer Eingabeaufforderung ohne /d,
             // die den AutoRun-Eintrag ausführt (Regel „Skriptprüfung“) – immer ablehnen
             string forF = ForFCommand(Environment.ExpandEnvironmentVariables(cmd).ToLowerInvariant().Replace("^", ""));
@@ -350,8 +350,8 @@ namespace SyncPilot
             bool forLoop = false;  // for … do: nach „do“ folgt ein Befehl
             // forfiles /c "befehl": forfiles startet den Befehl selbst; ohne /c startet es „cmd /c echo @file“ (ohne /d)
             bool forFiles = false, forFilesC = false, forFilesNext = false;
-            string ForFilesReason = Ui.Get(TextId.SealForFiles);
-            string CmdReason = Ui.Get(TextId.SealCmdD);
+            string ForFilesReason = L.T("FORFILES ohne /C startet eine Eingabeaufforderung ohne /d (sonst führt sie den AutoRun-Eintrag aus, den jedes Programm ändern kann) – bitte /C \"cmd /d /c …\" angeben");
+            string CmdReason = L.T("Eine weitere Eingabeaufforderung (cmd) läuft mit Adminrechten nur mit /d vor /c (sonst führt sie den AutoRun-Eintrag aus, den jedes Programm ändern kann)");
             Func<bool> fail = () => inShell && !noProfile;
             foreach (string raw in words)
             {
@@ -430,7 +430,7 @@ namespace SyncPilot
                         string innerLower = inner.ToLowerInvariant().Replace("^", "");
                         // forfiles ersetzt 0xHH durch das Zeichen – so geschriebene Befehle lassen sich nicht prüfen
                         if (Regex.IsMatch(innerLower, @"0x[0-9a-f]{2}", RegexOptions.None, RxTimeout))
-                            return Ui.Get(TextId.SealForFilesHex);
+                            return L.T("FORFILES-Befehl mit 0xHH-Zeichen ist nicht eindeutig prüfbar und läuft deshalb nicht mit Adminrechten");
                         string r = ProfileShellCore(inner);
                         if (r != null) return r;
                         // alle Shell-Nennungen im Befehl sind damit geprüft
@@ -495,10 +495,10 @@ namespace SyncPilot
                 if (restOk)
                 {
                     string inner = CommandPositions(inside, @"(?:powershell|pwsh)") > 0 ? "PowerShell" : "cmd";
-                    return Ui.Get(TextId.SealNestedForF, inner, inner == "cmd" ? "/d" : "-NoProfile");
+                    return L.F("Verschachtelter Aufruf von {0} in „for /f … in ('…')“ ist nicht eindeutig prüfbar und läuft deshalb nicht mit Adminrechten (auch mit {1}). Bitte das Ergebnis über eine eigene Zeile bzw. eine Datei weitergeben", inner, inner == "cmd" ? "/d" : "-NoProfile");
                 }
             }
-            return Ui.Get(TextId.SealAmbiguousCall, which, which == "cmd" ? "/d" : "-NoProfile");
+            return L.F("Aufruf von {0} an einer Stelle, die die Prüfung nicht eindeutig zuordnen kann (z. B. verschachtelt in Anführungszeichen) – nicht eindeutig prüfbar und deshalb nicht mit Adminrechten (auch mit {1})", which, which == "cmd" ? "/d" : "-NoProfile");
         }
 
         /// <summary>Meldung, wenn die Zeile „for /f“ mit einem Befehl im in-Teil enthält ('…' bzw. mit usebackq `…`), sonst null.
@@ -509,7 +509,7 @@ namespace SyncPilot
             {
                 bool backq = m.Groups[1].Value.Contains("usebackq");
                 if ((m.Groups[2].Value == "'") != backq)
-                    return Ui.Get(TextId.SealForF);
+                    return L.T("„for /f … in ('befehl')“ startet den Befehl in einer Eingabeaufforderung ohne /d (sie führt den AutoRun-Eintrag aus, den jedes Programm ändern kann) – nicht mit Adminrechten. Bitte den Befehl in einer eigenen Zeile in eine Datei schreiben lassen und die Datei mit „for /f … in (datei)“ lesen");
             }
             return null;
         }
@@ -550,7 +550,7 @@ namespace SyncPilot
                     if (!File.Exists(f)) continue;
                     // einmal öffnen, Grenze beim Lesen (SafeIo): geprüft wird genau der gelesene Inhalt
                     string text = SafeIo.ReadText(f, 1024 * 1024);
-                    if (text == null) return Ui.Get(TextId.SealScriptTooBig, name);
+                    if (text == null) return L.F("Skript {0} ist zu groß für die Prüfung (höchstens 1 MB)", name);
                     if (ext == ".ps1")
                     {
                         string r = Ps1Script(text);
@@ -577,8 +577,8 @@ namespace SyncPilot
                         if (r != null) return "Skript " + name + ", Zeile " + first + ": " + r;
                     }
                 }
-                catch (RegexMatchTimeoutException) { return Ui.Get(TextId.ScriptX, name) + ": " + RxTimeoutReason; }
-                catch (Exception ex) { return Ui.Get(TextId.SealScriptUncheckable, name, ex.Message); }
+                catch (RegexMatchTimeoutException) { return L.F("Skript {0}", name) + ": " + RxTimeoutReason; }
+                catch (Exception ex) { return L.F("Skript {0} nicht prüfbar ({1})", name, ex.Message); }
             }
             return null;
         }
@@ -615,7 +615,7 @@ namespace SyncPilot
             if (r != null) return r;
             // Eine Variable mit Shell-Namen kann später als Befehl laufen (%x% -Command …) – das sieht die Prüfung nicht
             if (Regex.IsMatch(first, @"^set(\s|/)", RegexOptions.None, RxTimeout) && (ShellName.IsMatch(first) || first.Contains("comspec")))
-                return Ui.Get(TextId.SealShellInVar);
+                return L.T("nennt eine Shell in einer Variablen – ein späterer Aufruf darüber ist nicht eindeutig prüfbar (Aufruf bitte direkt mit -NoProfile bzw. cmd /d schreiben)");
             return null;
         }
 
@@ -677,7 +677,7 @@ namespace SyncPilot
         {
             System.Reflection.Assembly sma;
             try { sma = System.Reflection.Assembly.Load("System.Management.Automation, Version=3.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35"); }
-            catch (Exception ex) { return Ui.Get(TextId.SealNoParser, ex.Message); }
+            catch (Exception ex) { return L.F("nicht prüfbar: PowerShell-Parser nicht verfügbar ({0})", ex.Message); }
             Type parser = sma.GetType("System.Management.Automation.Language.Parser", true);
             Type astType = sma.GetType("System.Management.Automation.Language.Ast", true);
             var parse = parser.GetMethods().First(m => m.Name == "ParseInput" && m.GetParameters().Length == 3);
@@ -685,7 +685,7 @@ namespace SyncPilot
             object root = parse.Invoke(null, args);
             var errors = args[2] as Array;
             if (errors != null && errors.Length > 0)
-                return Ui.Get(TextId.SealPsSyntax, AstLine(errors.GetValue(0)), Prop(errors.GetValue(0), "Message") ?? "");
+                return L.F("Zeile {0}: Skript ist fehlerhaft und deshalb nicht eindeutig prüfbar ({1})", AstLine(errors.GetValue(0)), Prop(errors.GetValue(0), "Message") ?? "");
 
             Type funcType = typeof(Func<,>).MakeGenericType(astType, typeof(bool));
             Delegate predicate = Delegate.CreateDelegate(funcType, typeof(JobSeal).GetMethod("AnyAst", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static));
@@ -706,7 +706,7 @@ namespace SyncPilot
                     accounted.Add(elements[0]);
                     var list = ElementArgs(elements.Skip(1));
                     string r = shell == "cmd" ? CmdArgs(list) : PsArgs(list);
-                    if (r != null) return Ui.Get(TextId.SealLineCall, line, shell == "cmd" ? "cmd" : "PowerShell", r);
+                    if (r != null) return L.F("Zeile {0}: {1}-Aufruf nicht in Ordnung – {2}", line, shell == "cmd" ? "cmd" : "PowerShell", r);
                     continue;
                 }
                 string lower = (cmdName ?? "").ToLowerInvariant();
@@ -728,7 +728,7 @@ namespace SyncPilot
                 bool mentions = ShellName.IsMatch(value) || value.Contains("comspec") || (k == "VariableExpressionAst" && value.Contains("pshome"));
                 if (!mentions || InsideAccounted(a, accounted)) continue;
                 if (Harmless(a)) continue;
-                return Ui.Get(TextId.SealPsMentions, AstLine(a), Ui.Quote(Shorten(AstText(a))));
+                return L.F("Zeile {0}: nennt eine Shell ({1}), ohne dass ein prüfbarer Aufruf erkennbar ist (z. B. Variable, Invoke-Expression, [Diagnostics.Process] oder Inhalt eines Shell-Befehls) – nicht eindeutig prüfbar. Aufruf bitte direkt bzw. mit Start-Process und festen Argumenten schreiben.", AstLine(a), L.Quote(Shorten(AstText(a))));
             }
             return null;
         }
@@ -805,16 +805,16 @@ namespace SyncPilot
             for (int i = 0; i < args.Count; i++)
             {
                 // berechneter Wert: erst nach -NoProfile unbedenklich (dann ist er Skriptargument oder dessen Teil)
-                if (args[i] == null) return noProfile ? null : Ui.Get(TextId.SealPsComputed);
+                if (args[i] == null) return noProfile ? null : L.T("Startoptionen werden zur Laufzeit berechnet – -NoProfile muss davor fest im Skript stehen");
                 string l = args[i].ToLowerInvariant();
                 if (l.StartsWith("/")) l = "-" + l.Substring(1);
                 if (ValueSwitches.Contains(l)) { i++; continue; }
                 if (l.Length >= 4 && l.StartsWith("-") && "noprofile".StartsWith(l.Substring(1))) { noProfile = true; continue; }
                 bool scriptStart = !l.StartsWith("-") || l == "-c" || l == "-e" || l == "-ec" || l == "-f" ||
                     (l.Length >= 3 && ("-command".StartsWith(l) || "-file".StartsWith(l) || "-encodedcommand".StartsWith(l)));
-                if (scriptStart) return noProfile ? null : Ui.Get(TextId.SealNoProfileBefore, Shorten(args[i]));
+                if (scriptStart) return noProfile ? null : L.F("-NoProfile fehlt vor dem Skriptargument (\"{0}\")", Shorten(args[i]));
             }
-            return noProfile ? null : Ui.Get(TextId.SealNoProfileInteractive);
+            return noProfile ? null : L.T("-NoProfile fehlt (interaktive PowerShell)");
         }
 
         /// <summary>cmd: /d muss vor /c, /k bzw. /r stehen.</summary>
@@ -823,13 +823,13 @@ namespace SyncPilot
             bool d = false;
             foreach (string a in args)
             {
-                if (a == null) return d ? null : Ui.Get(TextId.SealCmdComputed);
+                if (a == null) return d ? null : L.T("Optionen werden zur Laufzeit berechnet – /d muss davor fest im Skript stehen");
                 string l = a.ToLowerInvariant();
                 if (l == "/d") { d = true; continue; }
-                if (l == "/c" || l == "/k" || l == "/r") return d ? null : Ui.Get(TextId.SealDMissingBefore, a);
+                if (l == "/c" || l == "/k" || l == "/r") return d ? null : L.F("/d fehlt vor {0}", a);
                 if (!l.StartsWith("/")) break;
             }
-            return d ? null : Ui.Get(TextId.SealDMissing);
+            return d ? null : L.T("/d fehlt");
         }
 
         /// <summary>
@@ -949,7 +949,7 @@ namespace SyncPilot
         {
             public readonly string FilePath;
             public SealFileException(string path, string reason)
-                : base(Ui.Get(TextId.SealFileUnreadable, Ui.Quote(path), reason)) { FilePath = path; }
+                : base(L.F("Die Datei {0} lässt sich gerade nicht lesen ({1}). Ohne ihren vollständigen Inhalt gibt es keinen Prüfwert", L.Quote(path), reason)) { FilePath = path; }
         }
 
         /// <summary>
@@ -1016,19 +1016,19 @@ namespace SyncPilot
             // zwischen Prüfung und Start austauschen – der Prüfwert allein schließt dieses Zeitfenster nicht
             string unsafeFile;
             try { unsafeFile = UnprotectedScript(j); }
-            catch (RegexMatchTimeoutException) { throw new SyncException(Ui.Get(TextId.NotAsAdminX, RxTimeoutReason)); }
+            catch (RegexMatchTimeoutException) { throw new SyncException(L.F("Läuft nicht mit Administratorrechten: {0}.", RxTimeoutReason)); }
             if (unsafeFile != null) throw new SyncException(UnprotectedMessage(unsafeFile));
             // Inhalt der Befehle und Skripte: weitere Shell-Aufrufe nur mit -NoProfile bzw. /d, sonst nicht mit Adminrechten
             string problem = ScriptProblem(j);
-            if (problem != null) throw new SyncException(Ui.Get(TextId.NotAsAdminX, problem));
+            if (problem != null) throw new SyncException(L.F("Läuft nicht mit Administratorrechten: {0}.", problem));
             string stored = Stored(j.Id), now, nowParts;
             try { Compute(j, out now, out nowParts); }
-            catch (SealFileException ex) { throw new SyncException(Ui.Get(TextId.NotAsAdminX, ex.Message)); }
+            catch (SealFileException ex) { throw new SyncException(L.F("Läuft nicht mit Administratorrechten: {0}.", ex.Message)); }
             if (stored != null && string.Equals(stored, now, StringComparison.OrdinalIgnoreCase)) return;
-            if (stored == null) throw new SyncException(Ui.Get(TextId.SealNotConfirmed));
+            if (stored == null) throw new SyncException(L.T("Diese Aufgabe ist für Administratorrechte noch nicht bestätigt. Bitte in Sync Pilot öffnen, prüfen und speichern."));
             // Angabe aus demselben Dateistand wie der eben verglichene Prüfwert
             string what = ChangedParts(j.Id, nowParts);
-            throw new SyncException(Ui.Get(TextId.SealChangedRun) + (what != null ? " " + Ui.Get(TextId.SealChangedWhat, what) : ""));
+            throw new SyncException(L.T("Die Aufgabe oder eine ihrer Skriptdateien wurde seit der Bestätigung geändert und läuft deshalb nicht mit Administratorrechten. Bitte in Sync Pilot öffnen, Einstellungen und Skripte prüfen und speichern.") + (what != null ? " " + L.F("Geändert: {0}.", what) : ""));
         }
 
         // ------------------------------------------------------------------ Geschützte Ordner
@@ -1072,8 +1072,8 @@ namespace SyncPilot
         public static string UnprotectedMessage(string file)
         {
             string dir = Path.GetDirectoryName(file) ?? file;
-            return Ui.Get(TextId.SealUnprotected, Ui.Quote(file)) + " " +
-                   "icacls \"" + dir + "\" /setowner *S-1-5-32-544 /T  " + Ui.Get(TextId.AndWord) + "  icacls \"" + dir +
+            return L.F("{0} liegt in einem Ordner, in den auch Programme ohne Administratorrechte schreiben dürfen. Mit Administratorrechten startet Sync Pilot nur Skripte und Programme aus geschützten Ordnern (z. B. unter „Programme“). Ordner schützen (Eingabeaufforderung als Administrator):", L.Quote(file)) + " " +
+                   "icacls \"" + dir + "\" /setowner *S-1-5-32-544 /T  " + L.T("und") + "  icacls \"" + dir +
                    "\" /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F *S-1-5-11:(OI)(CI)RX";
         }
 
@@ -1242,7 +1242,7 @@ namespace SyncPilot
             if (body.Length > 10000) body = Script(hashes, hashes.Keys.ToDictionary(k => k, k => (string)null));
             int rc = RunElevated("$ErrorActionPreference = 'Stop'\r\ntry {\r\n" + body + "exit 0\r\n} catch { exit 1 }");
             if (rc == 0) return null;
-            return rc == -1 ? Ui.Get(TextId.SealNoConsent) : Ui.Get(TextId.SealSaveFailedJs, rc);
+            return rc == -1 ? L.T("Die Bestätigung von Windows (Administratorrechte) fehlt.") : L.F("Der Prüfwert konnte nicht gespeichert werden (Fehler {0}).", rc);
         }
 
         /// <summary>Nach dem Speichern einer Aufgabe: Prüfwert nachziehen, wenn nötig.</summary>

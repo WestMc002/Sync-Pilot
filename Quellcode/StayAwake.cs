@@ -77,7 +77,7 @@ namespace SyncPilot
                     {
                         Version = POWER_REQUEST_CONTEXT_VERSION,
                         Flags = POWER_REQUEST_CONTEXT_SIMPLE_STRING,
-                        SimpleReasonString = Ui.Get(TextId.StayAwakeReason)
+                        SimpleReasonString = L.T("Sync Pilot: Abgleich läuft")
                     };
                     IntPtr h = PowerCreateRequest(ref ctx);
                     if (h == IntPtr.Zero || h == new IntPtr(-1)) return; // ohne Anforderung läuft der Abgleich trotzdem

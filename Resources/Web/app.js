@@ -10,9 +10,10 @@
   // ---------- Sprache ----------
   // Feste Wahl aus Sync Pilot (SP_LANG_SETTING stellt der Server app.js voran), sonst die Sprache des Browsers
   var LANG = (function () {
-    var s = typeof SP_LANG_SETTING === 'string' ? SP_LANG_SETTING : 'Auto';
-    if (s === 'DE') return 'de';
-    if (s === 'EN') return 'en';
+    // Code der Sprache („de“, „en“; bis 1.156 „DE“/„EN“) oder „Auto“
+    var s = (typeof SP_LANG_SETTING === 'string' ? SP_LANG_SETTING : 'Auto').toLowerCase();
+    if (s === 'de') return 'de';
+    if (s === 'en') return 'en';
     var l = (navigator.languages && navigator.languages[0]) || navigator.language || '';
     return /^de/i.test(l) ? 'de' : 'en';
   })();

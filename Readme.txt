@@ -283,8 +283,16 @@ Syncing in the background
   afterwards) is cancelled when you leave, and a notice says so. A running sync keeps the
   page. The "Jobs" page shows "Running ..." already during the analysis.
   After the run, the strip on the "Jobs" page shows the result: "OK"
-  disappears after 10 seconds, errors, conflicts and cancellation stay
+  disappears after 5 seconds, errors, conflicts and cancellation stay
   until you click the strip or its ✕.
+  Messages look the same everywhere: one line with a symbol (green check,
+  blue info, orange warning, red error). Success messages disappear after
+  5 seconds, notes, warnings and errors stay (at the top, a click hides
+  them). On pages with "Cancel" and "Save" the line is left of the
+  buttons. If the text is too long, the tooltip shows all of it.
+  In a narrow window the name in the job list keeps a minimum width: the
+  "Folders" column gets narrower first, then Status and "Last run"; if
+  there is still not enough room, "Folders" is hidden.
 
 Swapping source and target
   Right-click a job > "Swap source and target …" or in "Edit job" > "Swap

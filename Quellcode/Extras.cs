@@ -51,7 +51,7 @@ namespace SyncPilot
             }
             catch (Exception ex)
             {
-                log.Line("Warnung: " + Ui.German(TextId.LgRightsNotCopied, rel, ex.Message));
+                log.Line("Warnung: " + L.De("Rechte nicht übernommen ({0}): {1}", rel, ex.Message));
             }
         }
     }
@@ -161,7 +161,7 @@ namespace SyncPilot
             string who, user, pid, task;
             DateTime written;
             if (!Locked(p, out who, out user, out pid, out task, out written)) return null;
-            return Ui.Get(TextId.WhoSince, string.IsNullOrEmpty(who) ? Ui.Get(TextId.OtherProgramOrPc) : who, written.ToString("dd.MM.yyyy HH:mm"));
+            return L.F("{0} (seit {1})", string.IsNullOrEmpty(who) ? L.T("ein anderes Programm oder ein anderer PC") : who, written.ToString("dd.MM.yyyy HH:mm"));
         }
 
         /// <summary>Ausführlicher Text für den Tooltip von „Gesperrt“: wer, seit wann, ab wann verwaist, welche Datei.</summary>
@@ -172,7 +172,7 @@ namespace SyncPilot
             DateTime written;
             if (!Locked(p, out who, out user, out pid, out task, out written)) return null;
             // welche Aufgabe die Sperre hält (mehrere Aufgaben können dieselbe Sperrdatei nutzen und laufen dann nacheinander)
-            string taskLine = string.IsNullOrEmpty(task) ? "" : "\n" + Ui.Get(TextId.LockTipTask, Ui.Quote(task));
+            string taskLine = string.IsNullOrEmpty(task) ? "" : "\n" + L.F("Aufgabe, die gerade läuft: {0}", L.Quote(task));
             Func<DateTime, string> when = delegate (DateTime t)
             {
                 return t.Date == DateTime.Today ? t.ToString("HH:mm") : t.ToString("dd.MM.yyyy HH:mm");
@@ -182,12 +182,12 @@ namespace SyncPilot
             if (!string.IsNullOrEmpty(who) && who.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase))
             {
                 here = true;
-                return Ui.Get(TextId.LockTipHere, when(written), string.IsNullOrEmpty(pid) ? "?" : pid, p) + taskLine;
+                return L.F("Läuft gerade auf diesem PC im Hintergrund, in einem anderen Sync Pilot (z. B. aus der Aufgabenplanung oder einem Skript mit /run), seit {0}.\nDas Ergebnis erscheint danach im Verlauf.\nProzess {1} · Sperrdatei: {2}", when(written), string.IsNullOrEmpty(pid) ? "?" : pid, p) + taskLine;
             }
-            string name = string.IsNullOrEmpty(who) ? Ui.Get(TextId.OtherProgramOrPc) : who;
+            string name = string.IsNullOrEmpty(who) ? L.T("ein anderes Programm oder ein anderer PC") : who;
             if (!string.IsNullOrEmpty(user)) name += " (" + user + ")";
             DateTime stale = written.AddHours(StaleHours);
-            return Ui.Get(TextId.LockTip, name, when(written), when(stale), p) + taskLine;
+            return L.F("Gesperrt von {0} seit {1} – diese Ordner werden dort gerade abgeglichen.\nWird frühestens ab {2} als verwaist übernommen, und nur, wenn der Lauf dort nicht mehr aktiv ist.\nSperrdatei: {3}", name, when(written), when(stale), p) + taskLine;
         }
 
         /// <summary>Gesperrt von einem anderen PC bzw. Programm? Liefert Rechner, Benutzer und Zeitpunkt der Sperre.</summary>
@@ -330,7 +330,7 @@ namespace SyncPilot
             if (p == null) return;
             string who = Owner(p);
             if (who != null)
-                throw new SyncException(Ui.Get(TextId.LockedBy, who, p) + " " + Ui.Get(TextId.TryLater));
+                throw new SyncException(L.F("Gesperrt: Diese Ordner werden gerade von {0} abgeglichen (Sperrdatei {1}).", who, p) + " " + L.T("Bitte später erneut versuchen."));
         }
 
         /// <summary>
@@ -354,7 +354,7 @@ namespace SyncPilot
                     if (held.TryGetValue(p, out h))
                     {
                         if (h.ThreadId == me) { h.Count++; return new LockFiles(p, h); }
-                        who = Ui.Get(TextId.WhoSince, Environment.MachineName, h.Since.ToString("dd.MM.yyyy HH:mm"));
+                        who = L.F("{0} (seit {1})", Environment.MachineName, h.Since.ToString("dd.MM.yyyy HH:mm"));
                     }
                 }
                 if (who == null) who = Owner(p);
@@ -365,7 +365,7 @@ namespace SyncPilot
                     try { fs = Take(p, job, out replaced); }
                     catch (UnauthorizedAccessException ex)
                     {
-                        throw new SyncException(Ui.Get(TextId.LockCreateFailed, p) + " " + ex.Message);
+                        throw new SyncException(L.F("Sperrdatei kann nicht angelegt werden ({0}):", p) + " " + ex.Message);
                     }
                     if (fs != null)
                     {
@@ -373,19 +373,19 @@ namespace SyncPilot
                         lock (held) held[p] = h;
                         if (log != null)
                         {
-                            if (replaced) log.Line(Ui.German(TextId.LgLockReplaced, p));
-                            log.Line(Ui.German(TextId.LgLockCreated, p));
+                            if (replaced) log.Line(L.De("Verwaiste Sperrdatei ersetzt: {0}", p));
+                            log.Line(L.De("Sperrdatei angelegt: {0}", p));
                         }
                         return new LockFiles(p, h);
                     }
                     // gleichzeitig von einem anderen PC oder Lauf angelegt bzw. noch geöffnet: wie belegt behandeln
-                    who = Owner(p) ?? Ui.Get(TextId.AnotherPc);
+                    who = Owner(p) ?? L.T("einem anderen PC");
                 }
                 if (!wait || DateTime.UtcNow > until)
-                    throw new SyncException(Ui.Get(TextId.LockedBy, who, p) + (waited ? " " + Ui.Get(TextId.WaitExpired) : ""));
-                if (!waited && log != null) log.Line(Ui.German(TextId.LgLockBusy, who));
+                    throw new SyncException(L.F("Gesperrt: Diese Ordner werden gerade von {0} abgeglichen (Sperrdatei {1}).", who, p) + (waited ? " " + L.T("Wartezeit abgelaufen.") : ""));
+                if (!waited && log != null) log.Line(L.De("Sperrdatei belegt von {0} – warte …", who));
                 waited = true;
-                if (status != null) status(Ui.Get(TextId.WaitingForLock, who));
+                if (status != null) status(L.F("Warte auf Sperrdatei ({0}) …", who));
                 for (int i = 0; i < 15; i++)
                 {
                     if (cancel != null && cancel()) throw new OperationCanceledException();
@@ -552,9 +552,9 @@ namespace SyncPilot
         {
             string cmd = (command ?? "").Trim();
             if (cmd.Length == 0) return 0;
-            log.Line(Ui.German(TextId.LgScriptCmd, when, cmd));
+            log.Line(L.De("Skript {0}: {1}", when, cmd));
             if (job != null && job.RunAsAdmin && !Elevation.IsAdmin)
-                log.Line("Hinweis: " + Ui.German(TextId.LgAdminWanted));
+                log.Line("Hinweis: " + L.De("Die Aufgabe soll mit Administratorrechten laufen, Sync Pilot läuft aber ohne."));
             cmd = QuotePaths(cmd);
             try
             {
@@ -594,18 +594,18 @@ namespace SyncPilot
                         {
                             KillTree(p.Id);
                             try { p.Kill(); } catch { }
-                            log.Line(Ui.German(TextId.LgScriptAborted));
+                            log.Line(L.De("Skript abgebrochen."));
                             return -1;
                         }
                     }
                     p.WaitForExit(); // restliche Ausgabe abholen
-                    log.Line(Ui.German(TextId.LgScriptEnded, p.ExitCode));
+                    log.Line(L.De("Skript beendet, Rückgabewert {0}", p.ExitCode));
                     return p.ExitCode;
                 }
             }
             catch (Exception ex)
             {
-                log.Line(Ui.German(TextId.LgScriptNotStarted, ex.Message));
+                log.Line(L.De("Skript konnte nicht gestartet werden: {0}", ex.Message));
                 return -1;
             }
         }
@@ -699,7 +699,7 @@ namespace SyncPilot
         public static void Offer(System.Windows.Forms.IWin32Window owner, string action)
         {
             if (string.IsNullOrEmpty(action) || action == "Nichts") return;
-            string what = Ui.Get(action == "Herunterfahren" ? TextId.PcShutsDown : action == "Ruhezustand" ? TextId.PcHibernates : TextId.PcSleeps);
+            string what = L.T(action == "Herunterfahren" ? "Der PC wird heruntergefahren" : action == "Ruhezustand" ? "Der PC geht in den Ruhezustand" : "Der PC geht in den Energiesparmodus");
             using (CountdownForm f = new CountdownForm(what, 60))
             {
                 if (f.ShowDialog(owner) != System.Windows.Forms.DialogResult.OK) return;
@@ -719,7 +719,7 @@ namespace SyncPilot
             }
             catch (Exception ex)
             {
-                MessageBox.Show(owner, Ui.Get(TextId.XFailed, Ui.Get(action == "Herunterfahren" ? TextId.ShutDown : action == "Ruhezustand" ? TextId.Hibernate : TextId.Sleep)) + "\n" + ex.Message, "Sync Pilot",
+                MessageBox.Show(owner, L.F("{0} hat nicht geklappt:", L.T(action == "Herunterfahren" ? "Herunterfahren" : action == "Ruhezustand" ? "Ruhezustand" : "Energiesparmodus")) + "\n" + ex.Message, "Sync Pilot",
                     System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
             }
         }
@@ -745,8 +745,8 @@ namespace SyncPilot
             ClientSize = new System.Drawing.Size(Theme.P(440), Theme.P(150));
             text = Ui.WrapLabel("", Theme.Body, Theme.Text, Theme.Bg);
             text.SetBounds(p, p, ClientSize.Width - 2 * p, Theme.P(48));
-            FlatButton now = new FlatButton(Ui.Get(TextId.Now), null, BtnKind.Secondary);
-            FlatButton stop = new FlatButton(Ui.Get(TextId.Cancel), null, BtnKind.Primary);
+            FlatButton now = new FlatButton(L.T("Jetzt"), null, BtnKind.Secondary);
+            FlatButton stop = new FlatButton(L.T("Abbrechen"), null, BtnKind.Primary);
             stop.Location = new System.Drawing.Point(ClientSize.Width - p - stop.Width, ClientSize.Height - p - stop.Height);
             now.Location = new System.Drawing.Point(stop.Left - Theme.P(8) - now.Width, stop.Top);
             now.Click += delegate { DialogResult = System.Windows.Forms.DialogResult.OK; };
@@ -772,7 +772,7 @@ namespace SyncPilot
 
         void Show_()
         {
-            text.Text = Ui.Get(left == 1 ? TextId.CountdownOne : TextId.CountdownMany, what, left);
+            text.Text = L.F(left == 1 ? "Alle Aufgaben sind fertig. {0} in {1} Sekunde." : "Alle Aufgaben sind fertig. {0} in {1} Sekunden.", what, left);
         }
 
         protected override void Dispose(bool disposing)

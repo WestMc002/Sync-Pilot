@@ -82,7 +82,7 @@ namespace SyncPilot
             try { c.Connect(url.Host, url.Port, user, pass, trusted); }
             catch (SocketException ex)
             {
-                throw new SyncException(Ui.Get(TextId.SftpUnreachable, url.Host + ":" + url.Port, ex.Message));
+                throw new SyncException(L.F("SFTP-Server {0} nicht erreichbar ({1})", url.Host + ":" + url.Port, ex.Message));
             }
             ssh = c;
             try
@@ -90,10 +90,10 @@ namespace SyncPilot
                 byte[] init = new SshBuf().U32(5).Byte(1).U32(3).ToArray();
                 ssh.Write(init, 0, init.Length);
                 byte[] p = ReadPacket();
-                if (p[0] != 2) throw new SshException(Ui.Get(TextId.SftpStartFailed));
+                if (p[0] != 2) throw new SshException(L.T("SFTP konnte nicht gestartet werden."));
                 SshReader r = new SshReader(p, 1);
                 uint version = r.U32();
-                if (version < 3) throw new SshException(Ui.Get(TextId.SftpOldVersion, version));
+                if (version < 3) throw new SshException(L.F("Der Server spricht nur SFTP-Version {0} (mindestens 3 nötig).", version));
                 posixRename = false;
                 while (!r.AtEnd)
                 {
@@ -117,7 +117,7 @@ namespace SyncPilot
             byte[] lb = new byte[4];
             ssh.Read(lb, 0, 4);
             uint n = new SshReader(lb, 0).U32();
-            if (n < 5 || n > 4 * 1024 * 1024) throw new SshException(Ui.Get(TextId.SftpBadPacket));
+            if (n < 5 || n > 4 * 1024 * 1024) throw new SshException(L.T("Ungültiges SFTP-Paket vom Server."));
             byte[] p = new byte[n];
             ssh.Read(p, 0, (int)n);
             return p;
@@ -125,7 +125,7 @@ namespace SyncPilot
 
         internal uint Send(int type, SshBuf body)
         {
-            if (ssh == null) throw new IOException(Ui.Get(TextId.NoSftpConn));
+            if (ssh == null) throw new IOException(L.T("Keine Verbindung zum SFTP-Server."));
             uint id = nextId++;
             if (nextId == 0) nextId = 1;
             byte[] b = body.ToArray();
@@ -139,7 +139,7 @@ namespace SyncPilot
             byte[] p;
             while (!pending.TryGetValue(id, out p))
             {
-                if (ssh == null) throw new IOException(Ui.Get(TextId.NoSftpConn));
+                if (ssh == null) throw new IOException(L.T("Keine Verbindung zum SFTP-Server."));
                 byte[] q = ReadPacket();
                 if (q[0] == 2) throw new SshException("Unerwartete SFTP-Antwort.");
                 pending[new SshReader(q, 1).U32()] = q;
@@ -171,12 +171,12 @@ namespace SyncPilot
             string de;
             switch (code)
             {
-                case 1: de = Ui.Get(TextId.SftpEof); break;
-                case 2: de = Ui.Get(TextId.SftpNoSuch); break;
-                case 3: de = Ui.Get(TextId.SftpDenied); break;
-                case 4: de = Ui.Get(TextId.SftpFailure); break;
-                case 8: de = Ui.Get(TextId.SftpUnsupported); break;
-                default: de = Ui.Get(TextId.SftpErrorX, code); break;
+                case 1: de = L.T("Dateiende"); break;
+                case 2: de = L.T("Nicht vorhanden"); break;
+                case 3: de = L.T("Keine Berechtigung"); break;
+                case 4: de = L.T("Vorgang fehlgeschlagen"); break;
+                case 8: de = L.T("Vom Server nicht unterstützt"); break;
+                default: de = L.F("SFTP-Fehler {0}", code); break;
             }
             return msg.Length > 0 ? de + " (" + msg + ")" : de;
         }
@@ -204,7 +204,7 @@ namespace SyncPilot
         public string RealPath(string path)
         {
             SshReader r = Check(Call(16, PathBuf(path)), 104);
-            if (r.U32() < 1) throw new SshException(Ui.Get(TextId.SftpBadRealpath));
+            if (r.U32() < 1) throw new SshException(L.T("Ungültige Antwort auf REALPATH."));
             return r.Text();
         }
 
@@ -426,7 +426,7 @@ namespace SyncPilot
                 SftpClient.Check(p, 103); // wirft mit Fehlermeldung
             }
             byte[] data = SftpClient.Check(p, 103).Str();
-            if (q.Offset != pos) throw new SshException(Ui.Get(TextId.SftpOrder));
+            if (q.Offset != pos) throw new SshException(L.T("SFTP: Daten in falscher Reihenfolge."));
             if (data.Length == 0) { eof = true; Drain(); return false; }
             cur = data;
             curPos = 0;

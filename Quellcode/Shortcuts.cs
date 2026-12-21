@@ -20,8 +20,8 @@ namespace SyncPilot
             try
             {
                 if (folder == null) folder = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-                string file = Path.Combine(folder, Ui.German(TextId.SyncXFile, Fmt.SafeFileName(job.Name).Replace("\\", "_")) + ".lnk");
-                if (File.Exists(file) && MessageBox.Show(owner, Ui.Get(TextId.ShortcutExists) + "\n" + file + "\n\n" + Ui.Get(TextId.ReplaceAsk), "Sync Pilot",
+                string file = Path.Combine(folder, L.De("{0} synchronisieren", Fmt.SafeFileName(job.Name).Replace("\\", "_")) + ".lnk");
+                if (File.Exists(file) && MessageBox.Show(owner, L.T("Die Verknüpfung gibt es dort schon:") + "\n" + file + "\n\n" + L.T("Ersetzen?"), "Sync Pilot",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                     return;
                 string exe = Application.ExecutablePath;
@@ -34,17 +34,17 @@ namespace SyncPilot
                     lnk.Arguments = "/sync " + job.Id;
                     lnk.WorkingDirectory = Path.GetDirectoryName(exe);
                     lnk.IconLocation = exe + ",0";
-                    lnk.Description = "Sync Pilot: " + Ui.German(TextId.SyncXFile, job.Name);
+                    lnk.Description = "Sync Pilot: " + L.De("{0} synchronisieren", job.Name);
                     lnk.Save();
                     System.Runtime.InteropServices.Marshal.FinalReleaseComObject(lnk);
                 }
                 finally { System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell); }
-                MessageBox.Show(owner, Ui.Get(TextId.ShortcutCreated) + "\n" + file + "\n\n" + Ui.Get(TextId.ShortcutCreatedHint, Ui.Quote(job.Name)),
+                MessageBox.Show(owner, L.T("Verknüpfung angelegt:") + "\n" + file + "\n\n" + L.F("Ein Doppelklick öffnet Sync Pilot und synchronisiert {0}.", L.Quote(job.Name)),
                     "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(owner, Ui.Get(TextId.ShortcutFailed) + "\n" + ex.Message, "Sync Pilot",
+                MessageBox.Show(owner, L.T("Die Verknüpfung konnte nicht angelegt werden:") + "\n" + ex.Message, "Sync Pilot",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }

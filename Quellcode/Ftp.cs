@@ -46,7 +46,7 @@ namespace SyncPilot
         {
             string t = (s ?? "").Trim();
             int i = t.IndexOf("://", StringComparison.Ordinal);
-            if (i < 0) throw new SyncException(Ui.Get(TextId.FtpBadAddress) + " " + s);
+            if (i < 0) throw new SyncException(L.T("Ungültige FTP-Adresse:") + " " + s);
             string scheme = t.Substring(0, i).ToLowerInvariant();
             string rest = t.Substring(i + 3);
             FtpUrl u = new FtpUrl();
@@ -54,7 +54,7 @@ namespace SyncPilot
             else if (scheme == "ftps") { u.Security = FtpSecurity.Explicit; u.Port = 21; }
             else if (scheme == "ftpsim") { u.Security = FtpSecurity.Implicit; u.Port = 990; }
             else if (scheme == "sftp") { u.Security = FtpSecurity.Sftp; u.Port = 22; }
-            else throw new SyncException(Ui.Get(TextId.FtpUnknownProtocol) + " " + scheme + "://");
+            else throw new SyncException(L.T("Unbekanntes Protokoll:") + " " + scheme + "://");
 
             int slash = rest.IndexOf('/');
             string hostPart = slash < 0 ? rest : rest.Substring(0, slash);
@@ -70,12 +70,12 @@ namespace SyncPilot
             {
                 int port;
                 if (!int.TryParse(hostPart.Substring(colon + 1), out port) || port <= 0 || port > 65535)
-                    throw new SyncException(Ui.Get(TextId.FtpBadPort, s));
+                    throw new SyncException(L.F("Ungültiger Port in {0}", s));
                 u.Port = port;
                 hostPart = hostPart.Substring(0, colon);
             }
             u.Host = hostPart.Trim('[', ']');
-            if (u.Host.Length == 0) throw new SyncException(Ui.Get(TextId.FtpNoServer) + " " + s);
+            if (u.Host.Length == 0) throw new SyncException(L.T("In der FTP-Adresse fehlt der Server:") + " " + s);
             u.Path = Uri.UnescapeDataString(path).TrimEnd('/');
             return u;
         }
@@ -97,7 +97,7 @@ namespace SyncPilot
         public readonly string ValidUntil;
 
         public FtpCertificateException(X509Certificate cert, SslPolicyErrors errors)
-            : base(Ui.Get(TextId.FtpCertUntrusted, errors))
+            : base(L.F("Das Zertifikat des FTP-Servers ist nicht vertrauenswürdig ({0}). Unter „Anmeldung › Verbindung prüfen“ kann es einmal bestätigt werden.", errors))
         {
             Thumbprint = cert == null ? "" : cert.GetCertHashString();
             Subject = cert == null ? "" : cert.Subject;
@@ -244,7 +244,7 @@ namespace SyncPilot
             }
             catch (SocketException ex)
             {
-                throw new SyncException(Ui.Get(TextId.FtpUnreachable, url.Host + ":" + url.Port, ex.Message));
+                throw new SyncException(L.F("FTP-Server {0} nicht erreichbar ({1})", url.Host + ":" + url.Port, ex.Message));
             }
             try
             {
@@ -263,22 +263,22 @@ namespace SyncPilot
             tls = url.Security != FtpSecurity.None;
             if (url.Security == FtpSecurity.Implicit) cs = Secure(cs);
             FtpReply r = ReadReply();
-            if (r.Code != 220) throw Fail(Ui.Get(TextId.FtpServerSays), r);
+            if (r.Code != 220) throw Fail(L.T("Server meldet"), r);
             if (url.Security == FtpSecurity.Explicit)
             {
                 r = Cmd("AUTH TLS");
-                if (r.Code != 234) throw new SyncException(Ui.Get(TextId.FtpNoFtps) + " " + r.Code + " " + r.Text);
+                if (r.Code != 234) throw new SyncException(L.T("Der Server unterstützt kein FTPS (AUTH TLS):") + " " + r.Code + " " + r.Text);
                 cs = Secure(cs);
             }
             r = Cmd("USER " + (string.IsNullOrEmpty(user) ? "anonymous" : user));
             if (r.Code == 331) r = Cmd("PASS " + pass);
             if (r.Code != 230 && r.Code != 202)
-                throw new SyncException(Ui.Get(TextId.FtpLoginFailed) + " " + r.Code + " " + r.Text);
+                throw new SyncException(L.T("FTP-Anmeldung fehlgeschlagen:") + " " + r.Code + " " + r.Text);
             if (tls)
             {
                 Cmd("PBSZ 0");
                 r = Cmd("PROT P");
-                if (r.Code != 200) throw Fail(Ui.Get(TextId.FtpProtPRejected), r);
+                if (r.Code != 200) throw Fail(L.T("Verschlüsselte Datenverbindung abgelehnt (PROT P)"), r);
             }
             r = Cmd("FEAT");
             if (r.Code == 211)
@@ -293,7 +293,7 @@ namespace SyncPilot
                 }
             }
             r = Cmd("TYPE I");
-            if (r.Code != 200) throw Fail(Ui.Get(TextId.FtpTypeIRejected), r);
+            if (r.Code != 200) throw Fail(L.T("Binärmodus (TYPE I) abgelehnt"), r);
             r = Cmd("PWD");
             if (r.Code == 257)
             {
@@ -343,7 +343,7 @@ namespace SyncPilot
             catch (AuthenticationException ex)
             {
                 if (certError != null) throw certError;
-                throw new SyncException(Ui.Get(TextId.TlsFailed) + " " + ex.Message);
+                throw new SyncException(L.T("TLS-Verbindung fehlgeschlagen:") + " " + ex.Message);
             }
             return ssl;
         }
@@ -378,7 +378,7 @@ namespace SyncPilot
             while (true)
             {
                 int b = cs.ReadByte();
-                if (b < 0) throw new IOException(Ui.Get(TextId.FtpDisconnected));
+                if (b < 0) throw new IOException(L.T("Die FTP-Verbindung wurde vom Server getrennt."));
                 if (b == '\n') break;
                 buf.Add((byte)b);
             }
@@ -390,7 +390,7 @@ namespace SyncPilot
             FtpReply r = new FtpReply();
             string first = ReadLine();
             if (first.Length < 3 || !int.TryParse(first.Substring(0, 3), out r.Code))
-                throw new IOException(Ui.Get(TextId.FtpUnexpected) + " " + first);
+                throw new IOException(L.T("Unerwartete Antwort des FTP-Servers:") + " " + first);
             r.Text = first.Length > 4 ? first.Substring(4) : "";
             if (first.Length > 3 && first[3] == '-')
             {
@@ -425,7 +425,7 @@ namespace SyncPilot
             if (port < 0)
             {
                 r = Cmd("PASV");
-                if (r.Code != 227) throw Fail(Ui.Get(TextId.FtpPasvRejected), r);
+                if (r.Code != 227) throw Fail(L.T("Passiver Modus abgelehnt"), r);
                 Match m = Regex.Match(r.Text, @"(\d+),(\d+),(\d+),(\d+),(\d+),(\d+)");
                 if (!m.Success) throw Fail("Unerwartete PASV-Antwort", r);
                 // Die IP aus der Antwort wird bewusst ignoriert (hinter NAT oft falsch), es zählt der Server der Steuerverbindung.
@@ -471,7 +471,7 @@ namespace SyncPilot
             else
             {
                 FtpReply cwd = Cmd("CWD " + path);
-                if (cwd.Code != 250) throw Fail(Ui.Get(TextId.FtpFolderMissing), cwd);
+                if (cwd.Code != 250) throw Fail(L.T("Ordner nicht gefunden"), cwd);
                 lines = null;
                 try { lines = ReadListing("LIST -a"); }
                 catch (FtpException) { }
@@ -634,28 +634,28 @@ namespace SyncPilot
             FtpReply r = Cmd("MKD " + path);
             if (r.Code == 257) return;
             if (DirExists(path)) return;
-            throw Fail(Ui.Get(TextId.FtpMkdFailed), r);
+            throw Fail(L.T("Ordner konnte nicht angelegt werden"), r);
         }
 
         public void DeleteFile(string path)
         {
             FtpReply r = Cmd("DELE " + path);
-            if (r.Code != 250 && r.Code != 200) throw Fail(Ui.Get(TextId.FtpDeleFailed), r);
+            if (r.Code != 250 && r.Code != 200) throw Fail(L.T("Löschen fehlgeschlagen"), r);
         }
 
         public void RemoveDir(string path)
         {
             Cmd("CWD /"); // manche Server löschen den aktuellen Ordner nicht
             FtpReply r = Cmd("RMD " + path);
-            if (r.Code != 250 && r.Code != 200) throw Fail(Ui.Get(TextId.FtpRmdFailed), r);
+            if (r.Code != 250 && r.Code != 200) throw Fail(L.T("Ordner löschen fehlgeschlagen"), r);
         }
 
         public void Rename(string from, string to)
         {
             FtpReply r = Cmd("RNFR " + from);
-            if (r.Code != 350) throw Fail(Ui.Get(TextId.FtpRenameFailed), r);
+            if (r.Code != 350) throw Fail(L.T("Umbenennen fehlgeschlagen"), r);
             r = Cmd("RNTO " + to);
-            if (r.Code != 250 && r.Code != 200) throw Fail(Ui.Get(TextId.FtpRenameFailed), r);
+            if (r.Code != 250 && r.Code != 200) throw Fail(L.T("Umbenennen fehlgeschlagen"), r);
         }
 
         /// <summary>Setzt die Änderungszeit (MFMT). false, wenn der Server das nicht kann.</summary>
