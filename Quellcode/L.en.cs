@@ -832,6 +832,7 @@ namespace SyncPilot
                 { "Per Zeitplan oder Ereignis gestartet", "Started by schedule or event" },
                 { "Von Hand gestartet", "Started manually" },
                 { "Zu diesem Lauf gibt es keine Protokolldatei mehr.", "There is no longer a log file for this run." },
+                { "Bei diesem Lauf gab es nichts zu tun, deshalb wurde kein Protokoll angelegt.", "There was nothing to do in this run, so no log was created." },
                 { "Alle Läufe mit Ergebnis – Doppelklick zeigt das Protokoll", "All runs with result – double-click shows the log" },
                 { "Protokollordner", "Log folder" },
                 { "Verlauf leeren", "Clear history" },

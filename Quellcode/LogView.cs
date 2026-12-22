@@ -456,7 +456,9 @@ namespace SyncPilot
             }
             else if (!HasFile)
             {
-                loadError = L.T("Zu diesem Lauf gibt es keine Protokolldatei mehr (ältere Protokolle werden nach der eingestellten Zeit gelöscht).");
+                loadError = h != null && h.NoLogNeeded
+                    ? L.T("Bei diesem Lauf gab es nichts zu tun, deshalb wurde kein Protokoll angelegt.")
+                    : L.T("Zu diesem Lauf gibt es keine Protokolldatei mehr (ältere Protokolle werden nach der eingestellten Zeit gelöscht).");
                 Loaded();
             }
             else

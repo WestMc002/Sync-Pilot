@@ -46,6 +46,8 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .grow { flex: 1; }
 .pill { font: inherit; font-size: 12px; color: var(--accent-text); background: var(--accent-soft); border: 1px solid var(--border);
   border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+/* Vor der Anmeldung ist die Version noch nicht bekannt: keine leere Plakette zeigen */
+.pill:empty { display: none; }
 .icon-btn { background: none; border: 0; color: var(--text); width: 44px; height: 44px; border-radius: 8px; cursor: pointer; }
 .icon-btn:hover { background: var(--hover); }
 
@@ -66,8 +68,11 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .login { max-width: 420px; margin: 40px auto; }
 .login label { display: block; font-weight: 600; margin: 12px 0 6px; }
 .login input { width: 100%; font: inherit; min-height: 44px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border);
-  background: var(--card); color: var(--text); border-bottom: 2px solid var(--accent); }
-.login .btn { width: 100%; }
+  background: var(--card); color: var(--text); border-bottom: 2px solid var(--muted); }
+/* Wie in Windows 11: im angetippten Feld nur der Strich unten in Akzentfarbe, kein zusätzlicher Rahmen */
+.login input:focus, .login input:focus-visible, .logsearch:focus, .logsearch:focus-visible { outline: none; border-bottom-color: var(--accent); }
+.login .note { margin: 14px 0 0; }
+.login .btn { width: 100%; margin-top: 16px; }
 
 .job { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: start; }
 .job .dev { width: 44px; height: 44px; border-radius: 8px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
@@ -201,7 +206,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .tile.warn { background: var(--warn-bg); } .tile.warn .v { color: var(--warn); }
 .tile.err { background: var(--err-bg); } .tile.err .v { color: var(--err); }
 .logsearch { width: 100%; font: inherit; min-height: 40px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border);
-  background: var(--card); color: var(--text); margin-bottom: 10px; }
+  background: var(--card); color: var(--text); border-bottom: 2px solid var(--muted); margin-bottom: 10px; }
 .loglist { background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .loglist:empty { display: none; }
 .lrow { padding: 8px 12px; position: relative; }

@@ -259,7 +259,9 @@ namespace SyncPilot
             if (h == null) return;
             if (string.IsNullOrEmpty(h.LogFile) || !File.Exists(h.LogFile))
             {
-                MessageBox.Show(L.T("Zu diesem Lauf gibt es keine Protokolldatei mehr."), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(h.NoLogNeeded
+                    ? L.T("Bei diesem Lauf gab es nichts zu tun, deshalb wurde kein Protokoll angelegt.")
+                    : L.T("Zu diesem Lauf gibt es keine Protokolldatei mehr."), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             Main.ShowLog(h, true);

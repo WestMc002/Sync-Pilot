@@ -431,6 +431,9 @@ namespace SyncPilot
         [XmlIgnore] public bool FromState;
 
         public bool IsOk { get { return Errors == 0 && !Cancelled; } }
+
+        /// <summary>Lauf ohne Änderungen: es wurde bewusst kein Protokoll angelegt (nicht: gelöscht oder verloren).</summary>
+        public bool NoLogNeeded { get { return string.IsNullOrEmpty(LogFile) && IsOk; } }
     }
 
     [XmlRoot("Aufgaben")]
