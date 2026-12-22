@@ -702,12 +702,29 @@ namespace SyncPilot
             while (s.WebSessions.Count > 20) s.WebSessions.RemoveAt(0);
         }
 
-        public static string CookieHeader(string token, bool clear)
+        /// <summary>
+        /// Getrennte Namen je Transport (Regel vom 22.12.2026): Browser ersetzen ein vorhandenes Secure-Cookie über HTTP nicht
+        /// durch eines mit gleichem Namen, nach dem Wechsel von HTTPS auf HTTP schlüge die Anmeldung sonst fehl. „__Host-“:
+        /// nur über HTTPS setzbar und nur für genau diesen Host.
+        /// </summary>
+        public static string CookieName { get { return WebServer.RequestTls ? "__Host-sp" : "sp-http"; } }
+
+        /// <summary>Beim An- und Abmelden: die Cookies des anderen Wegs und bis 1.168 („sp“) entfernen.</summary>
+        static string[] OldCookies { get { return WebServer.RequestTls ? new[] { "sp-http", "sp" } : new[] { "__Host-sp", "sp" }; } }
+
+        public static void AddCookies(List<string> headers, string token)
+        {
+            headers.Add(CookieHeader(token ?? "", token == null));
+            foreach (string name in OldCookies)
+                headers.Add("Set-Cookie: " + name + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" + (WebServer.RequestTls ? "; Secure" : ""));
+        }
+
+        static string CookieHeader(string token, bool clear)
         {
             // über HTTP ein Sitzungs-Cookie ohne Max-Age (gilt bis zum Schließen des Browsers, Regel vom 22.12.2026)
             bool tls = WebServer.RequestTls;
             string age = clear ? "; Max-Age=0" : tls ? "; Max-Age=" + (SessionDays * 86400).ToString(CultureInfo.InvariantCulture) : "";
-            return "Set-Cookie: sp=" + (clear ? "" : token) + "; Path=/; HttpOnly; SameSite=Strict" + age +
+            return "Set-Cookie: " + CookieName + "=" + (clear ? "" : token) + "; Path=/; HttpOnly; SameSite=Strict" + age +
                    (tls ? "; Secure" : "");
         }
 
@@ -1117,14 +1134,14 @@ namespace SyncPilot
             if (rq.Method == "POST" && path == "/api/login") return Login(rq);
             if (rq.Method == "POST" && path == "/api/pair") return Pair(rq);
 
-            string token = rq.Cookie("sp");
+            string token = rq.Cookie(WebAuth.CookieName);
             if (!WebAuth.Valid(token)) return WebResponse_.Error(401, L.T("Bitte anmelden."));
 
             if (rq.Method == "POST" && path == "/api/logout")
             {
                 WebAuth.Logout(token);
                 WebResponse_ r = WebResponse_.Json(new Dictionary<string, object>());
-                r.ExtraHeaders.Add(WebAuth.CookieHeader("", true));
+                WebAuth.AddCookies(r.ExtraHeaders, null);
                 return r;
             }
             if (rq.Method == "GET" && path == "/api/state") return State();
@@ -1236,7 +1253,7 @@ namespace SyncPilot
                 return e;
             }
             WebResponse_ r = WebResponse_.Json(new Dictionary<string, object>());
-            r.ExtraHeaders.Add(WebAuth.CookieHeader(token, false));
+            WebAuth.AddCookies(r.ExtraHeaders, token);
             return r;
         }
 
@@ -1250,7 +1267,7 @@ namespace SyncPilot
             if (token == null)
                 return WebResponse_.Error(wait > 0 ? 429 : 401, wait > 0 ? L.T("Zu viele Fehlversuche. Bitte später erneut versuchen.") : L.T("Der QR-Code ist abgelaufen oder wurde schon benutzt. Bitte in Sync Pilot einen neuen anzeigen."));
             WebResponse_ r = WebResponse_.Json(new Dictionary<string, object>());
-            r.ExtraHeaders.Add(WebAuth.CookieHeader(token, false));
+            WebAuth.AddCookies(r.ExtraHeaders, token);
             return r;
         }
 
@@ -1478,17 +1495,24 @@ namespace SyncPilot
         {
             HistoryEntry h = Store.LoadHistory().FirstOrDefault(x => Key(x) == key);
             if (h == null || string.IsNullOrEmpty(h.LogFile)) return WebResponse_.Error(404, L.T("Protokoll nicht gefunden."));
-            // nur Dateien aus dem Protokollordner ausliefern
-            string full = Path.GetFullPath(h.LogFile);
-            if (!full.StartsWith(Path.GetFullPath(Store.LogDir) + "\\", StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
-                return WebResponse_.Error(404, L.T("Protokoll nicht gefunden."));
-            string text;
-            using (FileStream fs = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            // Nur Dateien aus dem Protokollordner ausliefern (am Handle geprüft); Textansicht und zerlegte Einträge kommen aus
+            // demselben, begrenzten Lesevorgang.
+            string head, tail;
+            using (FileStream fs = RunLogFile.OpenForWeb(h.LogFile))
             {
-                long start = Math.Max(0, fs.Length - 300 * 1024);
-                fs.Seek(start, SeekOrigin.Begin);
-                using (StreamReader sr = new StreamReader(fs, Encoding.UTF8)) text = sr.ReadToEnd();
-                if (start > 0) text = "… (" + L.T("gekürzt, nur das Ende") + ")\n" + text;
+                if (fs == null) return WebResponse_.Error(404, L.T("Protokoll nicht gefunden."));
+                RunLogFile.Read(fs, RunLogFile.MaxWeb, out head, out tail);
+            }
+            const int MaxText = 300 * 1024;
+            string text = tail ?? head;
+            if (tail != null || text.Length > MaxText)
+            {
+                if (text.Length > MaxText)
+                {
+                    text = text.Substring(text.Length - MaxText);
+                    text = text.Substring(text.IndexOf('\n') + 1); // mit einer ganzen Zeile beginnen
+                }
+                text = "… (" + L.T("gekürzt, nur das Ende") + ")\n" + text;
             }
             Dictionary<string, object> r = new Dictionary<string, object>();
             r["job"] = h.JobName;
@@ -1501,7 +1525,7 @@ namespace SyncPilot
             // zerlegt wie in der Desktop-Ansicht (LogView): Kopf, Kacheln, Einträge
             try
             {
-                LogParser lp = LogParser.FromFile(full);
+                LogParser lp = LogParser.FromParts(head, tail);
                 r["sideA"] = lp.SideA;
                 r["sideB"] = lp.SideB;
                 r["mode"] = lp.Mode ?? "";

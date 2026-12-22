@@ -71,13 +71,12 @@ namespace SyncPilot
                     string file = Path.Combine(Store.Dir, "SyncPilot_" + job.Id + ".xml");
                     try
                     {
-                        Directory.CreateDirectory(Path.GetDirectoryName(file));
                         // schtasks erwartet die Aufgabenbeschreibung als UTF-16
-                        SafeFile.WriteText(file, xml, Encoding.Unicode);
+                        SafeFile.WriteText(file, xml, Encoding.Unicode, check: true);
                         err = Schtasks("/Create /F /TN \"" + tn + "\" /XML \"" + file + "\"");
                     }
                     catch (Exception ex) { err = ex.Message; }
-                    finally { try { File.Delete(file); } catch { } }
+                    finally { try { SafeFile.DeleteFile(file); } catch { } }
                     // vorher mit Administratorrechten angelegte Aufgabe: nur als Administrator ersetzbar (wieder ohne Datei)
                     if (err != null && Denied(err)) err = RegisterElevated(tn, xml, null, null);
                 }
@@ -207,8 +206,7 @@ namespace SyncPilot
             }
             try
             {
-                Directory.CreateDirectory(Store.Dir);
-                SafeFile.WriteText(marker, exe, new UTF8Encoding(false));
+                SafeFile.WriteText(marker, exe, new UTF8Encoding(false), check: true);
             }
             catch { }
             return changed;

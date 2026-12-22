@@ -300,7 +300,7 @@ namespace SyncPilot
                 new FlatButton(L.T("Öffnen"), Theme.GOpenFolder, BtnKind.Secondary));
             btnData.Click += delegate
             {
-                try { Directory.CreateDirectory(Store.Dir); } catch { }
+                try { SafeFile.CreateFolder(Store.Dir); } catch { }
                 Ui.Explore(Store.Dir, false);
             };
             // gleiche Knopfbreite, damit die Knöpfe bündig untereinander stehen (beim Anordnen)

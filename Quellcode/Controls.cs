@@ -124,6 +124,15 @@ namespace SyncPilot
             if (string.IsNullOrEmpty(text) && !string.IsNullOrEmpty(glyph)) AccessibleName = L.T("Schaltfläche");
         }
 
+        /// <summary>
+        /// Textbreite ohne Innenabstand. Ohne Graphics beachtet MeasureText NoPadding nicht und liefert zu viel (Regel vom 22.12.2026).
+        /// </summary>
+        internal static int TextWidth(string text, Font font)
+        {
+            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero))
+                return TextRenderer.MeasureText(g, text, font, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width;
+        }
+
         public void FitWidth()
         {
             if (Kind == BtnKind.Nav || SizeKind == BtnSize.Icon) return;
@@ -138,7 +147,7 @@ namespace SyncPilot
             // Fuß, Kartenzeile, Knopfleiste: Text (ohne Innenabstand gemessen) + Symbol + Rand je Seite, mit Mindestbreite
             int pad = Theme.P(SizeKind == BtnSize.Row ? 12 : 16);
             int min = Theme.P(SizeKind == BtnSize.Row ? 96 : 120);
-            int w = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width + 2 * pad;
+            int w = TextWidth(Text, Font) + 2 * pad;
             if (!string.IsNullOrEmpty(Glyph)) w += Theme.P(16) + Theme.P(8);
             Width = Math.Max(min, w);
         }
@@ -393,13 +402,13 @@ namespace SyncPilot
         /// <summary>Breite des Zählers (Zahl ohne Innenabstand plus 6 links und rechts).</summary>
         static int CountWidth(string c)
         {
-            return TextRenderer.MeasureText(c, Theme.Small, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.P(12);
+            return FlatButton.TextWidth(c, Theme.Small) + Theme.P(12);
         }
 
         void FitWidth()
         {
             // genau so breit wie gemalt: Abstand + Text + (Lücke + Zähler) + derselbe Abstand
-            int tw = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
+            int tw = FlatButton.TextWidth(Text, Font);
             Width = Pad + tw + (showCount ? Gap + CountWidth(count.ToString("N0")) : 0) + Pad;
         }
 
@@ -507,12 +516,19 @@ namespace SyncPilot
 
         public static void PaintTrack(Graphics g, Rectangle r, IntPtr owner)
         {
+            if (Theme.Dark)
+            {
+                // Das dunkle Design liefert hier nichts, der Ersatz wäre hell (heller Strich über und unter der Leiste):
+                // Farbe der dunklen Spur von Windows direkt
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(23, 23, 23))) g.FillRectangle(b, r);
+                return;
+            }
             bool done = false;
             IntPtr theme = IntPtr.Zero;
             IntPtr hdc = IntPtr.Zero;
             try
             {
-                theme = OpenThemeData(owner, Theme.Dark ? "DarkMode_Explorer::ScrollBar" : "ScrollBar");
+                theme = OpenThemeData(owner, "ScrollBar");
                 if (theme != IntPtr.Zero)
                 {
                     // nach unten verlängert, damit kein Ende der Spur (Pfeilbereich) gezeichnet wird

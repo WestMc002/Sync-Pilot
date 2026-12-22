@@ -740,8 +740,9 @@ Page "Settings"
                        valid sign-ins have to sign in again once over
                        HTTP. Sign-ins issued over HTTP are never valid
                        over HTTPS and are revoked when switching to HTTPS
-                       (from 1.163; after the update all phones therefore
-                       sign in again once).
+                       (from 1.163). After updating from 1.168 or
+                       older, all phones sign in again once, because
+                       HTTP and HTTPS now use separate cookies.
                        If the phone page was already used without
                        HTTPS, the switch is turned on once by the update.
   Access from the internet
@@ -815,6 +816,9 @@ Data
     it until restart. "Start over" creates an empty file; the old one is kept
     as a copy in the same folder (e.g. aufgaben-alt-<date>.xml). Details are
     in Protokolle\Daten-Fehler.txt.
+    If Sync Pilot runs as administrator and the data folder is redirected
+    (link, profile folder on a server), it writes nothing there and reports
+    it. With normal rights such a folder works.
     Status\            state of the last run per job (<ID>.state) and the
                        one before last as backup (<ID>.state.bak)
     Protokolle\        one log per run; logs older than 30 days are

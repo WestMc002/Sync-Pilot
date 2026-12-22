@@ -375,7 +375,7 @@ namespace SyncPilot
             FlatButton logs = new FlatButton(L.T("Protokolle"), Theme.GOpenFolder, BtnKind.Secondary);
             logs.Click += delegate
             {
-                try { Directory.CreateDirectory(Store.LogDir); } catch { }
+                try { SafeFile.CreateFolder(Store.LogDir); } catch { }
                 Open(Store.LogDir, false);
             };
             FlatButton close = new FlatButton(L.T("Schließen"), null, BtnKind.Primary);

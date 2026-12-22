@@ -487,6 +487,8 @@ namespace SyncPilot
                             File.Exists(Path.Combine(to, "einstellungen.xml")) ||
                             File.Exists(Path.Combine(from, "Verschoben.txt")))
                             return;
+                        // als Administrator nie über umgeleitete Ordner verschieben oder kopieren
+                        if (Elevation.IsAdmin && !(SafeIo.IsLocalUnredirected(from) && SafeIo.IsLocalUnredirected(to))) return;
                         if (!Directory.Exists(to))
                         {
                             try
@@ -497,9 +499,9 @@ namespace SyncPilot
                             catch { } // z. B. Datei gerade offen oder anderes Laufwerk: kopieren
                         }
                         CopyDir(from, to);
-                        File.WriteAllText(Path.Combine(from, "Verschoben.txt"),
+                        SafeFile.WriteText(Path.Combine(from, "Verschoben.txt"),
                             "Die Daten von Sync Pilot liegen jetzt unter %LOCALAPPDATA%\\Sync Pilot (" + to + ").\r\n" +
-                            "Dieser Ordner wird nicht mehr verwendet und kann gelöscht werden.\r\n", System.Text.Encoding.UTF8);
+                            "Dieser Ordner wird nicht mehr verwendet und kann gelöscht werden.\r\n", System.Text.Encoding.UTF8, check: true);
                     }
                     finally { if (own) mx.ReleaseMutex(); }
                 }
@@ -515,7 +517,8 @@ namespace SyncPilot
                 string t = Path.Combine(to, Path.GetFileName(f));
                 if (!File.Exists(t)) File.Copy(f, t);
             }
-            foreach (string d in Directory.GetDirectories(from)) CopyDir(d, Path.Combine(to, Path.GetFileName(d)));
+            foreach (string d in Directory.GetDirectories(from))
+                if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) == 0) CopyDir(d, Path.Combine(to, Path.GetFileName(d)));
         }
         public static string LogDir { get { return Path.Combine(Dir, "Protokolle"); } }
 
@@ -539,10 +542,10 @@ namespace SyncPilot
                     DateTime limit = DateTime.UtcNow.AddDays(-days);
                     foreach (string f in Directory.GetFiles(LogDir, "*.log"))
                     {
-                        try { if (File.GetLastWriteTimeUtc(f) < limit) File.Delete(f); }
+                        try { if (File.GetLastWriteTimeUtc(f) < limit) SafeFile.DeleteFile(f); }
                         catch { } // gerade geöffnet o. Ä.: beim nächsten Mal
                     }
-                    SafeFile.WriteText(CleanupMarker, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), new System.Text.UTF8Encoding(false));
+                    SafeFile.WriteText(CleanupMarker, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), new System.Text.UTF8Encoding(false), check: true);
                     try { File.SetAttributes(CleanupMarker, FileAttributes.Hidden); } catch { }
                 }
                 catch { }
@@ -632,7 +635,7 @@ namespace SyncPilot
                 c.ScheduledTask = null;
                 f.Jobs.Add(c);
             }
-            DataFile.Write(file, f, DataFile.MaxJobs); // gleiche Grenze wie beim Einlesen (ReadExport)
+            DataFile.Write(file, f, DataFile.MaxJobs, false); // gleiche Grenze wie beim Einlesen (ReadExport)
         }
 
         const int MaxImportJobs = 5000;

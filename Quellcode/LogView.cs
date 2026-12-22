@@ -54,14 +54,23 @@ namespace SyncPilot
 
         public static LogParser FromFile(string file)
         {
-            List<string> lines = new List<string>();
+            string head, tail;
             using (FileStream fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            using (StreamReader r = new StreamReader(fs, Encoding.UTF8, true))
-            {
-                string s;
-                while ((s = r.ReadLine()) != null) lines.Add(s);
-            }
-            return FromLines(lines);
+                RunLogFile.Read(fs, RunLogFile.MaxView, out head, out tail);
+            return FromParts(head, tail);
+        }
+
+        /// <summary>Aus RunLogFile.Read; bei einem sehr großen Protokoll (tail != null) steht ein Hinweis zwischen Anfang und Ende.</summary>
+        public static LogParser FromParts(string head, string tail)
+        {
+            LogParser p = FromLines(RunLogFile.Lines(head));
+            if (tail == null) return p;
+            LogEntry note = new LogEntry();
+            note.Kind = LogKind.Info;
+            note.Raw = note.Text = L.T("… Das Protokoll ist sehr groß, der mittlere Teil wird hier nicht angezeigt. …");
+            p.Entries.Add(note);
+            foreach (string l in RunLogFile.Lines(tail)) p.Add(l);
+            return p;
         }
 
         public static LogParser FromLines(IEnumerable<string> lines)

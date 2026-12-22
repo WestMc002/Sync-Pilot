@@ -78,7 +78,7 @@ namespace SyncPilot
             FlatButton.Bar(btnClear, btnFolder); // Knopfleiste im Seitenkopf: 36 hoch, mindestens 120 breit, 10 Abstand (Regel vom 21.12.2026)
             btnFolder.Click += delegate
             {
-                Directory.CreateDirectory(Store.LogDir);
+                try { SafeFile.CreateFolder(Store.LogDir); } catch { }
                 Ui.Explore(Store.LogDir, false);
             };
             btnClear.Click += delegate

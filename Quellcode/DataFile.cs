@@ -142,7 +142,8 @@ namespace SyncPilot
         /// Speichern: gesperrte Datei nie schreiben, Größe vorher prüfen, vollständig in eine Hilfsdatei schreiben und dann in
         /// einem Schritt austauschen (siehe SafeFile). Fehler gehen an den Aufrufer.
         /// </summary>
-        public static void Write<T>(string path, T data, int max)
+        /// <param name="own">eigene Datei im Datenordner; false: vom Benutzer gewähltes Ziel (Export)</param>
+        public static void Write<T>(string path, T data, int max, bool own = true)
         {
             string blocked = Problem(path);
             if (blocked != null)
@@ -154,8 +155,7 @@ namespace SyncPilot
                 bytes = ms.ToArray();
             }
             if (bytes.Length > max) throw new DataFileException(L.F("„{0}“ wäre zu groß und wurde nicht gespeichert.", Path.GetFileName(path)));
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            SafeFile.WriteBytes(path, bytes);
+            SafeFile.WriteBytes(path, bytes, check: own);
         }
 
         /// <summary>
@@ -171,7 +171,7 @@ namespace SyncPilot
                     Path.GetFileNameWithoutExtension(path) + "-alt-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture));
                 copy = stem + ".xml";
                 for (int i = 2; File.Exists(copy); i++) copy = stem + "-" + i.ToString(CultureInfo.InvariantCulture) + ".xml";
-                File.Move(path, copy);
+                SafeFile.RenameFile(path, Path.GetFileName(copy));
                 Log(path + ": neu begonnen, alte Datei: " + copy);
             }
             lock (Problems) Problems.Remove(path);
@@ -184,18 +184,10 @@ namespace SyncPilot
             if (Demo.Active) return;
             try
             {
-                Directory.CreateDirectory(Store.LogDir);
-                string file = Path.Combine(Store.LogDir, "Daten-Fehler.txt");
-                FileInfo fi = new FileInfo(file);
-                if (fi.Exists && fi.Length > 256 * 1024)
-                {
-                    string old = Path.Combine(Store.LogDir, "Daten-Fehler.alt.txt");
-                    if (File.Exists(old)) File.Delete(old);
-                    fi.MoveTo(old);
-                }
                 StringBuilder clean = new StringBuilder();
                 foreach (char c in text ?? "") clean.Append(char.IsControl(c) ? ' ' : c);
-                SafeFile.Append(file, DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss") + "  " + clean + "\r\n");
+                SafeFile.Append(Path.Combine(Store.LogDir, "Daten-Fehler.txt"), DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss") + "  " + clean + "\r\n",
+                    256 * 1024, "Daten-Fehler.alt.txt");
             }
             catch { }
         }

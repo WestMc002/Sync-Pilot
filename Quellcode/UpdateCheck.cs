@@ -416,6 +416,48 @@ namespace SyncPilot
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SyncPilot-Update-" + TargetId + "-" + attemptId);
         }
 
+        // Vorbereitung mit Administratorrechten (Regel vom 22.12.2026, Vorlage WindowGrid 1.112): Läuft Sync Pilot selbst als
+        // Administrator, liegen Paket, Manifest und Skript nicht im Temp-Ordner des Benutzers, sondern in einem Ordner je
+        // Versuch unter ProgramData, den nur Administratoren und SYSTEM öffnen können. Der Neustarthelfer übersetzt dort auch
+        // seinen Quelltext (Add-Type). Der Name beginnt nicht mit „SyncPilot-Update-“: Solche Ordner räumt das Skript auf.
+        static string PrepPrefix { get { return "SyncPilot-Vorbereitung-" + TargetId + "-"; } }
+
+        static string PrepFolder(string attemptId)
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), PrepPrefix + attemptId);
+        }
+
+        /// <summary>Geschützten Ordner dieses Versuchs gleich mit seinen Rechten anlegen; ältere als ein Tag vorher entfernen.</summary>
+        static string CreatePrepFolder(string attemptId)
+        {
+            string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+            try
+            {
+                foreach (string old in Directory.GetDirectories(root, PrepPrefix + "*"))
+                    if (Directory.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-1)) DeletePrepFolder(old);
+            }
+            catch { }
+            System.Security.Principal.SecurityIdentifier admins = new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.BuiltinAdministratorsSid, null);
+            System.Security.Principal.SecurityIdentifier system = new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.LocalSystemSid, null);
+            System.Security.AccessControl.DirectorySecurity security = new System.Security.AccessControl.DirectorySecurity();
+            security.SetAccessRuleProtection(true, false);
+            security.SetOwner(admins);
+            foreach (System.Security.Principal.SecurityIdentifier sid in new[] { admins, system })
+                security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(sid, System.Security.AccessControl.FileSystemRights.FullControl,
+                    System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit,
+                    System.Security.AccessControl.PropagationFlags.None, System.Security.AccessControl.AccessControlType.Allow));
+            string dir = PrepFolder(attemptId);
+            if (Directory.Exists(dir) || File.Exists(dir)) throw new IOException(dir);
+            Directory.CreateDirectory(dir, security);
+            if (!IsProtectedFolder(dir)) throw new IOException(dir);
+            return dir;
+        }
+
+        static void DeletePrepFolder(string dir)
+        {
+            try { if (Elevation.IsAdmin && Directory.Exists(dir) && IsProtectedFolder(dir)) Directory.Delete(dir, true); } catch { }
+        }
+
         /// <summary>Startzeit dieser Instanz (UTC-Ticks): Die Skripte erkennen die alte Instanz an Prozess-ID und Startzeit.</summary>
         static long ProcessStartTicks
         {
@@ -508,15 +550,16 @@ namespace SyncPilot
             if (blocker != null) throw new Exception(blocker);
             if (ScriptRunning()) throw new Exception(Running);
             PrepareTls();
-            Directory.CreateDirectory(Folder);
+            bool admin = Elevation.IsAdmin;
+            if (!admin) Directory.CreateDirectory(Folder); // mit Administratorrechten nie in den Temp-Ordner schreiben
             // Aufräumen nur unter der Sperre des Installationsziels; ist sie belegt, läuft gerade ein Update
             if (!WithTargetLock(CleanupLocked)) throw new Exception(Running);
             if (PendingRestore() != null) throw new Exception(PendingText);
             // eigener Arbeitsordner je Versuch; der Name beginnt mit der Zielkennung, damit die Sperrprüfung nur Ordner
             // dieses Installationsziels betrachtet
             string attemptId = Guid.NewGuid().ToString("N");
-            string attempt = Path.Combine(Folder, TargetId + "-" + attemptId);
-            Directory.CreateDirectory(attempt);
+            string attempt = admin ? CreatePrepFolder(attemptId) : Path.Combine(Folder, TargetId + "-" + attemptId);
+            if (!admin) Directory.CreateDirectory(attempt);
             string zip = Path.Combine(attempt, AssetName(release.Version));
             // Download begrenzen: höchstens die von GitHub genannte Größe, in jedem Fall höchstens 64 MB
             long limit = MaxZip;
@@ -543,7 +586,6 @@ namespace SyncPilot
             string exe = Application.ExecutablePath;
             // Mit Administratorrechten (Programmordner ohne Schreibrechte oder Sync Pilot läuft selbst als Administrator):
             // eigener Arbeitsordner unter ProgramData, den das Skript nur für Administratoren beschreibbar anlegt.
-            bool admin = Elevation.IsAdmin;
             bool elevated = admin || !CanWrite(Path.GetDirectoryName(exe));
             string work = elevated ? WorkFor(attemptId) : attempt;
             int pid = Process.GetCurrentProcess().Id;
@@ -786,6 +828,8 @@ namespace SyncPilot
             r.Append("$UserFiles = $").Append(pipe ? "false" : "true").Append("\n");
             r.Append("$Pipe = $").Append(pipe ? "true" : "false").Append("\n");
             r.Append("$Tray = $").Append(tray ? "true" : "false").Append("\n");
+            // mit Administratorrechten: Add-Type übersetzt über Dateien im Temp-Ordner, dafür den geschützten Ordner nehmen
+            Var(r, "SafeTemp", pipe || Elevation.IsAdmin ? PrepFolder(attemptId) : "");
             ProcessStartInfo start = PowerShell(r + RestartScript);
             if (pipe)
             {
@@ -898,6 +942,16 @@ namespace SyncPilot
                 string data = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
                 if (!string.Equals(Path.GetDirectoryName(dir), data, StringComparison.OrdinalIgnoreCase)) return false;
                 if (!Regex.IsMatch(Path.GetFileName(dir), "^SyncPilot-Update-" + TargetId + "-[0-9a-f]{32}$")) return false;
+                return IsProtectedFolder(dir);
+            }
+            catch { return false; }
+        }
+
+        /// <summary>Keine Verknüpfung und Besitzer Administratoren oder SYSTEM? (Unter ProgramData darf jeder Ordner anlegen.)</summary>
+        static bool IsProtectedFolder(string dir)
+        {
+            try
+            {
                 DirectoryInfo di = new DirectoryInfo(dir);
                 if ((di.Attributes & FileAttributes.ReparsePoint) != 0) return false;
                 System.Security.Principal.SecurityIdentifier owner = (System.Security.Principal.SecurityIdentifier)
@@ -1176,11 +1230,12 @@ namespace SyncPilot
             Var(vars, "Log", LogFor(attemptId));
             vars.Append("$Elevated = $").Append(elevated ? "true" : "false").Append("\n");
             vars.Append("$Tray = $").Append(tray ? "true" : "false").Append("\n");
-            // Reparatur-Skript als Datei im Temp-Ordner, auf der Befehlszeile nur Lader, Werte und SHA-256 (wie beim
+            // Reparatur-Skript als Datei im Temp-Ordner (mit Administratorrechten im geschützten Ordner), auf der Befehlszeile nur Lader, Werte und SHA-256 (wie beim
             // Update): Ein Austausch der Datei bleibt wirkungslos, und die Befehlszeile bleibt auch bei langen Pfaden kurz.
-            Directory.CreateDirectory(Folder);
+            string prep = admin ? CreatePrepFolder(attemptId) : Folder;
+            if (!admin) Directory.CreateDirectory(Folder);
             byte[] body = new UTF8Encoding(false).GetBytes(Compact(RepairScript));
-            string scriptFile = Path.Combine(Folder, "Reparatur-Skript-" + Guid.NewGuid().ToString("N") + ".txt");
+            string scriptFile = Path.Combine(prep, "Reparatur-Skript-" + Guid.NewGuid().ToString("N") + ".txt");
             File.WriteAllBytes(scriptFile, body);
             string scriptHash;
             using (SHA256 sha = SHA256.Create()) scriptHash = BitConverter.ToString(sha.ComputeHash(body)).Replace("-", "");
@@ -1234,18 +1289,10 @@ namespace SyncPilot
             if (Demo.Active) return;
             try
             {
-                Directory.CreateDirectory(Store.LogDir);
-                FileInfo fi = new FileInfo(ErrorLogFile);
-                if (fi.Exists && fi.Length > 256 * 1024)
-                {
-                    string old = Path.Combine(Store.LogDir, "Update-Fehler.alt.txt");
-                    try { if (File.Exists(old)) File.Delete(old); } catch { }
-                    try { fi.MoveTo(old); } catch { }
-                }
                 // Zeilenumbrüche und Steuerzeichen maskieren: ein Eintrag bleibt eine Zeile
                 StringBuilder clean = new StringBuilder();
                 foreach (char c in text ?? "") clean.Append(char.IsControl(c) ? ' ' : c);
-                SafeFile.Append(ErrorLogFile, DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss") + "  Update: " + clean + "\r\n");
+                SafeFile.Append(ErrorLogFile, DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss") + "  Update: " + clean + "\r\n", 256 * 1024, "Update-Fehler.alt.txt");
             }
             catch { }
         }
@@ -1311,6 +1358,7 @@ namespace SyncPilot
         {
             if (IsAttemptId(attemptId))
             {
+                DeletePrepFolder(PrepFolder(attemptId)); // Vorbereitung dieses Versuchs (nur mit Administratorrechten vorhanden)
                 string text = ReadResult(LogFor(attemptId), true);
                 if (text != null) return text;
                 // Mit Administratorrechten: Update-<Versuch>.log im geschützten Arbeitsordner. Eine Wiederherstellung nutzt
@@ -1546,9 +1594,20 @@ $target = Split-Path $Exe -Parent
 # von diesem erhoehten Skript stammen; der Neustarthelfer wartet daran, wenn er den Prozess nicht oeffnen darf (UAC mit
 # einem anderen Administratorkonto) und die Prozess-ID allein nichts beweist. Fehlschlag ist unkritisch.
 function Start-Pulse {
+  if (-not $Elevated) { return }
   try {
     $src = 'using System; using System.IO; using System.Threading; public static class SyncPilotPuls { static Timer t; public static void Start(string f) { t = new Timer(delegate(object o) { try { File.WriteAllText(f, DateTime.UtcNow.ToString(""o"")); } catch { } }, null, 0, 5000); } }'
-    Add-Type -TypeDefinition $src -ErrorAction Stop
+    # Add-Type uebersetzt ueber Dateien im Temp-Ordner: dafuer den geschuetzten Arbeitsordner nehmen, nie den des Benutzers
+    $oldTemp = $env:TEMP
+    $oldTmp = $env:TMP
+    try {
+      $env:TEMP = $Work
+      $env:TMP = $Work
+      Add-Type -TypeDefinition $src -ErrorAction Stop
+    } finally {
+      $env:TEMP = $oldTemp
+      $env:TMP = $oldTmp
+    }
     [SyncPilotPuls]::Start((Join-Path $Work ('Lebenszeichen-' + $AttemptId)))
   } catch {}
 }
@@ -1990,9 +2049,20 @@ $lock = $null
 # von diesem erhoehten Skript stammen; der Neustarthelfer wartet daran, wenn er den Prozess nicht oeffnen darf (UAC mit
 # einem anderen Administratorkonto) und die Prozess-ID allein nichts beweist. Fehlschlag ist unkritisch.
 function Start-Pulse {
+  if (-not $Elevated) { return }
   try {
     $src = 'using System; using System.IO; using System.Threading; public static class SyncPilotPuls { static Timer t; public static void Start(string f) { t = new Timer(delegate(object o) { try { File.WriteAllText(f, DateTime.UtcNow.ToString(""o"")); } catch { } }, null, 0, 5000); } }'
-    Add-Type -TypeDefinition $src -ErrorAction Stop
+    # Add-Type uebersetzt ueber Dateien im Temp-Ordner: dafuer den geschuetzten Arbeitsordner nehmen, nie den des Benutzers
+    $oldTemp = $env:TEMP
+    $oldTmp = $env:TMP
+    try {
+      $env:TEMP = $Work
+      $env:TMP = $Work
+      Add-Type -TypeDefinition $src -ErrorAction Stop
+    } finally {
+      $env:TEMP = $oldTemp
+      $env:TMP = $oldTmp
+    }
     [SyncPilotPuls]::Start((Join-Path $Work ('Lebenszeichen-' + $AttemptId)))
   } catch {}
 }
@@ -2335,7 +2405,21 @@ $hInst = [IntPtr]::Zero
 $waitNote = $null
 try {
   $sig = '[DllImport(""kernel32.dll"", SetLastError = true)] public static extern IntPtr OpenProcess(int access, bool inherit, int pid); [DllImport(""kernel32.dll"", SetLastError = true)] public static extern uint WaitForSingleObject(IntPtr handle, int ms); [DllImport(""kernel32.dll"")] public static extern bool CloseHandle(IntPtr handle); [DllImport(""kernel32.dll"", SetLastError = true)] public static extern bool GetProcessTimes(IntPtr handle, out long creation, out long exit, out long kernel, out long user);'
-  $k32 = Add-Type -MemberDefinition $sig -Name 'Warten' -Namespace 'SyncPilotNeustart' -PassThru
+  # mit Administratorrechten im geschuetzten Ordner uebersetzen statt im Temp-Ordner des Benutzers; danach zuruecksetzen,
+  # weil Sync Pilot die Umgebung beim Neustart erbt. Fehlt der Ordner, nicht uebersetzen (Rueckfall auf die Prozess-ID).
+  $oldTemp = $env:TEMP
+  $oldTmp = $env:TMP
+  try {
+    if ($SafeTemp) {
+      if (-not (Test-Path -LiteralPath $SafeTemp -PathType Container)) { throw 'Der geschuetzte Ordner fehlt.' }
+      $env:TEMP = $SafeTemp
+      $env:TMP = $SafeTemp
+    }
+    $k32 = Add-Type -MemberDefinition $sig -Name 'Warten' -Namespace 'SyncPilotNeustart' -PassThru -ErrorAction Stop
+  } finally {
+    $env:TEMP = $oldTemp
+    $env:TMP = $oldTmp
+  }
   $hInst = $k32::OpenProcess(0x00101000, $false, $Installer)
   if ($hInst -eq [IntPtr]::Zero) { $waitNote = 'Kein Zugriff auf das Update (Windows-Fehler ' + [System.Runtime.InteropServices.Marshal]::GetLastWin32Error() + '), Rueckfall auf die Prozess-ID.' }
 } catch { $waitNote = 'Warten ueber Handle nicht moeglich, Rueckfall auf die Prozess-ID: ' + $_.Exception.Message }

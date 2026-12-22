@@ -59,8 +59,7 @@ namespace SyncPilot
         {
             try
             {
-                Directory.CreateDirectory(Store.Dir);
-                SafeFile.WriteText(PendingFile, id, new System.Text.UTF8Encoding(false));
+                SafeFile.WriteText(PendingFile, id ?? "", new System.Text.UTF8Encoding(false), check: true);
             }
             catch { }
         }
@@ -72,8 +71,8 @@ namespace SyncPilot
             {
                 if (!File.Exists(PendingFile)) return null;
                 bool stale = DateTime.UtcNow - File.GetLastWriteTimeUtc(PendingFile) > TimeSpan.FromMinutes(2);
-                string id = File.ReadAllText(PendingFile).Trim();
-                File.Delete(PendingFile);
+                string id = (SafeIo.ReadText(PendingFile, 4096) ?? "").Trim();
+                SafeFile.DeleteFile(PendingFile);
                 return id.Length == 0 || stale ? null : id;
             }
             catch { return null; }

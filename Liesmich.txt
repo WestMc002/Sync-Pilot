@@ -759,8 +759,10 @@ Seite "Einstellungen"
                                gültige Anmeldungen müssen sich über HTTP einmal
                                neu anmelden. Über HTTP vergebene Anmeldungen
                                gelten nie über HTTPS und werden beim Wechsel
-                               auf HTTPS widerrufen (ab 1.163; nach dem Update
-                               melden sich deshalb alle Handys einmal neu an).
+                               auf HTTPS widerrufen (ab 1.163). Nach dem
+                               Update von 1.168 oder älter melden sich alle
+                               Handys einmal neu an, weil HTTP und HTTPS
+                               jetzt getrennte Cookies haben.
                                Wer die Handy-Seite schon ohne
                                HTTPS nutzte, bekommt den Schalter beim Update
                                einmal eingeschaltet.
@@ -827,6 +829,9 @@ Daten
     sie bis zum Neustart nicht. "Neu beginnen" legt eine leere Datei an; die
     alte bleibt als Kopie im selben Ordner (z. B. aufgaben-alt-<Datum>.xml).
     Einzelheiten stehen in Protokolle\Daten-Fehler.txt.
+    Läuft Sync Pilot als Administrator und ist der Datenordner umgeleitet
+    (Verknüpfung, Profilordner auf einem Server), schreibt es dort nichts und
+    meldet das. Mit normalen Rechten funktioniert ein solcher Ordner.
     Status\        Stand des letzten Laufs je Aufgabe (<ID>.state) und der
                    vorletzte als Sicherung (<ID>.state.bak)
     Protokolle\    ein Protokoll je Lauf; ältere als 30 Tage werden gelöscht

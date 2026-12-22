@@ -350,12 +350,74 @@ namespace SyncPilot
             d = null;
             ask = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (!File.Exists(f)) return true;
+            try
+            {
+                // einmal öffnen; solange die Datei offen ist, kann niemand sie vergrößern (FileShare.Read)
+                using (FileStream fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read, 65536))
+                    return fs.Length <= MaxState && Parse(LinesOf(fs), out d, ref ask);
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+
+        /// <summary>
+        /// Grenzen beim Laden, Sichern und Speichern gleich, damit nie ein Stand entsteht, der danach nicht mehr lesbar ist.
+        /// Eine Zeile enthält höchstens zwei Pfade (je bis 32767 Zeichen) und vier Zahlen.
+        /// </summary>
+        const int MaxState = 1 << 30, MaxStateLine = 70000, MaxStateEntries = 10000000;
+
+        /// <summary>Datei mit einem einzigen Öffnen ganz einlesen; null, wenn sie fehlt, nicht lesbar oder größer als MaxState ist.</summary>
+        static byte[] ReadWhole(string f)
+        {
+            try
+            {
+                using (FileStream fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read, 65536))
+                {
+                    if (fs.Length > MaxState) return null;
+                    byte[] b = new byte[(int)fs.Length];
+                    int n = 0, k;
+                    while (n < b.Length && (k = fs.Read(b, n, b.Length - n)) > 0) n += k;
+                    return n == b.Length && fs.ReadByte() < 0 ? b : null;
+                }
+            }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+        }
+
+        /// <summary>Zeilen lesen (Zeilenenden wie StreamReader.ReadLine); eine zu lange Zeile gilt als beschädigt.</summary>
+        static IEnumerable<string> LinesOf(Stream data)
+        {
+            StreamReader r = new StreamReader(data, Encoding.UTF8, true, 65536);
+            StringBuilder sb = new StringBuilder();
+            int c;
+            bool any = false;
+            while ((c = r.Read()) >= 0)
+            {
+                if (c == '\r' || c == '\n')
+                {
+                    if (c == '\r' && r.Peek() == '\n') r.Read();
+                    yield return sb.ToString();
+                    sb.Length = 0;
+                    any = false;
+                    continue;
+                }
+                if (sb.Length >= MaxStateLine) throw new InvalidDataException();
+                sb.Append((char)c);
+                any = true;
+            }
+            if (any) yield return sb.ToString();
+        }
+
+        /// <summary>Zeilen eines Stands prüfen und einlesen; false = beschädigt.</summary>
+        static bool Parse(IEnumerable<string> lines, out Dictionary<string, FileEntry[]> d, ref HashSet<string> ask)
+        {
+            d = null;
             Dictionary<string, FileEntry[]> r = new Dictionary<string, FileEntry[]>(StringComparer.OrdinalIgnoreCase);
             try
             {
                 bool first = true, v2 = false, ended = false;
                 int count = 0;
-                foreach (string line in File.ReadLines(f, Encoding.UTF8))
+                foreach (string line in lines)
                 {
                     if (first)
                     {
@@ -370,7 +432,7 @@ namespace SyncPilot
                         ended = true;
                         continue;
                     }
-                    count++;
+                    if (++count > MaxStateEntries) return false;
                     if (p.Length >= 2 && p[0] == "D")
                     {
                         // ab 1.31: dritte Spalte = Schreibweise in B, falls anders als in A
@@ -408,34 +470,58 @@ namespace SyncPilot
         /// <summary>Speichert Paare [Stand A, Stand B] und offene Fragen; die bisherige Fassung bleibt als .bak.</summary>
         public static void Save(string id, IEnumerable<FileEntry[]> entries, IEnumerable<string> ask)
         {
-            Directory.CreateDirectory(Store.StateDir);
             string f = FileFor(id);
+            // Nur eine heile Fassung als Sicherung behalten: einmal einlesen, diesen Inhalt prüfen und genau ihn sichern.
+            // Ein zweites Öffnen könnte schon einen anderen, ungeprüften Stand liefern.
+            byte[] old = ReadWhole(f);
+            if (old != null)
+            {
+                Dictionary<string, FileEntry[]> cur;
+                HashSet<string> curAsk = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (Parse(LinesOf(new MemoryStream(old, false)), out cur, ref curAsk)) SafeFile.WriteBytes(BackupFor(id), old, check: true);
+                old = null;
+            }
+            // Bei großen Ordnern sind das viele Zeilen: erst die Länge bestimmen, dann genau einen passenden Puffer füllen
+            Encoding enc = new UTF8Encoding(false);
+            long size = 0;
+            int lines = 0;
+            bool tooLong = false;
+            foreach (string line in Lines(entries, ask))
+            {
+                size += enc.GetByteCount(line) + 2;
+                lines++;
+                if (line.Length > MaxStateLine) tooLong = true;
+            }
+            if (size > MaxState || tooLong || lines - 2 > MaxStateEntries) // ohne Kopf- und Schlusszeile
+                throw new IOException(SyncPilot.L.F("„{0}“ wäre zu groß und wurde nicht gespeichert.", Path.GetFileName(f)));
+            byte[] data = new byte[(int)size];
+            int pos = 0;
+            foreach (string line in Lines(entries, ask))
+            {
+                pos += enc.GetBytes(line, 0, line.Length, data, pos);
+                data[pos++] = 13;
+                data[pos++] = 10;
+            }
+            SafeFile.WriteBytes(f, data, check: true);
+        }
+
+        static IEnumerable<string> Lines(IEnumerable<FileEntry[]> entries, IEnumerable<string> ask)
+        {
             CultureInfo ci = CultureInfo.InvariantCulture;
             int count = 0;
-            // nur eine heile Fassung als Sicherung behalten
-            Dictionary<string, FileEntry[]> cur;
-            HashSet<string> curAsk;
-            if (TryRead(f, out cur, out curAsk) && cur != null)
-                using (FileStream old = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read))
-                    SafeFile.Write(BackupFor(id), delegate(Stream s) { old.CopyTo(s, 65536); });
-            SafeFile.Write(f, delegate(Stream s)
+            yield return Header;
+            foreach (FileEntry[] e in entries)
             {
-                StreamWriter w = new StreamWriter(s, new UTF8Encoding(false)); // nicht schließen: SafeFile braucht den Handle noch
-                w.WriteLine(Header);
-                foreach (FileEntry[] e in entries)
-                {
-                    // Schreibweise in B nur, wenn sie von A abweicht (ältere Versionen lesen die Zeile weiterhin)
-                    string relB = e[1].Rel != null && !string.Equals(e[1].Rel, e[0].Rel, StringComparison.Ordinal) ? e[1].Rel : "";
-                    if (e[0].IsDir) w.WriteLine("D\t" + e[0].Rel + "\t" + relB);
-                    else w.WriteLine("F2\t" + e[0].Rel + "\t" + e[0].Size.ToString(ci) + "\t" + e[0].Mtime.Ticks.ToString(ci) +
-                                     "\t" + e[1].Size.ToString(ci) + "\t" + e[1].Mtime.Ticks.ToString(ci) + "\t" + relB);
-                    count++;
-                }
-                if (ask != null)
-                    foreach (string rel in ask) { w.WriteLine("?\t" + rel); count++; }
-                w.WriteLine("ENDE\t" + count.ToString(ci));
-                w.Flush();
-            });
+                // Schreibweise in B nur, wenn sie von A abweicht (ältere Versionen lesen die Zeile weiterhin)
+                string relB = e[1].Rel != null && !string.Equals(e[1].Rel, e[0].Rel, StringComparison.Ordinal) ? e[1].Rel : "";
+                if (e[0].IsDir) yield return "D\t" + e[0].Rel + "\t" + relB;
+                else yield return "F2\t" + e[0].Rel + "\t" + e[0].Size.ToString(ci) + "\t" + e[0].Mtime.Ticks.ToString(ci) +
+                                  "\t" + e[1].Size.ToString(ci) + "\t" + e[1].Mtime.Ticks.ToString(ci) + "\t" + relB;
+                count++;
+            }
+            if (ask != null)
+                foreach (string rel in ask) { yield return "?\t" + rel; count++; }
+            yield return "ENDE\t" + count.ToString(ci);
         }
 
         public static void Save(string id, IEnumerable<FileEntry[]> entries) { Save(id, entries, null); }
@@ -444,7 +530,7 @@ namespace SyncPilot
         public static void Delete(string id)
         {
             foreach (string f in new[] { FileFor(id), BackupFor(id) })
-                try { if (File.Exists(f)) File.Delete(f); } catch { }
+                try { if (File.Exists(f)) SafeFile.DeleteFile(f); } catch { }
         }
 
         /// <summary>Ordner geändert: neu anfangen (leerer Stand, damit nicht nach einem verlorenen Stand gefragt wird).</summary>
@@ -522,14 +608,12 @@ namespace SyncPilot
 
         public Logger(string jobName)
         {
-            Directory.CreateDirectory(Store.LogDir);
             Store.CleanupLogs(false); // alte Protokolle aufräumen (höchstens alle 12 Stunden)
             string baseName = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + "_" + Fmt.SafeFileName(jobName);
             FilePath = Path.Combine(Store.LogDir, baseName + ".log");
             int n = 2;
             while (File.Exists(FilePath)) FilePath = Path.Combine(Store.LogDir, baseName + "_" + (n++) + ".log");
-            // CreateNew: nie eine vorhandene Datei oder Verknüpfung überschreiben
-            w = new StreamWriter(new FileStream(FilePath, FileMode.CreateNew, FileAccess.Write, FileShare.Read), new UTF8Encoding(true));
+            w = RunLogFile.Create(FilePath);
             w.AutoFlush = true;
         }
 
@@ -1800,7 +1884,7 @@ namespace SyncPilot
             if (scheduled && !h.Cancelled && h.Errors == 0 && h.Copied == 0 && h.Moved == 0 && h.Deleted == 0 &&
                 h.Skipped == 0 && h.Conflicts == 0 && an.ScanErrors.Count == 0 && an.StateNote == null && !scriptsRan)
             {
-                try { File.Delete(h.LogFile); h.LogFile = null; } catch { }
+                try { SafeFile.DeleteFile(h.LogFile); h.LogFile = null; } catch { }
             }
             Store.AddHistory(h);
             return h;
