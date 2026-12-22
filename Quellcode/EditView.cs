@@ -192,9 +192,13 @@ namespace SyncPilot
             Label pathHint = Ui.WrapLabel(L.T("Auch möglich:  \\\\Server\\Freigabe  ·  %USERPROFILE%\\Dokumente  ·  %DRIVELETTER:MeinUsbStick%:\\Sicherung  ·  ftp://server/pfad  ·  ftps://… (FTPS explizit)  ·  ftpsim://… (implizit)  ·  sftp://…"),
                 Theme.Small, Theme.TextDim, Theme.Surface);
             // Quelle und Ziel tauschen (mit allem, was zu einer Seite gehört)
-            btnSwap = new FlatButton(L.T("A und B tauschen"), "\uE8AB", BtnKind.Subtle);
-            btnSwap.Height = Theme.P(26);
-            btnSwap.FitWidth();
+            // selten gebraucht: Knopf ohne Rahmen, grau, beim Darüberfahren mit Fläche; Größe wie Kartenzeilen (32 hoch),
+            // rechtsbündig, mittig zwischen den Feldern A und B; Pfeil hoch/runter, weil A und B untereinander stehen
+            // (Entscheidungen des Nutzers vom 22.12.2026)
+            btnSwap = new FlatButton(L.T("A und B tauschen"), "\uE8CB", BtnKind.Subtle);
+            btnSwap.Dim = true;
+            FlatButton.Row(btnSwap);
+            btnSwap.Height = Theme.P(24); // ohne Rahmen: nur so hoch wie die Beschriftungszeile, damit er neben „Ordner B …“ passt
             btnSwap.Click += delegate { SwapForm(); };
             cFolders.Controls.Add(btnSwap);
             cFolders.Controls.AddRange(new Control[] { lName, name, lGroup, groupBox, groupPick, lA, devA, folderA, browseA, credA, lB, devB, folderB, browseB, credB, pathHint,
@@ -214,7 +218,14 @@ namespace SyncPilot
                 RowLayout(lA, devA, folderA, browseA, credA, p, w, y, g);
                 y += Theme.P(74);
                 RowLayout(lB, devB, folderB, browseB, credB, p, w, y, g);
-                btnSwap.Location = new Point(p + w - btnSwap.Width, y - Theme.P(6)); // endet über den Feldern darunter
+                // Beschriftung von B bleibt wie bei A direkt über ihrem Feld; nur der Knopf steht rechts genau mittig
+                // zwischen Feld A (unten) und Feld B (oben) (Wunsch des Nutzers); bei Platzmangel „…“ in der Beschriftung
+                lB.AutoSize = false;
+                lB.AutoEllipsis = true;
+                int lh = Math.Max(lA.Height, Theme.P(20));
+                int mid = (folderA.Bottom + folderB.Top) / 2;
+                btnSwap.Location = new Point(p + w - btnSwap.Width, mid - btnSwap.Height / 2);
+                lB.SetBounds(p, y, Math.Max(Theme.P(60), btnSwap.Left - g - p), lh);
                 y += Theme.P(66);
                 // Hinweis so hoch wie nötig (bei schmalem Fenster drei Zeilen), Karte wächst mit
                 int hh = TextRenderer.MeasureText(pathHint.Text, pathHint.Font, new Size(Math.Max(10, w), 0),

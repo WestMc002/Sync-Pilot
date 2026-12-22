@@ -19,6 +19,8 @@ namespace SyncPilot
     public class FlatButton : Button
     {
         public BtnKind Kind;
+        /// <summary>Nur bei <see cref="BtnKind.Subtle"/>: Text und Symbol grau, bis man darüberfährt (für selten gebrauchte Knöpfe).</summary>
+        public bool Dim;
         public string Glyph;
         /// <summary>Symbolgröße in Punkt (0 = Standard: Navigation 14, sonst 10).</summary>
         public float GlyphSize;
@@ -175,6 +177,7 @@ namespace SyncPilot
                     break;
                 case BtnKind.Subtle:
                     bg = down ? Theme.Pressed : hover ? Theme.Hover : parentBg;
+                    if (Dim && !hover && !down) fg = Theme.TextDim; // dezent grau, beim Darüberfahren normale Textfarbe
                     break;
                 case BtnKind.Nav:
                     bg = selected ? Theme.NavSel : down ? Theme.Pressed : hover ? Theme.Hover : parentBg;
