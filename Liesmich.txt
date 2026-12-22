@@ -822,6 +822,11 @@ Daten
                    Aufgabe bleibt immer erhalten. Fehlt er, z. B. nach
                    "Verlauf leeren", zeigt die Aufgabe "Kein Verlauf" und als
                    "Zuletzt" den Zeitpunkt des gespeicherten Stands)
+    Ist eine dieser drei Dateien beschädigt oder stammt sie von einer neueren
+    Version, meldet Sync Pilot das beim Start mit Pfad und Grund und schreibt
+    sie bis zum Neustart nicht. "Neu beginnen" legt eine leere Datei an; die
+    alte bleibt als Kopie im selben Ordner (z. B. aufgaben-alt-<Datum>.xml).
+    Einzelheiten stehen in Protokolle\Daten-Fehler.txt.
     Status\        Stand des letzten Laufs je Aufgabe (<ID>.state) und der
                    vorletzte als Sicherung (<ID>.state.bak)
     Protokolle\    ein Protokoll je Lauf; ältere als 30 Tage werden gelöscht

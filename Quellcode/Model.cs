@@ -436,6 +436,9 @@ namespace SyncPilot
     [XmlRoot("Aufgaben")]
     public class JobFile
     {
+        /// <summary>Version der Datei (siehe DataFile.Version); fehlt sie, ist es eine ältere Datei.</summary>
+        [XmlAttribute("Version")]
+        public int FileVersion = DataFile.Version;
         [XmlElement("Aufgabe")]
         public List<SyncJob> Jobs = new List<SyncJob>();
     }
@@ -443,6 +446,9 @@ namespace SyncPilot
     [XmlRoot("Verlauf")]
     public class HistoryFile
     {
+        /// <summary>Version der Datei (siehe DataFile.Version); fehlt sie, ist es eine ältere Datei.</summary>
+        [XmlAttribute("Version")]
+        public int FileVersion = DataFile.Version;
         [XmlElement("Lauf")]
         public List<HistoryEntry> Entries = new List<HistoryEntry>();
     }
@@ -536,15 +542,15 @@ namespace SyncPilot
                         try { if (File.GetLastWriteTimeUtc(f) < limit) File.Delete(f); }
                         catch { } // gerade geöffnet o. Ä.: beim nächsten Mal
                     }
-                    File.WriteAllText(CleanupMarker, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                    SafeFile.WriteText(CleanupMarker, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), new System.Text.UTF8Encoding(false));
                     try { File.SetAttributes(CleanupMarker, FileAttributes.Hidden); } catch { }
                 }
                 catch { }
             }
         }
         public static string StateDir { get { return Path.Combine(Dir, "Status"); } }
-        static string JobsFile { get { return Path.Combine(Dir, "aufgaben.xml"); } }
-        static string HistoryPath { get { return Path.Combine(Dir, "verlauf.xml"); } }
+        public static string JobsFile { get { return Path.Combine(Dir, "aufgaben.xml"); } }
+        public static string HistoryPath { get { return Path.Combine(Dir, "verlauf.xml"); } }
 
         const int MaxHistory = 1000;
 
@@ -567,34 +573,33 @@ namespace SyncPilot
             }
         }
 
-        static T Read<T>(string path) where T : new()
+        static JobFile ReadJobs() { return DataFile.Read<JobFile>(JobsFile, "Aufgaben", DataFile.MaxJobs); }
+        static HistoryFile ReadHistory() { return DataFile.Read<HistoryFile>(HistoryPath, "Verlauf", DataFile.MaxHistory); }
+
+        /// <summary>
+        /// Beim Start prüfen: Grund, warum die Datei nicht geladen werden kann (dann bis zum Neustart gesperrt), sonst null.
+        /// Hier sperrt auch ein reiner Zugriffsfehler, weil das Programm sonst mit einer leeren Liste weiterarbeiten würde.
+        /// </summary>
+        public static string CheckFile(bool history)
         {
-            if (!File.Exists(path)) return new T();
-            XmlSerializer xs = new XmlSerializer(typeof(T));
-            using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-            {
-                return (T)xs.Deserialize(fs);
-            }
+            if (Demo.Active) return null;
+            string path = history ? HistoryPath : JobsFile;
+            try { Locked(delegate { if (history) ReadHistory(); else ReadJobs(); }); }
+            catch (Exception ex) { DataFile.Block(path, ex.Message); }
+            return DataFile.Problem(path);
         }
 
-        static void Write<T>(string path, T data)
+        /// <summary>Nach Bestätigung neu beginnen; die alte Datei bleibt als Kopie im Datenordner.</summary>
+        public static void StartOver(bool history)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            string tmp = path + ".tmp";
-            XmlSerializer xs = new XmlSerializer(typeof(T));
-            using (StreamWriter sw = new StreamWriter(tmp, false, new UTF8Encoding(false)))
-            {
-                xs.Serialize(sw, data);
-            }
-            if (File.Exists(path)) File.Replace(tmp, path, null);
-            else File.Move(tmp, path);
+            Locked(delegate { DataFile.StartOver(history ? HistoryPath : JobsFile); });
         }
 
         public static List<SyncJob> LoadJobs()
         {
             if (Demo.Active) return Demo.Jobs();
             List<SyncJob> list = null;
-            Locked(delegate { list = Read<JobFile>(JobsFile).Jobs; });
+            Locked(delegate { list = ReadJobs().Jobs; });
             foreach (SyncJob j in list)
             {
                 j.Upgrade();
@@ -608,7 +613,7 @@ namespace SyncPilot
             if (Demo.Active) return;
             JobFile f = new JobFile();
             f.Jobs = jobs;
-            Locked(delegate { Write(JobsFile, f); });
+            Locked(delegate { DataFile.Write(JobsFile, f, DataFile.MaxJobs); });
         }
 
         /// <summary>
@@ -617,6 +622,7 @@ namespace SyncPilot
         /// </summary>
         public static void ExportJobs(List<SyncJob> jobs, string file)
         {
+            if (jobs.Count > MaxImportJobs) throw new InvalidDataException(L.T("Die Datei enthält zu viele Aufgaben."));
             JobFile f = new JobFile();
             foreach (SyncJob j in jobs)
             {
@@ -626,8 +632,10 @@ namespace SyncPilot
                 c.ScheduledTask = null;
                 f.Jobs.Add(c);
             }
-            Write(file, f);
+            DataFile.Write(file, f, DataFile.MaxJobs); // gleiche Grenze wie beim Einlesen (ReadExport)
         }
+
+        const int MaxImportJobs = 5000;
 
         /// <summary>Zeilenumbrüche und Steuerzeichen durch Leerzeichen ersetzen.</summary>
         static string NoControl(string text)
@@ -653,12 +661,13 @@ namespace SyncPilot
         public static List<SyncJob> ReadExport(string file)
         {
             // einmal öffnen, Grenze beim Lesen (SafeIo); geprüft und übernommen wird genau dieser Inhalt
-            byte[] data = SafeIo.ReadBytes(file, 16 * 1024 * 1024);
+            byte[] data = SafeIo.ReadBytes(file, DataFile.MaxJobs);
             if (data == null) throw new InvalidDataException(L.T("Die Datei ist zu groß."));
+            DataFile.Check(data, "Aufgaben"); // Wurzelelement und Version wie bei der eigenen Aufgabendatei
             JobFile jf;
             using (MemoryStream ms = new MemoryStream(data)) jf = (JobFile)new XmlSerializer(typeof(JobFile)).Deserialize(ms);
             List<SyncJob> list = (jf != null ? jf.Jobs : null) ?? new List<SyncJob>();
-            if (list.Count > 5000) throw new InvalidDataException(L.T("Die Datei enthält zu viele Aufgaben."));
+            if (list.Count > MaxImportJobs) throw new InvalidDataException(L.T("Die Datei enthält zu viele Aufgaben."));
             list.RemoveAll(j => j == null);
             // doppelte Kennungen schon vor der Vorschau ablehnen; die Kennung wird Teil von Dateinamen (Abgleichstand,
             // geplante Aufgabe) und kommt deshalb nur in der erwarteten Form an (32 Hex-Zeichen), sonst neu vergeben
@@ -689,10 +698,13 @@ namespace SyncPilot
         {
             if (Demo.Active) return Demo.History();
             List<HistoryEntry> list = new List<HistoryEntry>();
-            try { Locked(delegate { list = Read<HistoryFile>(HistoryPath).Entries; }); }
-            catch { }
+            try { Locked(delegate { list = ReadHistory().Entries; }); }
+            catch { } // Grund: HistoryProblem (Verlauf zeigt ihn an), Eintrag in Daten-Fehler.txt
             return list;
         }
+
+        /// <summary>Grund, warum der Verlauf nicht gelesen und nicht fortgeschrieben wird; sonst null.</summary>
+        public static string HistoryProblem { get { return Demo.Active ? null : DataFile.Problem(HistoryPath); } }
 
         public static DateTime HistoryStamp()
         {
@@ -708,21 +720,25 @@ namespace SyncPilot
             {
                 Locked(delegate
                 {
-                    HistoryFile f;
-                    try { f = Read<HistoryFile>(HistoryPath); }
-                    catch { f = new HistoryFile(); }
+                    HistoryFile f = ReadHistory(); // nicht lesbar: nichts schreiben, der alte Verlauf bleibt erhalten
                     f.Entries.Add(e);
                     Trim(f.Entries);
-                    Write(HistoryPath, f);
+                    f.FileVersion = DataFile.Version;
+                    DataFile.Write(HistoryPath, f, DataFile.MaxHistory);
                 });
             }
-            catch { }
+            catch (Exception ex) { DataFile.Log(HistoryPath + ": Lauf von „" + e.JobName + "“ nicht eingetragen: " + ex.Message); }
         }
 
         public static void ClearHistory()
         {
             if (Demo.Active) return;
-            Locked(delegate { Write(HistoryPath, new HistoryFile()); });
+            Locked(delegate
+            {
+                // ausdrücklich bestätigt; ein nicht lesbarer Verlauf bleibt dabei als Kopie erhalten
+                if (DataFile.Problem(HistoryPath) != null) DataFile.StartOver(HistoryPath);
+                DataFile.Write(HistoryPath, new HistoryFile(), DataFile.MaxHistory);
+            });
         }
 
         /// <summary>

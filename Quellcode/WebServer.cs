@@ -139,7 +139,11 @@ namespace SyncPilot
                 // beim Wechsel auf HTTPS: über HTTP vergebene (im Klartext übertragene) Anmeldungen widerrufen
                 if (runningHttps) WebAuth.DropHttpSessions();
                 LastError = null;
-                Thread t = new Thread(Loop);
+                // Art der Verbindung fest an diesen Start binden: Fällt HTTPS aus (Stop), darf eine schon angenommene Verbindung
+                // nie als unverschlüsseltes HTTP weiterlaufen (Regel „HTTPS eingeschaltet, aber ausgefallen“)
+                TcpListener own = listener;
+                bool https = runningHttps;
+                Thread t = new Thread(delegate () { Loop(own, https); });
                 t.IsBackground = true;
                 t.Name = "Sync Pilot Webserver";
                 t.Start();
@@ -243,9 +247,8 @@ namespace SyncPilot
             return best ?? "http://" + Dns.GetHostName().ToLowerInvariant() + ":" + port;
         }
 
-        static void Loop()
+        static void Loop(TcpListener l, bool https)
         {
-            TcpListener l = listener;
             while (running && l != null && l == listener)
             {
                 TcpClient c;
@@ -266,33 +269,36 @@ namespace SyncPilot
                 }
                 catch { try { c.Close(); } catch { } continue; }
                 string key = peer.ToString();
-                if (!Enter(key)) { try { c.Close(); } catch { } continue; }
+                bool external = !WebAuth.IsLocal(peer);
+                if (!Enter(key, external)) { try { c.Close(); } catch { } continue; }
                 ThreadPool.QueueUserWorkItem(delegate
                 {
-                    try { Serve(c); }
-                    finally { Leave(key); }
+                    try { Serve(c, https); }
+                    finally { Leave(key, external); }
                 });
             }
         }
 
-        const int MaxConnections = 64, MaxPerAddress = 16;
-        static int activeTotal;
+        /// <summary>Höchstens so viele Verbindungen gleichzeitig; aus dem Internet zusammen nur die Hälfte (Regel „Schutz vor fremden Daten“).</summary>
+        const int MaxConnections = 64, MaxExternal = MaxConnections / 2, MaxPerAddress = 16;
+        static int activeTotal, activeExternal;
         static readonly Dictionary<string, int> activePer = new Dictionary<string, int>();
 
-        static bool Enter(string addr)
+        static bool Enter(string addr, bool external)
         {
             lock (activePer)
             {
                 int n;
                 activePer.TryGetValue(addr, out n);
-                if (activeTotal >= MaxConnections || n >= MaxPerAddress) return false;
+                if (activeTotal >= MaxConnections || n >= MaxPerAddress || (external && activeExternal >= MaxExternal)) return false;
                 activePer[addr] = n + 1;
                 activeTotal++;
+                if (external) activeExternal++;
                 return true;
             }
         }
 
-        static void Leave(string addr)
+        static void Leave(string addr, bool external)
         {
             lock (activePer)
             {
@@ -302,10 +308,11 @@ namespace SyncPilot
                     if (n <= 1) activePer.Remove(addr); else activePer[addr] = n - 1;
                 }
                 activeTotal--;
+                if (external) activeExternal--;
             }
         }
 
-        static void Serve(TcpClient c)
+        static void Serve(TcpClient c, bool https)
         {
             // Feste Frist für Handshake, Kopfzeilen und Inhalt zusammen: ReceiveTimeout gilt nur je Lesevorgang,
             // ein Absender, der alle paar Sekunden ein Byte schickt, würde die Verbindung sonst beliebig lange halten
@@ -318,10 +325,10 @@ namespace SyncPilot
                     c.SendTimeout = 30000;
                     IPAddress remote = ((IPEndPoint)c.Client.RemoteEndPoint).Address;
                     if (remote.IsIPv4MappedToIPv6) remote = remote.MapToIPv4();
-                    if (!(AppSettings.Current.WebInternet && runningHttps) && !WebAuth.IsLocal(remote))
+                    if (!(AppSettings.Current.WebInternet && https) && !WebAuth.IsLocal(remote))
                         return; // ohne Internet-Option (und ohne HTTPS) nur Heimnetz und VPN: Verbindung sofort schließen
                     Stream ns = c.GetStream();
-                    if (runningHttps)
+                    if (https)
                     {
                         // erstes Byte 0x16 = TLS-Handshake; sonst normale HTTP-Anfrage -> auf https umleiten
                         int first = ns.ReadByte();
@@ -353,12 +360,13 @@ namespace SyncPilot
                     }
                     WebRequest_ rq = ReadRequest(ns);
                     if (rq == null) return;
-                    deadline.Dispose(); // Anfrage vollständig da: Antworten (z. B. Protokolle) dürfen länger dauern
+                    deadline.Change(Timeout.Infinite, Timeout.Infinite); // Anfrage vollständig da; fürs Senden gilt unten eine eigene Frist
                     rq.Remote = remote.ToString();
                     RequestTls = ns is SslStream;
                     WebResponse_ rs;
                     try { rs = WebApi.Handle(rq); }
                     catch (Exception ex) { rs = WebResponse_.Error(500, ex.Message); }
+                    deadline.Change(120000, Timeout.Infinite); // auch ein absichtlich langsamer Empfänger hält die Verbindung nicht beliebig lange
                     Write(ns, rs);
                     ns.Close();
                 }

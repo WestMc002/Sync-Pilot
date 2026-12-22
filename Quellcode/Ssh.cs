@@ -411,6 +411,9 @@ namespace SyncPilot
             }
             tcp.EndConnect(ar);
             net = new BufferedStream(tcp.GetStream(), 1 << 16);
+            // Kennung, Schlüsseltausch und Anmeldung zusammen begrenzen: ein Server darf den Aufbau nicht endlos hinziehen
+            TcpClient c = tcp;
+            using (new System.Threading.Timer(delegate { try { c.Close(); } catch { } }, null, 180000, System.Threading.Timeout.Infinite))
             try
             {
                 clientVersion = Encoding.ASCII.GetBytes("SSH-2.0-SyncPilot_" + AppInfo.Version);
@@ -439,7 +442,8 @@ namespace SyncPilot
                     int b = net.ReadByte();
                     if (b < 0) throw new IOException(L.T("Verbindung vom Server getrennt."));
                     if (b == '\n') break;
-                    if (line.Length < 1024) line.WriteByte((byte)b);
+                    if (line.Length >= 8192) throw new SshException(L.T("Der Server hat sich nicht als SSH-Server gemeldet. Stimmt der Port?"));
+                    line.WriteByte((byte)b);
                 }
                 byte[] l = line.ToArray();
                 int n = l.Length;

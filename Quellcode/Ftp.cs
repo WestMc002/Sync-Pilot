@@ -15,6 +15,7 @@ using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace SyncPilot
 {
@@ -160,7 +161,7 @@ namespace SyncPilot
                 client.Close(); // Steuerverbindung nicht mehr im Takt: lieber neu verbinden
                 throw;
             }
-            if (r.Code >= 400) throw new FtpException(r.Code, "FTP-Server: " + r.Code + " " + r.Text);
+            if (r.Code >= 400) throw new FtpException(r.Code, "FTP-Server: " + r.Code + " " + FtpClient.Short(r.Text));
         }
 
         protected override void Dispose(bool disposing)
@@ -267,13 +268,13 @@ namespace SyncPilot
             if (url.Security == FtpSecurity.Explicit)
             {
                 r = Cmd("AUTH TLS");
-                if (r.Code != 234) throw new SyncException(L.T("Der Server unterstützt kein FTPS (AUTH TLS):") + " " + r.Code + " " + r.Text);
+                if (r.Code != 234) throw new SyncException(L.T("Der Server unterstützt kein FTPS (AUTH TLS):") + " " + r.Code + " " + Short(r.Text));
                 cs = Secure(cs);
             }
             r = Cmd("USER " + (string.IsNullOrEmpty(user) ? "anonymous" : user));
             if (r.Code == 331) r = Cmd("PASS " + pass);
             if (r.Code != 230 && r.Code != 202)
-                throw new SyncException(L.T("FTP-Anmeldung fehlgeschlagen:") + " " + r.Code + " " + r.Text);
+                throw new SyncException(L.T("FTP-Anmeldung fehlgeschlagen:") + " " + r.Code + " " + Short(r.Text));
             if (tls)
             {
                 Cmd("PBSZ 0");
@@ -283,14 +284,16 @@ namespace SyncPilot
             r = Cmd("FEAT");
             if (r.Code == 211)
             {
+                bool utf8 = false;
                 foreach (string l in r.Lines)
                 {
                     string f = l.Trim().ToUpperInvariant();
                     if (f.StartsWith("MLSD") || f.StartsWith("MLST")) HasMlsd = true;
                     if (f.StartsWith("MFMT")) HasMfmt = true;
                     if (f.StartsWith("MDTM")) HasMdtm = true;
-                    if (f.StartsWith("UTF8")) Cmd("OPTS UTF8 ON");
+                    if (f.StartsWith("UTF8")) utf8 = true;
                 }
+                if (utf8) Cmd("OPTS UTF8 ON"); // höchstens einmal, auch wenn der Server die Zeile oft schickt
             }
             r = Cmd("TYPE I");
             if (r.Code != 200) throw Fail(L.T("Binärmodus (TYPE I) abgelehnt"), r);
@@ -359,24 +362,38 @@ namespace SyncPilot
 
         static FtpException Fail(string what, FtpReply r)
         {
-            return new FtpException(r.Code, what + ": " + r.Code + " " + r.Text);
+            return new FtpException(r.Code, what + ": " + r.Code + " " + Short(r.Text));
+        }
+
+        /// <summary>Text vom Server für Meldungen und Protokoll kürzen.</summary>
+        internal static string Short(string s)
+        {
+            return s.Length > 300 ? s.Substring(0, 300) + "…" : s;
         }
 
         // ---------- Steuerverbindung ----------
 
         public FtpReply Cmd(string line)
         {
+            if (cs == null) throw new IOException(L.T("Die FTP-Verbindung wurde vom Server getrennt."));
             byte[] b = enc.GetBytes(line + "\r\n");
             cs.Write(b, 0, b.Length);
             cs.Flush();
             return ReadReply();
         }
 
-        string ReadLine()
+        // Grenzen je Antwort: übliche Antworten haben wenige hundert Bytes, lange Begrüßungen einige KB
+        const int MaxReplyLine = 16 * 1024, MaxReply = 256 * 1024;
+        /// <summary>Höchstdauer einer Antwort insgesamt; auf jedes einzelne Byte wird höchstens Timeout gewartet.</summary>
+        const int ReplyTime = 180000;
+
+        /// <summary>Eine Zeile lesen; left = Bytes, die diese Antwort insgesamt noch haben darf.</summary>
+        string ReadLine(ref int left)
         {
             List<byte> buf = new List<byte>(128);
             while (true)
             {
+                if (left-- <= 0 || buf.Count >= MaxReplyLine) throw new IOException(L.T("Der FTP-Server liefert eine zu lange Antwort."));
                 int b = cs.ReadByte();
                 if (b < 0) throw new IOException(L.T("Die FTP-Verbindung wurde vom Server getrennt."));
                 if (b == '\n') break;
@@ -385,19 +402,42 @@ namespace SyncPilot
             return enc.GetString(buf.ToArray()).TrimEnd('\r');
         }
 
+        /// <summary>
+        /// Antwort lesen (fremde Daten): Zeilenlänge, Gesamtgröße und Gesamtdauer sind begrenzt. Bei jedem Fehler wird die
+        /// Steuerverbindung geschlossen, weil die folgenden Antworten nicht mehr zuzuordnen wären; danach wird neu verbunden.
+        /// </summary>
         internal FtpReply ReadReply()
         {
+            TcpClient c = ctrl;
+            if (c == null || cs == null) throw new IOException(L.T("Die FTP-Verbindung wurde vom Server getrennt."));
+            int late = 0;
+            // Der Zeitgeber schließt die Verbindung von außen: So endet auch ein Lesen, das in TLS auf den Rest eines Pakets wartet.
+            using (new Timer(delegate { Interlocked.Exchange(ref late, 1); try { c.Close(); } catch { } }, null, ReplyTime, System.Threading.Timeout.Infinite))
+            {
+                try { return ReadReplyCore(); }
+                catch (Exception)
+                {
+                    Abort();
+                    if (Interlocked.CompareExchange(ref late, 0, 0) != 0) throw new IOException(L.T("Der FTP-Server antwortet zu langsam."));
+                    throw;
+                }
+            }
+        }
+
+        FtpReply ReadReplyCore()
+        {
             FtpReply r = new FtpReply();
-            string first = ReadLine();
+            int left = MaxReply;
+            string first = ReadLine(ref left);
             if (first.Length < 3 || !int.TryParse(first.Substring(0, 3), out r.Code))
-                throw new IOException(L.T("Unerwartete Antwort des FTP-Servers:") + " " + first);
+                throw new IOException(L.T("Unerwartete Antwort des FTP-Servers:") + " " + Short(first));
             r.Text = first.Length > 4 ? first.Substring(4) : "";
             if (first.Length > 3 && first[3] == '-')
             {
                 string end = first.Substring(0, 3) + " ";
                 while (true)
                 {
-                    string l = ReadLine();
+                    string l = ReadLine(ref left);
                     if (l.StartsWith(end)) break;
                     r.Lines.Add(l);
                 }
@@ -418,7 +458,8 @@ namespace SyncPilot
                 if (r.Code == 229)
                 {
                     Match m = Regex.Match(r.Text, @"\(\|\|\|(\d+)\|\)");
-                    if (m.Success) port = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+                    if (m.Success && (!int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out port) || port < 1 || port > 65535))
+                        throw Fail(L.T("Unerwartete Antwort des FTP-Servers"), r);
                 }
                 else noEpsv = true;
             }
@@ -426,8 +467,8 @@ namespace SyncPilot
             {
                 r = Cmd("PASV");
                 if (r.Code != 227) throw Fail(L.T("Passiver Modus abgelehnt"), r);
-                Match m = Regex.Match(r.Text, @"(\d+),(\d+),(\d+),(\d+),(\d+),(\d+)");
-                if (!m.Success) throw Fail("Unerwartete PASV-Antwort", r);
+                Match m = Regex.Match(r.Text, @"(\d{1,3}),(\d{1,3}),(\d{1,3}),(\d{1,3}),(\d{1,3}),(\d{1,3})(?!\d)");
+                if (!m.Success || int.Parse(m.Groups[5].Value) > 255 || int.Parse(m.Groups[6].Value) > 255) throw Fail("Unerwartete PASV-Antwort", r);
                 // Die IP aus der Antwort wird bewusst ignoriert (hinter NAT oft falsch), es zählt der Server der Steuerverbindung.
                 port = int.Parse(m.Groups[5].Value) * 256 + int.Parse(m.Groups[6].Value);
             }
@@ -506,14 +547,46 @@ namespace SyncPilot
             return List(path, out incomplete, out hidesDot);
         }
 
+        const long MaxListing = 256L * 1024 * 1024;
+        const int MaxListingLines = 4000000;
+
+        /// <summary>Lesestrom mit Obergrenze: liefert der Server mehr, bricht das Lesen mit einer Meldung ab.</summary>
+        sealed class LimitStream : Stream
+        {
+            readonly Stream inner;
+            long left;
+            public LimitStream(Stream s, long max) { inner = s; left = max; }
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                int n = inner.Read(buffer, offset, count);
+                left -= n;
+                if (left < 0) throw new IOException(SyncPilot.L.T("Der Server liefert eine zu große Ordnerliste."));
+                return n;
+            }
+            public override bool CanRead { get { return true; } }
+            public override bool CanSeek { get { return false; } }
+            public override bool CanWrite { get { return false; } }
+            public override long Length { get { throw new NotSupportedException(); } }
+            public override long Position { get { throw new NotSupportedException(); } set { throw new NotSupportedException(); } }
+            public override void Flush() { }
+            public override long Seek(long offset, SeekOrigin origin) { throw new NotSupportedException(); }
+            public override void SetLength(long value) { throw new NotSupportedException(); }
+            public override void Write(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
+        }
+
         List<string> ReadListing(string command)
         {
             List<string> lines = new List<string>();
             using (FtpData d = OpenData(command))
             {
-                StreamReader sr = new StreamReader(d, enc);
+                // fremde Daten: eine Ordnerliste höchstens bis MaxListing lesen (reicht für weit über eine Million Einträge)
+                StreamReader sr = new StreamReader(new LimitStream(d, MaxListing), enc);
                 string l;
-                while ((l = sr.ReadLine()) != null) lines.Add(l);
+                while ((l = sr.ReadLine()) != null)
+                {
+                    if (lines.Count >= MaxListingLines) throw new IOException(L.T("Der Server liefert eine zu große Ordnerliste."));
+                    lines.Add(l);
+                }
                 d.Finish();
             }
             return lines;
@@ -674,6 +747,17 @@ namespace SyncPilot
             DateTime t;
             if (r.Code == 213 && TryParseStamp(r.Text.Trim(), out t)) return t;
             return null;
+        }
+
+        /// <summary>Steuerverbindung ohne Abmeldung schließen (Antwort des Servers war fehlerhaft).</summary>
+        void Abort()
+        {
+            TcpClient c = ctrl;
+            Stream s = cs;
+            ctrl = null;
+            cs = null;
+            if (c != null) try { c.Close(); } catch { }
+            if (s != null) try { s.Close(); } catch { }
         }
 
         public void Close()

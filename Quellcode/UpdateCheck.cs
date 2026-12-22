@@ -740,15 +740,25 @@ namespace SyncPilot
 
         static bool WriteStartFile(string file, string text)
         {
+            // Nicht über SafeFile: Dort ist die Datei unter ihrem endgültigen Namen noch einen Moment gesperrt. Der Neustarthelfer
+            // liest sie nur einmal, sobald sie erscheint. Deshalb erst schließen, dann umbenennen (nur ohne Adminrechte genutzt).
+            string tmp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                string tmp = file + ".tmp";
-                File.WriteAllText(tmp, text, new UTF8Encoding(false));
+                using (FileStream fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    byte[] b = new UTF8Encoding(false).GetBytes(text);
+                    fs.Write(b, 0, b.Length);
+                }
                 if (File.Exists(file)) File.Delete(file);
                 File.Move(tmp, file);
                 return true;
             }
-            catch { return false; }
+            catch
+            {
+                try { File.Delete(tmp); } catch { }
+                return false;
+            }
         }
 
         /// <summary>
@@ -1235,7 +1245,7 @@ namespace SyncPilot
                 // Zeilenumbrüche und Steuerzeichen maskieren: ein Eintrag bleibt eine Zeile
                 StringBuilder clean = new StringBuilder();
                 foreach (char c in text ?? "") clean.Append(char.IsControl(c) ? ' ' : c);
-                File.AppendAllText(ErrorLogFile, DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss") + "  Update: " + clean + "\r\n", Encoding.UTF8);
+                SafeFile.Append(ErrorLogFile, DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss") + "  Update: " + clean + "\r\n");
             }
             catch { }
         }

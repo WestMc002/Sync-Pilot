@@ -73,7 +73,7 @@ namespace SyncPilot
                     {
                         Directory.CreateDirectory(Path.GetDirectoryName(file));
                         // schtasks erwartet die Aufgabenbeschreibung als UTF-16
-                        File.WriteAllText(file, xml, Encoding.Unicode);
+                        SafeFile.WriteText(file, xml, Encoding.Unicode);
                         err = Schtasks("/Create /F /TN \"" + tn + "\" /XML \"" + file + "\"");
                     }
                     catch (Exception ex) { err = ex.Message; }
@@ -208,7 +208,7 @@ namespace SyncPilot
             try
             {
                 Directory.CreateDirectory(Store.Dir);
-                File.WriteAllText(marker, exe);
+                SafeFile.WriteText(marker, exe, new UTF8Encoding(false));
             }
             catch { }
             return changed;

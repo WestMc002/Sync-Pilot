@@ -410,11 +410,17 @@ namespace SyncPilot
         {
             Directory.CreateDirectory(Store.StateDir);
             string f = FileFor(id);
-            string tmp = f + ".tmp";
             CultureInfo ci = CultureInfo.InvariantCulture;
             int count = 0;
-            using (StreamWriter w = new StreamWriter(tmp, false, new UTF8Encoding(false)))
+            // nur eine heile Fassung als Sicherung behalten
+            Dictionary<string, FileEntry[]> cur;
+            HashSet<string> curAsk;
+            if (TryRead(f, out cur, out curAsk) && cur != null)
+                using (FileStream old = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    SafeFile.Write(BackupFor(id), delegate(Stream s) { old.CopyTo(s, 65536); });
+            SafeFile.Write(f, delegate(Stream s)
             {
+                StreamWriter w = new StreamWriter(s, new UTF8Encoding(false)); // nicht schließen: SafeFile braucht den Handle noch
                 w.WriteLine(Header);
                 foreach (FileEntry[] e in entries)
                 {
@@ -429,18 +435,7 @@ namespace SyncPilot
                     foreach (string rel in ask) { w.WriteLine("?\t" + rel); count++; }
                 w.WriteLine("ENDE\t" + count.ToString(ci));
                 w.Flush();
-                w.BaseStream.Flush();
-            }
-            // nur eine heile Fassung als Sicherung behalten
-            Dictionary<string, FileEntry[]> cur;
-            HashSet<string> curAsk;
-            bool curOk = TryRead(f, out cur, out curAsk) && cur != null;
-            if (curOk) File.Replace(tmp, f, BackupFor(id));
-            else
-            {
-                if (File.Exists(f)) File.Delete(f);
-                File.Move(tmp, f);
-            }
+            });
         }
 
         public static void Save(string id, IEnumerable<FileEntry[]> entries) { Save(id, entries, null); }
@@ -479,7 +474,8 @@ namespace SyncPilot
                     if (h.JobId == id && !h.Cancelled && (h.Errors == 0 || h.Copied + h.Moved + h.Deleted > 0)) return true;
             }
             catch { }
-            return false;
+            // Verlauf nicht lesbar: vorsichtshalber „ja“, damit bei fehlendem Stand gefragt statt einfach kopiert wird
+            return Store.HistoryProblem != null;
         }
     }
 
@@ -532,7 +528,8 @@ namespace SyncPilot
             FilePath = Path.Combine(Store.LogDir, baseName + ".log");
             int n = 2;
             while (File.Exists(FilePath)) FilePath = Path.Combine(Store.LogDir, baseName + "_" + (n++) + ".log");
-            w = new StreamWriter(FilePath, false, new UTF8Encoding(true));
+            // CreateNew: nie eine vorhandene Datei oder Verknüpfung überschreiben
+            w = new StreamWriter(new FileStream(FilePath, FileMode.CreateNew, FileAccess.Write, FileShare.Read), new UTF8Encoding(true));
             w.AutoFlush = true;
         }
 

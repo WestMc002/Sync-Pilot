@@ -37,7 +37,7 @@ namespace SyncPilot
         /// <summary>Menü passend zur Einstellung einrichten bzw. entfernen (immer mit dem aktuellen Programmpfad).</summary>
         public static void Apply()
         {
-            if (Demo.Active) return;
+            if (Demo.Active || AppSettings.LoadProblem != null) return; // Einstellungen nicht geladen: Menü nicht anfassen
             if (AppSettings.Current.ExplorerEntry) Write(ReadState("A"));
             else Remove();
         }

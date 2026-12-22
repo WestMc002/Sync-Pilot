@@ -810,6 +810,11 @@ Data
                        job is always kept. If it is missing, e.g. after
                        "Clear history", the job shows "No history" and, as
                        "Last run", the time of the saved state)
+    If one of these three files is damaged or comes from a newer version,
+    Sync Pilot reports it at startup with path and reason and does not write
+    it until restart. "Start over" creates an empty file; the old one is kept
+    as a copy in the same folder (e.g. aufgaben-alt-<date>.xml). Details are
+    in Protokolle\Daten-Fehler.txt.
     Status\            state of the last run per job (<ID>.state) and the
                        one before last as backup (<ID>.state.bak)
     Protokolle\        one log per run; logs older than 30 days are

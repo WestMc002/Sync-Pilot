@@ -60,7 +60,7 @@ namespace SyncPilot
             try
             {
                 Directory.CreateDirectory(Store.Dir);
-                File.WriteAllText(PendingFile, id ?? "");
+                SafeFile.WriteText(PendingFile, id, new System.Text.UTF8Encoding(false));
             }
             catch { }
         }

@@ -48,6 +48,7 @@ namespace SyncPilot
             bool shots = args.Any(x => x.Equals("--screenshots", StringComparison.OrdinalIgnoreCase));
             if (!shots) Store.Migrate();
             // Sprache der Oberfläche (Screenshots für GitHub immer deutsch)
+            if (!shots) L.Set(L.AutoSetting); // Meldungen zu einer nicht lesbaren Einstellungsdatei in der Windows-Sprache
             L.Set(shots ? "de" : AppSettings.Current.Language);
             bool explorer = false, startSync = false;
             if (args.Length > 0)
@@ -121,6 +122,7 @@ namespace SyncPilot
                 }
 
                 if (!explorer) Theme.Init();
+                if (!CheckData()) return 0;
                 AppSettings.Current.ApplyAutostart(); // Pfad aktuell halten (falls das Programm verschoben wurde)
                 ExplorerMenu.Apply();
                 WebServer.Apply();
@@ -129,6 +131,42 @@ namespace SyncPilot
                 WebServer.Stop();
             }
             return 0;
+        }
+
+        /// <summary>
+        /// Einstellungen, Aufgaben und Verlauf vor dem Öffnen prüfen. Ist eine Datei nicht lesbar oder von einer neueren
+        /// Version, fragt Sync Pilot; ohne ausdrückliches „Neu beginnen“ wird sie bis zum Neustart nicht geschrieben.
+        /// Rückgabe: false = beenden.
+        /// </summary>
+        static bool CheckData()
+        {
+            if (!AskData(AppSettings.Location, AppSettings.LoadProblem, L.T("Die Einstellungen können nicht geladen werden."),
+                    L.T("Ohne Einstellungen laufen Steuerung per Handy und automatische Updates nicht."),
+                    delegate { AppSettings.StartOver(); L.Set(AppSettings.Current.Language); })) return false;
+            if (!AskData(Store.JobsFile, Store.CheckFile(false), L.T("Die Aufgaben können nicht geladen werden."),
+                    L.T("Die Aufgabenliste bleibt leer, Zeitpläne und Ereignisse laufen nicht."),
+                    delegate { Store.StartOver(false); })) return false;
+            return AskData(Store.HistoryPath, Store.CheckFile(true), L.T("Der Verlauf kann nicht geladen werden."),
+                L.T("Neue Läufe werden nicht in den Verlauf eingetragen."), delegate { Store.StartOver(true); });
+        }
+
+        static bool AskData(string path, string problem, string title, string effect, Action startOver)
+        {
+            if (problem == null) return true;
+            int c = MessageBox.Choose(null, title + "\n" + problem + "\n\n" + path + "\n\n" +
+                L.F("„Ohne Speichern weiter“: Die Datei bleibt unverändert und wird bis zum Neustart nicht geschrieben. {0}", effect) + "\n" +
+                L.T("„Neu beginnen“: Sync Pilot fängt mit einer leeren Datei an, die alte bleibt als Kopie im selben Ordner."),
+                MessageBoxIcon.Warning, new[] { L.T("Neu beginnen"), L.T("Ohne Speichern weiter"), L.T("Beenden") }, 1);
+            if (c == 2) return false;
+            if (c == 0)
+            {
+                try { startOver(); }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(L.F("Die alte Datei konnte nicht umbenannt werden: {0}", ex.Message), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+            return true;
         }
 
         static bool GuiRunning()
@@ -156,7 +194,7 @@ namespace SyncPilot
             if (string.IsNullOrEmpty(which)) return 2;
             List<SyncJob> jobs;
             try { jobs = Store.LoadJobs(); }
-            catch { return 3; }
+            catch (Exception ex) { DataFile.Log(Store.JobsFile + ": " + ex.Message); return 3; }
             // Rückgabewert: 0 = OK, 1 = Fehler/Abbruch, 2 = nicht gefunden, 3 = Aufgaben nicht lesbar,
             // 4 = Aufgabe deaktiviert (nicht gelaufen), 5 = Ziel offline, ohne Fehler ausgelassen
             bool all = which == "*";

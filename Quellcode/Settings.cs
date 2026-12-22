@@ -16,6 +16,9 @@ namespace SyncPilot
     [XmlRoot("Einstellungen")]
     public class AppSettings
     {
+        /// <summary>Version der Datei (siehe DataFile.Version); fehlt sie, ist es eine ältere Datei.</summary>
+        [XmlAttribute("Version")]
+        public int FileVersion = DataFile.Version;
         /// <summary>Beim Schließen des Fensters im Infobereich weiterlaufen.</summary>
         public bool Background = true;
         /// <summary>Mit Windows starten (im Hintergrund).</summary>
@@ -127,14 +130,30 @@ namespace SyncPilot
             }
         }
 
+        /// <summary>Pfad der Einstellungsdatei (für die Meldung beim Start).</summary>
+        public static string Location { get { return FilePath; } }
+
+        /// <summary>Grund, warum die Einstellungen nicht geladen wurden und deshalb nicht gespeichert werden; sonst null.</summary>
+        public static string LoadProblem { get { object o = Current; return o == null || Demo.Active ? null : DataFile.Problem(FilePath); } }
+
+        /// <summary>Nach Bestätigung mit Standardwerten neu beginnen; die alte Datei bleibt als Kopie.</summary>
+        public static void StartOver()
+        {
+            lock (Sync)
+            {
+                DataFile.StartOver(FilePath);
+                _current = null;
+            }
+        }
+
         static AppSettings Load()
         {
             try
             {
                 if (File.Exists(FilePath))
-                    using (FileStream fs = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                     {
-                        AppSettings s = (AppSettings)new XmlSerializer(typeof(AppSettings)).Deserialize(fs);
+                        AppSettings s = DataFile.Read<AppSettings>(FilePath, "Einstellungen", DataFile.MaxSettings);
+                        s.FileVersion = DataFile.Version;
                         if (s.WebSessions == null) s.WebSessions = new List<string>();
                         if (s.GroupOrder == null) s.GroupOrder = new List<string>();
                         if (s.WebPort <= 0 || s.WebPort > 65535) s.WebPort = 8090;
@@ -151,27 +170,32 @@ namespace SyncPilot
                         return s;
                     }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                // Nicht lesbar: melden (Program.CheckData) und bis zum Neustart nicht speichern. Vorsichtige Werte statt der
+                // Standardwerte: keine Protokolle löschen, keine Update-Prüfung, Reihenfolge der Aufgaben nicht neu sortieren;
+                // Autostart und Explorer-Menü bleiben unverändert (siehe ApplyAutostart, ExplorerMenu.Apply).
+                DataFile.Block(FilePath, ex.Message);
+                return new AppSettings { WebAllowHttpChecked = true, LogDays = 0, UpdateCheck = false, TaskOrderVersion = 1 };
+            }
             return new AppSettings { WebAllowHttpChecked = true };
         }
 
+        /// <summary>Nebenbei speichern (Fenstergröße, Ansicht …): Fehler kommen ins Fehlerprotokoll, eine gesperrte Datei bleibt unberührt.</summary>
         public void Save()
+        {
+            if (Demo.Active || DataFile.Problem(FilePath) != null) return;
+            try { SaveOrThrow(); }
+            catch (Exception ex) { DataFile.Log(FilePath + ": " + ex.Message); }
+        }
+
+        /// <summary>Speichern auf Wunsch des Benutzers (Einstellungsseite): Fehler gehen an den Aufrufer.</summary>
+        public void SaveOrThrow()
         {
             if (Demo.Active) return;
             lock (Sync)
-            {
-                try
-                {
-                    Directory.CreateDirectory(Store.Dir);
-                    string tmp = FilePath + ".tmp";
-                    using (StreamWriter w = new StreamWriter(tmp, false, new UTF8Encoding(false)))
-                    lock (WebSessions)
-                        new XmlSerializer(typeof(AppSettings)).Serialize(w, this);
-                    if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null);
-                    else File.Move(tmp, FilePath);
-                }
-                catch { }
-            }
+            lock (WebSessions)
+                DataFile.Write(FilePath, this, DataFile.MaxSettings);
         }
 
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -179,7 +203,7 @@ namespace SyncPilot
         /// <summary>Autostart-Eintrag setzen bzw. entfernen (immer mit dem aktuellen Programmpfad).</summary>
         public void ApplyAutostart()
         {
-            if (Demo.Active) return;
+            if (Demo.Active || LoadProblem != null) return; // Einstellungen nicht geladen: vorhandenen Autostart nicht anfassen
             try
             {
                 using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey))

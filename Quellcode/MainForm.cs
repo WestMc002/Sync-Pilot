@@ -140,12 +140,17 @@ namespace SyncPilot
             try { Jobs = Store.LoadJobs(); }
             catch (Exception ex)
             {
+                bool known = DataFile.Problem(Store.JobsFile) != null; // schon beim Start gemeldet (Program.CheckData)
+                DataFile.Block(Store.JobsFile, ex.Message);
+                if (!known)
                 MessageBox.Show(L.T("Die Aufgaben konnten nicht geladen werden:") + "\n" + ex.Message, "Sync Pilot",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Jobs = new List<SyncJob>();
             }
-            // eigene Reihenfolge der Aufgaben: beim ersten Start einmal alphabetisch (wie die Liste vorher aussah)
-            if (TaskOrder.Init(Jobs) && !Demo.Active) SaveJobs();
+            // eigene Reihenfolge der Aufgaben: beim ersten Start einmal alphabetisch (wie die Liste vorher aussah);
+            // nicht, wenn die Aufgaben nicht geladen wurden (die leere Liste darf die Datei nie ersetzen)
+            bool jobsLoaded = Demo.Active || DataFile.Problem(Store.JobsFile) == null;
+            if (jobsLoaded && TaskOrder.Init(Jobs) && !Demo.Active) SaveJobs();
             // Programm verschoben? Zeitpläne auf den neuen Ort umstellen
             if (Scheduler.RepairAfterMove(Jobs)) SaveJobs();
             // ältere Zeitpläne (Täglich, Stündlich) auf die neue Aufgabenplanung umstellen

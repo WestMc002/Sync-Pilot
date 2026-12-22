@@ -46,7 +46,7 @@ namespace SyncPilot
             if (IsPfx(certFile))
             {
                 var all = new X509Certificate2Collection();
-                try { all.Import(File.ReadAllBytes(certFile), password ?? "", X509KeyStorageFlags.UserKeySet); }
+                try { all.Import(ReadLimited(certFile), password ?? "", X509KeyStorageFlags.UserKeySet); }
                 catch (CryptographicException ex) { throw new InvalidOperationException(L.F("Die Datei lässt sich nicht öffnen – Kennwort falsch? ({0})", ex.Message.Trim())); }
                 cert = all.Cast<X509Certificate2>().FirstOrDefault(c => c.HasPrivateKey);
                 if (cert == null) throw new InvalidOperationException(L.T("In der Datei ist kein privater Schlüssel enthalten."));
@@ -54,7 +54,7 @@ namespace SyncPilot
             }
             else
             {
-                byte[] raw = File.ReadAllBytes(certFile);
+                byte[] raw = ReadLimited(certFile);
                 string text = Encoding.ASCII.GetString(raw);
                 var certs = Blocks(text, "CERTIFICATE");
                 if (certs.Count > 0)
@@ -68,7 +68,7 @@ namespace SyncPilot
                 if (!string.IsNullOrEmpty(keyFile))
                 {
                     if (!File.Exists(keyFile)) throw new FileNotFoundException(L.T("Die Schlüsseldatei wurde nicht gefunden:") + " " + keyFile);
-                    keyText = File.ReadAllText(keyFile, Encoding.ASCII);
+                    keyText = Encoding.ASCII.GetString(ReadLimited(keyFile));
                 }
                 else if (text.Contains("PRIVATE KEY-----")) keyText = text;
                 if (keyText == null) throw new InvalidOperationException(L.T("Bitte die Datei mit dem privaten Schlüssel (.key bzw. privkey.pem) auswählen."));
@@ -77,6 +77,14 @@ namespace SyncPilot
 
             AddIntermediates(cert, chain);
             return cert;
+        }
+
+        /// <summary>Zertifikats- und Schlüsseldateien sind klein: höchstens 1 MB lesen (z. B. versehentlich gewählte große Datei).</summary>
+        static byte[] ReadLimited(string file)
+        {
+            byte[] b = SafeIo.ReadBytes(file, 1024 * 1024);
+            if (b == null) throw new InvalidOperationException(L.T("Die Datei ist zu groß."));
+            return b;
         }
 
         /// <summary>Datei mit dem privaten Schlüssel neben dem Zertifikat suchen (gleicher Name .key, privkey.pem, key.pem).</summary>
@@ -93,7 +101,7 @@ namespace SyncPilot
                 candidates.Add(Path.Combine(dir, "key.pem"));
                 candidates.Add(Path.Combine(dir, "private.key"));
                 foreach (string c in candidates) if (File.Exists(c) && !string.Equals(c, certFile, StringComparison.OrdinalIgnoreCase)) return c;
-                if (File.ReadAllText(certFile, Encoding.ASCII).Contains("PRIVATE KEY-----")) return "";
+                if (Encoding.ASCII.GetString(ReadLimited(certFile)).Contains("PRIVATE KEY-----")) return "";
             }
             catch { }
             return "";

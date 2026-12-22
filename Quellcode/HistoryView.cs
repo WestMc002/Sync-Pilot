@@ -146,6 +146,10 @@ namespace SyncPilot
         {
             // neueste zuerst nach Startzeit (ein langer Lauf endet später, gehört aber an seine Startzeit)
             entries = Store.LoadHistory().OrderByDescending(x => x.Start).ToList();
+            string problem = Store.HistoryProblem;
+            subtitle.Text = problem != null ? L.F("Der Verlauf kann nicht gelesen werden und wird nicht fortgeschrieben. {0}", problem)
+                : L.T("Alle Läufe mit Ergebnis – Doppelklick zeigt das Protokoll");
+            subtitle.ForeColor = problem != null ? Theme.Err : Theme.TextDim;
             list.BeginUpdate();
             list.Items.Clear();
             foreach (HistoryEntry h in entries)

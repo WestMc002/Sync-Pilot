@@ -1073,6 +1073,8 @@ namespace SyncPilot
         void SaveCore()
         {
             AppSettings s = AppSettings.Current;
+            if (AppSettings.LoadProblem != null)
+            { Fail(L.F("„{0}“ wird bis zum Neustart nicht geschrieben. {1}", "einstellungen.xml", AppSettings.LoadProblem), null); return; }
             int p;
             if (!int.TryParse(port.Text.Trim(), out p) || p < 1024 || p > 65535) { Fail(L.T("Der Port muss zwischen 1024 und 65535 liegen."), port.Box); return; }
             string a = address.Text.Trim();
@@ -1157,7 +1159,7 @@ namespace SyncPilot
                 s.CertName = name;
             }
             if (passChanged) s.WebPass = pendingPass;
-            try { s.Save(); }
+            try { s.SaveOrThrow(); }
             catch (Exception ex) { Fail(L.T("Speichern fehlgeschlagen:") + " " + ex.Message, null); return; }
 
             if (autostartChanged) s.ApplyAutostart();
