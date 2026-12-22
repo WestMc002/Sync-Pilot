@@ -730,6 +730,20 @@ Page "Settings"
                        files (e.g. Let's Encrypt) are taken over within 30
                        seconds. Requests via http:// are redirected to
                        https://.
+  Without HTTPS        Only with "Allow unencrypted in the home network
+                       (HTTP)" (off by default, with a warning); without
+                       HTTPS and without this switch the phone page does
+                       not start, "Save" reports it. Password and data
+                       then travel readable through the home network. A
+                       sign-in over HTTP is valid for at most 12 hours and
+                       only until the browser is closed; older, longer
+                       valid sign-ins have to sign in again once over
+                       HTTP. Sign-ins issued over HTTP are never valid
+                       over HTTPS and are revoked when switching to HTTPS
+                       (from 1.163; after the update all phones therefore
+                       sign in again once).
+                       If the phone page was already used without
+                       HTTPS, the switch is turned on once by the update.
   Access from the internet
                        Only needed with port forwarding in the router,
                        only with HTTPS and a password of 12 characters or
@@ -743,7 +757,7 @@ Page "Settings"
   Opening on the phone: the QR code is shown directly in the settings and
   signs the phone in without a password (one-time code, only valid while
   it is visible, at most 10 minutes, renews itself); afterwards the phone
-  stays signed in for 30 days. Without a camera, open the link and enter
+  stays signed in for 30 days (over HTTP at most 12 hours). Without a camera, open the link and enter
   the password. Below: status and Windows Firewall with "Allow ..."
   (creates the rule "Sync Pilot (Handy)", asks for administrator rights).
   The rule only applies to TCP, this port, exactly this EXE and the

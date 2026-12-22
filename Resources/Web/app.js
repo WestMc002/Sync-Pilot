@@ -27,6 +27,8 @@
     loginHint: ['Am einfachsten: in Sync Pilot unter „Einstellungen“ den QR-Code anzeigen und mit dem Handy scannen. Oder hier das Kennwort für den Handy-Zugriff eingeben.',
                 'Easiest: show the QR code in Sync Pilot under “Settings” and scan it with your phone. Or enter the password for phone access here.'],
     password: ['Kennwort', 'Password'],
+    loginHttp: ['Unverschlüsselte Verbindung (HTTP, nur im Heimnetz): Die Anmeldung gilt höchstens 12 Stunden und nur bis zum Schließen des Browsers.',
+                'Unencrypted connection (HTTP, home network only): the sign-in lasts at most 12 hours and only until the browser is closed.'],
     jobs: ['Aufgaben', 'Jobs'],
     autoRefresh: ['Automatisch aktualisieren (alle 5 Sekunden)', 'Refresh automatically (every 5 seconds)'],
     refreshNow: ['Jetzt aktualisieren', 'Refresh now'],
@@ -268,6 +270,8 @@
   function showLogin() {
     stopTimer();
     show('login');
+    // Hinweis nur über unverschlüsseltes HTTP (Regel „Weboberflächen: HTTP im Heimnetz“)
+    $('login-http').hidden = location.protocol !== 'http:';
     $('pw').value = '';
     setTimeout(function () { $('pw').focus(); }, 50);
   }

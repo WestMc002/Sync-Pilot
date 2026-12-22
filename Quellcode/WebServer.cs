@@ -94,6 +94,12 @@ namespace SyncPilot
         public static bool Running { get { return running; } }
         public static bool Https { get { return running && runningHttps; } }
 
+        /// <summary>
+        /// Kam die gerade bearbeitete Anfrage über TLS? Je Anfrage gesetzt (Verbindungs-Thread); Sitzungen und Cookies richten
+        /// sich nach dem tatsächlichen Transport der Anfrage, nicht nur nach der Einstellung (Sicherheitsbefund vom 22.12.2026).
+        /// </summary>
+        [ThreadStatic] public static bool RequestTls;
+
         /// <summary>Nach Änderungen an den Einstellungen aufrufen: startet, stoppt oder wechselt den Port.</summary>
         public static void Apply()
         {
@@ -103,6 +109,13 @@ namespace SyncPilot
             {
                 Stop();
                 LastError = null;
+                return;
+            }
+            // ohne HTTPS nur, wenn unverschlüsseltes HTTP im Heimnetz ausdrücklich erlaubt ist (Regel vom 22.12.2026)
+            if (!s.WebHttps && !s.WebAllowHttp)
+            {
+                Stop();
+                LastError = L.T("HTTPS ist aus und unverschlüsseltes HTTP nicht erlaubt.");
                 return;
             }
             if (s.WebHttps)
@@ -123,6 +136,8 @@ namespace SyncPilot
                 Port = s.WebPort;
                 runningHttps = s.WebHttps;
                 running = true;
+                // beim Wechsel auf HTTPS: über HTTP vergebene (im Klartext übertragene) Anmeldungen widerrufen
+                if (runningHttps) WebAuth.DropHttpSessions();
                 LastError = null;
                 Thread t = new Thread(Loop);
                 t.IsBackground = true;
@@ -340,6 +355,7 @@ namespace SyncPilot
                     if (rq == null) return;
                     deadline.Dispose(); // Anfrage vollständig da: Antworten (z. B. Protokolle) dürfen länger dauern
                     rq.Remote = remote.ToString();
+                    RequestTls = ns is SslStream;
                     WebResponse_ rs;
                     try { rs = WebApi.Handle(rq); }
                     catch (Exception ex) { rs = WebResponse_.Error(500, ex.Message); }
@@ -475,6 +491,27 @@ namespace SyncPilot
     public static class WebAuth
     {
         const int SessionDays = 30;
+        /// <summary>Über HTTP gilt eine Anmeldung höchstens so lange (Sitzungs-Cookie, Regel vom 22.12.2026).</summary>
+        const int HttpSessionHours = 12;
+
+        /// <summary>
+        /// Eintrag „SHA256(Token)|Ablauf-Ticks|h“ (über HTTP vergeben) bzw. „…|s“ (über HTTPS) lesen. Jeder Eintrag trägt
+        /// den Transport ausdrücklich; Einträge im alten Format ohne Kennzeichen (bis 1.162, HTTP und HTTPS nicht
+        /// unterscheidbar) gelten als unlesbar und damit als widerrufen (Sicherheitsbefund „Mittel“ vom 22.12.2026) –
+        /// alle Handys melden sich nach dem Update einmal neu an.
+        /// </summary>
+        static bool ParseSession(string e, out string hash, out long ticks, out bool http)
+        {
+            hash = null; ticks = 0; http = false;
+            if (string.IsNullOrEmpty(e)) return false;
+            string[] parts = e.Split('|');
+            if (parts.Length != 3 || parts[0].Length == 0) return false;
+            if (parts[2] == "h") http = true;
+            else if (parts[2] != "s") return false;
+            if (!long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out ticks)) return false;
+            hash = parts[0];
+            return true;
+        }
         static readonly Dictionary<string, int> Fails = new Dictionary<string, int>();
         static readonly Dictionary<string, DateTime> LockedUntil = new Dictionary<string, DateTime>();
         static readonly object LoginGate = new object();
@@ -606,15 +643,22 @@ namespace SyncPilot
             if (string.IsNullOrEmpty(token)) return false;
             AppSettings s = AppSettings.Current;
             string h = Hash(token);
+            // über HTTP gelten nur Anmeldungen, die über HTTP mit kurzer Laufzeit vergeben wurden; ältere, länger gültige
+            // Anmeldungen (auch über HTTPS vergebene) müssen sich dort einmal neu anmelden
+            bool overHttp = !WebServer.RequestTls;
+            long now = DateTime.UtcNow.Ticks, maxHttp = TimeSpan.FromHours(HttpSessionHours).Ticks;
             lock (s.WebSessions)
             {
                 foreach (string e in s.WebSessions)
                 {
-                    int bar = e.IndexOf('|');
-                    if (bar <= 0) continue;
+                    string eh;
                     long ticks;
-                    if (!long.TryParse(e.Substring(bar + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out ticks)) continue;
-                    if (ticks > DateTime.UtcNow.Ticks && SlowEquals(e.Substring(0, bar), h)) return true;
+                    bool http;
+                    if (!ParseSession(e, out eh, out ticks, out http)) continue;
+                    if (ticks <= now || !SlowEquals(eh, h)) continue;
+                    if (overHttp && (!http || ticks - now > maxHttp)) continue;
+                    if (!overHttp && http) continue; // über HTTP vergeben: über HTTPS nie gültig
+                    return true;
                 }
             }
             return false;
@@ -642,18 +686,21 @@ namespace SyncPilot
             long now = DateTime.UtcNow.Ticks;
             s.WebSessions.RemoveAll(delegate (string e)
             {
-                int bar = e.IndexOf('|');
+                string eh;
                 long ticks;
-                return bar <= 0 || !long.TryParse(e.Substring(bar + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out ticks) || ticks < now;
+                bool http;
+                return !ParseSession(e, out eh, out ticks, out http) || ticks < now;
             });
             while (s.WebSessions.Count > 20) s.WebSessions.RemoveAt(0);
         }
 
         public static string CookieHeader(string token, bool clear)
         {
-            return "Set-Cookie: sp=" + (clear ? "" : token) + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" +
-                   (clear ? "0" : (SessionDays * 86400).ToString(CultureInfo.InvariantCulture)) +
-                   (WebServer.Https ? "; Secure" : "");
+            // über HTTP ein Sitzungs-Cookie ohne Max-Age (gilt bis zum Schließen des Browsers, Regel vom 22.12.2026)
+            bool tls = WebServer.RequestTls;
+            string age = clear ? "; Max-Age=0" : tls ? "; Max-Age=" + (SessionDays * 86400).ToString(CultureInfo.InvariantCulture) : "";
+            return "Set-Cookie: sp=" + (clear ? "" : token) + "; Path=/; HttpOnly; SameSite=Strict" + age +
+                   (tls ? "; Secure" : "");
         }
 
         // ---------- Koppeln per QR-Code ----------
@@ -707,6 +754,24 @@ namespace SyncPilot
             }
         }
 
+        /// <summary>Alle über HTTP vergebenen und alle nicht gekennzeichneten Anmeldungen widerrufen (beim Wechsel auf HTTPS).</summary>
+        public static void DropHttpSessions()
+        {
+            AppSettings s = AppSettings.Current;
+            int removed;
+            lock (s.WebSessions)
+            {
+                removed = s.WebSessions.RemoveAll(delegate (string e)
+                {
+                    string eh;
+                    long ticks;
+                    bool http;
+                    return !ParseSession(e, out eh, out ticks, out http) || http;
+                });
+            }
+            if (removed > 0) s.Save();
+        }
+
         static string NewSession()
         {
             AppSettings s = AppSettings.Current;
@@ -716,7 +781,9 @@ namespace SyncPilot
             lock (s.WebSessions)
             {
                 Cleanup(s);
-                s.WebSessions.Add(Hash(token) + "|" + DateTime.UtcNow.AddDays(SessionDays).Ticks.ToString(CultureInfo.InvariantCulture));
+                bool http = !WebServer.RequestTls;
+                DateTime until = http ? DateTime.UtcNow.AddHours(HttpSessionHours) : DateTime.UtcNow.AddDays(SessionDays);
+                s.WebSessions.Add(Hash(token) + "|" + until.Ticks.ToString(CultureInfo.InvariantCulture) + (http ? "|h" : "|s"));
             }
             s.Save();
             return token;

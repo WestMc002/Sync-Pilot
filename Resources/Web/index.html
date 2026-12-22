@@ -28,6 +28,7 @@
     <div class="card login">
       <h1 data-t="signIn">Anmelden</h1>
       <p class="muted" data-t="loginHint">Am einfachsten: in Sync Pilot unter „Einstellungen“ den QR-Code anzeigen und mit dem Handy scannen. Oder hier das Kennwort für den Handy-Zugriff eingeben.</p>
+      <p class="muted" id="login-http" data-t="loginHttp" hidden>Unverschlüsselte Verbindung (HTTP, nur im Heimnetz): Die Anmeldung gilt höchstens 12 Stunden und nur bis zum Schließen des Browsers.</p>
       <form id="login-form">
         <label for="pw" data-t="password">Kennwort</label>
         <input id="pw" type="password" autocomplete="current-password" required>

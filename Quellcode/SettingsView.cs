@@ -35,7 +35,7 @@ namespace SyncPilot
         static readonly int[] RowHeightChoices = { 40, 44, 48 };
         static readonly string[] AfterAllKeys = { "Nichts", "Herunterfahren", "Ruhezustand", "Energiesparen" };
         static readonly int[] LogDayChoices = { 7, 14, 30, 90, 180, 365, 0 };
-        readonly ToggleSwitch tBackground, tAutostart, tAskBg, tAwake, tAdmin, tExplorer, tWeb, tHttps, tInternet;
+        readonly ToggleSwitch tBackground, tAutostart, tAskBg, tAwake, tAdmin, tExplorer, tWeb, tHttps, tAllowHttp, tInternet;
         readonly ToggleSwitch tRememberPos, tAutoCheck, tAutoInstall;
         // „Mit Windows starten“ beim Aufbau: das Tray-Menü kann es inzwischen geändert haben, Speichern übernimmt es
         // nur, wenn es auf dieser Seite umgeschaltet wurde
@@ -180,6 +180,10 @@ namespace SyncPilot
             cTls = Section(L.T("Verschlüsselung (HTTPS)"));
             tHttps = Row(cTls, L.T("Verschlüsselt über HTTPS"), L.T("Mit eigenem Zertifikat, z. B. von Let's Encrypt. Nötig für den Zugriff aus dem Internet."));
             tHttps.Checked = s.WebHttps;
+            // Regel „Weboberflächen: HTTP im Heimnetz“ (22.12.2026): ohne HTTPS nur nach ausdrücklichem Einschalten
+            tAllowHttp = Row(cTls, L.T("Unverschlüsselt im Heimnetz erlauben (HTTP)"),
+                L.T("Nur ohne HTTPS: Kennwort und Daten gehen lesbar durchs Heimnetz. Die Anmeldung gilt dann höchstens 12 Stunden und nur bis zum Schließen des Browsers."));
+            tAllowHttp.Checked = s.WebAllowHttp;
             pFile = new Pill(L.T("Zertifikatsdatei"), false);
             pStore = new Pill(L.T("Windows-Zertifikatspeicher"), false);
             pFile.Checked = s.CertMode == "Datei";
@@ -345,6 +349,7 @@ namespace SyncPilot
             btnSave.TabIndex = 101;
             tWeb.CheckedChanged += delegate { WebToggled(); };
             tHttps.CheckedChanged += delegate { HttpsToggled(); };
+            tAllowHttp.CheckedChanged += delegate { AllowHttpToggled(); };
             tInternet.CheckedChanged += delegate { InternetToggled(); };
             UpdateCertMode();
             loading = false;
@@ -1075,6 +1080,8 @@ namespace SyncPilot
             { Fail(L.T("Bei der Adresse bitte nur den Namen bzw. die IP eintragen, ohne http:// und ohne Pfad."), address.Box); return; }
             if (tWeb.Checked && !HasPassword()) { Fail(L.T("Bitte unter „Festlegen …“ ein Kennwort festlegen."), btnPass); return; }
             if (tInternet.Checked && !tHttps.Checked) { Fail(L.T("Zugriff aus dem Internet geht nur mit HTTPS."), tHttps); return; }
+            if (tWeb.Checked && !tHttps.Checked && !tAllowHttp.Checked)
+            { Fail(L.T("Ohne HTTPS startet die Steuerung per Handy nur mit „Unverschlüsselt im Heimnetz erlauben (HTTP)“."), tAllowHttp); return; }
             if (tInternet.Checked && PendingPasswordLength() < 12)
             { Fail(L.T("Für den Zugriff aus dem Internet braucht das Kennwort mindestens 12 Zeichen – bitte unter „Ändern …“ ein neues festlegen."), btnPass); return; }
 
@@ -1139,6 +1146,7 @@ namespace SyncPilot
             if (a.Length == 0 && names != null && names.Count > 0 && !names[0].StartsWith("*")) a = names[0];
             s.WebHost = a;
             s.WebHttps = tHttps.Checked;
+            s.WebAllowHttp = tAllowHttp.Checked;
             s.WebInternet = tInternet.Checked;
             if (certChanged)
             {
@@ -1317,6 +1325,20 @@ namespace SyncPilot
             return s.CertMode == "Datei" ? !string.IsNullOrEmpty(s.CertFile) : !string.IsNullOrEmpty(s.CertName);
         }
 
+        /// <summary>Unverschlüsseltes HTTP einschalten: erst warnen (Vorauswahl „Nein“).</summary>
+        void AllowHttpToggled()
+        {
+            if (loading) return;
+            if (tAllowHttp.Checked && MessageBox.Show(L.T("Ohne HTTPS gehen Kennwort, Anmeldung und alle Daten der Handy-Seite unverschlüsselt durchs Heimnetz. Jeder im selben Netz kann sie mitlesen.\n\nBesser HTTPS mit einem Zertifikat einrichten. Trotzdem unverschlüsseltes HTTP im Heimnetz erlauben?"), "Sync Pilot",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                SetLoading(tAllowHttp, false);
+                return;
+            }
+            MarkDirty();
+            UpdateState();
+        }
+
         void HttpsToggled()
         {
             if (loading) return;
@@ -1393,6 +1415,7 @@ namespace SyncPilot
             else
                 passHint.Text = L.F("Mindestens {0} Zeichen, am besten Buchstaben, Ziffern und Sonderzeichen gemischt. Nur nötig, wenn das Handy keine Kamera hat – sonst meldet der QR-Code an.", MinPassword());
             tInternet.Enabled = tHttps.Checked;
+            tAllowHttp.Enabled = !tHttps.Checked || tAllowHttp.Checked; // mit HTTPS ohne Bedeutung (abschaltbar bleibt es)
             pFile.Enabled = pStore.Enabled = true;
 
             UpdateQr();

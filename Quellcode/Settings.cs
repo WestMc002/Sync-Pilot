@@ -88,6 +88,15 @@ namespace SyncPilot
         public bool WebInternet;
         /// <summary>Verschlüsselt (HTTPS) mit eigenem Zertifikat, z. B. von Let's Encrypt.</summary>
         public bool WebHttps;
+        /// <summary>
+        /// Ohne HTTPS unverschlüsselt (HTTP) im Heimnetz erlauben. Standard aus: ohne HTTPS und ohne diesen Schalter startet
+        /// die Handy-Seite nicht (Regel „Weboberflächen: HTTP im Heimnetz“ vom 22.12.2026).
+        /// </summary>
+        [XmlElement("HttpImHeimnetz")]
+        public bool WebAllowHttp;
+        /// <summary>Einmalige Übernahme beim Update erledigt (vorhandene Einrichtungen ohne HTTPS bekamen den Schalter an).</summary>
+        [XmlElement("HttpImHeimnetzGeprueft")]
+        public bool WebAllowHttpChecked;
         /// <summary>"Speicher" = Windows-Zertifikatspeicher (nach Domain), "Datei" = PFX-Datei.</summary>
         public string CertMode = "Speicher";
         public string CertName;
@@ -129,11 +138,21 @@ namespace SyncPilot
                         if (s.WebSessions == null) s.WebSessions = new List<string>();
                         if (s.GroupOrder == null) s.GroupOrder = new List<string>();
                         if (s.WebPort <= 0 || s.WebPort > 65535) s.WebPort = 8090;
+                        // Anmeldungen ohne Kennzeichen des Transports (altes Format „Hash|Ablauf“ bis 1.162) widerrufen:
+                        // ob sie über HTTP vergeben wurden, ist nicht mehr feststellbar (Sicherheitsbefund vom 22.12.2026)
+                        if (s.WebSessions != null)
+                            s.WebSessions.RemoveAll(delegate (string e) { return e == null || e.Split('|').Length != 3; });
+                        // einmal beim Update: eine vorhandene Einrichtung ohne HTTPS behält HTTP, damit nach dem Update nichts ausfällt
+                        if (!s.WebAllowHttpChecked)
+                        {
+                            if (s.WebEnabled && !s.WebHttps) s.WebAllowHttp = true;
+                            s.WebAllowHttpChecked = true;
+                        }
                         return s;
                     }
             }
             catch { }
-            return new AppSettings();
+            return new AppSettings { WebAllowHttpChecked = true };
         }
 
         public void Save()

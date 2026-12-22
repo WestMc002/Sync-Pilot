@@ -749,6 +749,21 @@ Seite "Einstellungen"
                                Dateien (z. B. Let's Encrypt) werden nach
                                spätestens 30 Sekunden übernommen. Anfragen über
                                http:// werden auf https:// umgeleitet.
+  Ohne HTTPS                   Nur mit "Unverschlüsselt im Heimnetz erlauben
+                               (HTTP)" (Standard aus, mit Warnung); ohne HTTPS
+                               und ohne diesen Schalter startet die Handy-Seite
+                               nicht, "Speichern" meldet das. Kennwort und Daten
+                               gehen dann lesbar durchs Heimnetz. Eine Anmeldung
+                               über HTTP gilt höchstens 12 Stunden und nur bis
+                               zum Schließen des Browsers; ältere, länger
+                               gültige Anmeldungen müssen sich über HTTP einmal
+                               neu anmelden. Über HTTP vergebene Anmeldungen
+                               gelten nie über HTTPS und werden beim Wechsel
+                               auf HTTPS widerrufen (ab 1.163; nach dem Update
+                               melden sich deshalb alle Handys einmal neu an).
+                               Wer die Handy-Seite schon ohne
+                               HTTPS nutzte, bekommt den Schalter beim Update
+                               einmal eingeschaltet.
   Zugriff aus dem Internet     Nur mit Portweiterleitung im Router nötig, nur
                                mit HTTPS und einem Kennwort ab 12 Zeichen. Aus:
                                Die Seite nimmt nur Verbindungen aus dem
@@ -760,7 +775,7 @@ Seite "Einstellungen"
   gesperrt; im Heimnetz geht es weiter.
   Auf dem Handy öffnen: Der QR-Code steht direkt in den Einstellungen und
   meldet das Handy ohne Kennwort an (Einmal-Code, gilt nur, solange er zu
-  sehen ist, höchstens 10 Minuten, wird von selbst erneuert); danach bleibt es 30 Tage angemeldet. Ohne Kamera den Link
+  sehen ist, höchstens 10 Minuten, wird von selbst erneuert); danach bleibt es 30 Tage angemeldet (über HTTP höchstens 12 Stunden). Ohne Kamera den Link
   öffnen und das Kennwort eingeben. Darunter: Status und Windows-Firewall mit
   "Freigeben ..." (legt die Regel "Sync Pilot (Handy)" an, fragt nach
   Administratorrechten). Die Regel gilt nur für TCP, diesen Port, genau diese
