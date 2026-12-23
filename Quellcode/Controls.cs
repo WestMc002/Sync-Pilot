@@ -1204,8 +1204,13 @@ namespace SyncPilot
             }
         }
 
+        /// <summary>
+        /// Datei oder Adresse mit dem Standardprogramm öffnen. Läuft Sync Pilot als Administrator, übernimmt das der Explorer
+        /// (fester Pfad): Das geöffnete Programm bekommt so nur die normalen Rechte der Windows-Oberfläche.
+        /// </summary>
         public static void Open(string file)
         {
+            if (Elevation.IsAdmin) { Explore(file, false); return; }
             try { System.Diagnostics.Process.Start(file); }
             catch (Exception ex) { MessageBox.Show(ex.Message, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }

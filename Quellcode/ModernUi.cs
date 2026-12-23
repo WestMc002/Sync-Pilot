@@ -662,6 +662,7 @@ namespace SyncPilot
 
         private static void Open(string path, bool notepadFallback)
         {
+            if (Elevation.IsAdmin) { Ui.Open(path); return; } // über den Explorer, mit normalen Rechten
             try
             {
                 System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(path);

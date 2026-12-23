@@ -159,6 +159,9 @@ Showing the log
   Right-click: open file, compare content, show in folder, copy lines
   (also Ctrl+C); double-click shows the file in Explorer.
   "Open as text" shows the log file in the editor.
+  "Open file" only works while the job still has the same folders as during
+  the run. If Sync Pilot runs as administrator, files and logs still open
+  with normal rights.
   The log itself is always written in German.
 
 Options

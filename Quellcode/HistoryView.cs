@@ -230,15 +230,15 @@ namespace SyncPilot
         void ShowMenu(HistoryEntry h, Point at)
         {
             if (h == null) return;
-            bool hasLog = !string.IsNullOrEmpty(h.LogFile) && File.Exists(h.LogFile);
+            bool hasLog = h.HasLog;
             SyncJob job = Main.Jobs.FirstOrDefault(j => j.Id == h.JobId);
             ModernMenuBuilder mb = new ModernMenuBuilder(this);
             ContextMenuStrip m = mb.CreateMenu();
             GlyphMenuItem open = mb.Item(L.T("Protokoll anzeigen"), '\uE8A5', delegate { Main.ShowLog(h, true); });
             open.Enabled = hasLog;
-            GlyphMenuItem text = mb.Item(L.T("Als Text öffnen"), MenuHelper.Document, delegate { Ui.Open(h.LogFile); });
+            GlyphMenuItem text = mb.Item(L.T("Als Text öffnen"), MenuHelper.Document, delegate { RunLogFile.OpenAsText(h.LogPath); });
             text.Enabled = hasLog;
-            GlyphMenuItem show = mb.Item(L.T("Protokoll im Ordner anzeigen"), MenuHelper.Folder, delegate { Ui.Explore(h.LogFile, true); });
+            GlyphMenuItem show = mb.Item(L.T("Protokoll im Ordner anzeigen"), MenuHelper.Folder, delegate { Ui.Explore(h.LogPath, true); });
             show.Enabled = hasLog;
             m.Items.Add(open);
             m.Items.Add(text);
@@ -257,7 +257,7 @@ namespace SyncPilot
             if (list.SelectedItems.Count != 1) return;
             HistoryEntry h = list.SelectedItems[0].Tag as HistoryEntry;
             if (h == null) return;
-            if (string.IsNullOrEmpty(h.LogFile) || !File.Exists(h.LogFile))
+            if (!h.HasLog)
             {
                 MessageBox.Show(h.NoLogNeeded
                     ? L.T("Bei diesem Lauf gab es nichts zu tun, deshalb wurde kein Protokoll angelegt.")

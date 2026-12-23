@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F3F3F3" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#202020" media="(prefers-color-scheme: dark)">
 <title>Sync Pilot</title>
@@ -26,15 +27,14 @@
 <main id="app">
   <section id="view-login" class="view" hidden>
     <div class="card login">
-      <h1 data-t="signIn">Anmelden</h1>
+      <h2 data-t="signIn">Anmelden</h2>
       <p class="muted" data-t="loginHint">Am einfachsten: in Sync Pilot unter „Einstellungen“ den QR-Code anzeigen und mit dem Handy scannen. Oder hier das Kennwort für den Handy-Zugriff eingeben.</p>
-      <p class="muted" id="login-http" data-t="loginHttp" hidden>Unverschlüsselte Verbindung (HTTP, nur im Heimnetz): Die Anmeldung gilt höchstens 12 Stunden und nur bis zum Schließen des Browsers.</p>
       <form id="login-form">
-        <label for="pw" data-t="password">Kennwort</label>
-        <input id="pw" type="password" autocomplete="current-password" required>
-        <p class="note note-err" id="login-error" role="alert" hidden></p>
+        <input id="pw" type="password" autocomplete="current-password" placeholder="Kennwort" data-t-ph="password" aria-label="Kennwort" data-t-aria="password" required>
         <button class="btn primary" type="submit" data-t="signIn">Anmelden</button>
       </form>
+      <p class="note note-err" id="login-error" role="alert" hidden></p>
+      <p class="muted" id="login-http" data-t="loginHttp" hidden>Unverschlüsselte Verbindung (HTTP, nur im Heimnetz): Die Anmeldung gilt höchstens 12 Stunden und nur bis zum Schließen des Browsers.</p>
     </div>
   </section>
 

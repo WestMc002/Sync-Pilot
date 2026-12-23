@@ -1469,7 +1469,7 @@ namespace SyncPilot
             {
                 if (last != null) Main.ShowLog(last, false);
             });
-            log.Enabled = last != null && !string.IsNullOrEmpty(last.LogFile) && File.Exists(last.LogFile);
+            log.Enabled = last != null && last.HasLog;
             m.Items.Add(log);
             m.Items.Add(mb.Item(L.T("Gespeicherten Stand zurücksetzen") + " …", '\uE72C', delegate
             {

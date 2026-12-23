@@ -426,6 +426,10 @@ namespace SyncPilot
         public bool Scheduled;
         public bool Cancelled;
         public string LogFile;
+        /// <summary>Protokoll zum Lesen und Öffnen: immer im eigenen Protokollordner (LogFile kommt aus der Verlaufsdatei und ist
+        /// nur ein Hinweis auf den Namen); null = keins.</summary>
+        public string LogPath { get { return RunLogFile.PathOf(LogFile); } }
+        public bool HasLog { get { string p = LogPath; return p != null && File.Exists(p); } }
         /// <summary>Kein Eintrag im Verlauf, nur der gespeicherte Stand (Status\&lt;ID&gt;.state) belegt einen Lauf;
         /// Start = Zeitpunkt dieses Stands. Nur für die Anzeige, wird nie gespeichert.</summary>
         [XmlIgnore] public bool FromState;

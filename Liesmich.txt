@@ -163,6 +163,9 @@ Protokoll anzeigen
   Rechtsklick: Datei öffnen, Inhalt vergleichen, im Ordner zeigen, Zeilen
   kopieren (auch Strg+C); Doppelklick zeigt die Datei im Explorer.
   "Als Text öffnen" zeigt die Protokolldatei im Editor.
+  "Datei öffnen" geht nur, solange die Aufgabe noch dieselben Ordner hat wie
+  beim Lauf. Läuft Sync Pilot als Administrator, öffnen sich Dateien und
+  Protokolle trotzdem mit normalen Rechten.
 
 Optionen
   Löschungen übernehmen, In den Papierkorb, Versteckte Dateien,

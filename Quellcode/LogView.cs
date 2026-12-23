@@ -55,8 +55,11 @@ namespace SyncPilot
         public static LogParser FromFile(string file)
         {
             string head, tail;
-            using (FileStream fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (FileStream fs = RunLogFile.OpenChecked(file))
+            {
+                if (fs == null) throw new IOException(L.T("Protokoll nicht gefunden."));
                 RunLogFile.Read(fs, RunLogFile.MaxView, out head, out tail);
+            }
             return FromParts(head, tail);
         }
 
@@ -350,9 +353,9 @@ namespace SyncPilot
             status.AutoEllipsis = true;
 
             btnText = new FlatButton(L.T("Als Text öffnen"), Theme.GDoc, BtnKind.Secondary);
-            btnText.Click += delegate { if (HasFile) Ui.Open(h.LogFile); };
+            btnText.Click += delegate { if (HasFile) RunLogFile.OpenAsText(h.LogPath); };
             btnFolder = new FlatButton(L.T("Im Ordner zeigen"), Theme.GOpenFolder, BtnKind.Secondary);
-            btnFolder.Click += delegate { if (HasFile) Ui.Explore(h.LogFile, true); };
+            btnFolder.Click += delegate { if (HasFile) Ui.Explore(h.LogPath, true); };
             btnAnalyse = new FlatButton(L.T("Neu analysieren"), Theme.GRefresh, BtnKind.Secondary);
             btnAnalyse.Click += delegate { if (job != null) Main.ShowAnalysis(job, false); };
             FlatButton.Bar(btnFolder, btnText, btnAnalyse); // Knopfleiste im Seitenkopf: 36 hoch, mindestens 120 breit, 10 Abstand (Regel vom 21.12.2026)
@@ -464,7 +467,7 @@ namespace SyncPilot
             else
             {
                 status.Text = L.T("Protokoll wird gelesen …");
-                string file = h.LogFile;
+                string file = h.LogPath;
                 Thread t = new Thread(delegate ()
                 {
                     LogParser p = null;
@@ -491,7 +494,7 @@ namespace SyncPilot
             }
         }
 
-        bool HasFile { get { return h != null && !string.IsNullOrEmpty(h.LogFile) && File.Exists(h.LogFile); } }
+        bool HasFile { get { return h != null && h.HasLog; } }
 
         string NameA { get { return log != null ? log.SideA : job != null ? job.SideName(true) : "A"; } }
         string NameB { get { return log != null ? log.SideB : job != null ? job.SideName(false) : "B"; } }
@@ -824,6 +827,24 @@ namespace SyncPilot
             try { return Path.Combine(root, e.Rel); } catch { return null; }
         }
 
+        /// <summary>
+        /// Datei zum Öffnen: nur, wenn der Ordner im Protokoll noch der Ordner der Aufgabe ist und die Datei darin liegt.
+        /// Ein verändertes Protokoll kann so kein Programm aus einem anderen Ordner starten; Anzeigen im Explorer geht weiter.
+        /// </summary>
+        string PathToOpen(LogEntry e, bool sideA)
+        {
+            string p = FullPath(e, sideA), root = Root(sideA);
+            if (p == null || job == null) return null;
+            try
+            {
+                string own = Path.GetFullPath(Paths.TryResolve(sideA ? job.FolderA : job.FolderB)).TrimEnd('\\') + "\\";
+                if (!string.Equals(own, Path.GetFullPath(root).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) return null;
+                p = Path.GetFullPath(p);
+                return p.StartsWith(own, StringComparison.OrdinalIgnoreCase) ? p : null;
+            }
+            catch { return null; }
+        }
+
         static bool FileThere(string p) { return p != null && File.Exists(p); }
         static bool Exists(string p) { return p != null && (File.Exists(p) || Directory.Exists(p)); }
 
@@ -833,9 +854,9 @@ namespace SyncPilot
             if (sel.Count == 0) { e.Cancel = true; return; }
             LogEntry it = sel.Count == 1 ? sel[0] : null;
             string pa = FullPath(it, true), pb = FullPath(it, false);
-            miOpenA.Enabled = FileThere(pa);
-            miOpenB.Enabled = FileThere(pb);
-            miCompare.Enabled = miOpenA.Enabled && miOpenB.Enabled;
+            miOpenA.Enabled = FileThere(PathToOpen(it, true));
+            miOpenB.Enabled = FileThere(PathToOpen(it, false));
+            miCompare.Enabled = FileThere(pa) && FileThere(pb);
             miShowA.Enabled = Exists(pa);
             miShowB.Enabled = Exists(pb);
             miCopy.Text = sel.Count == 1 ? L.T("Zeile kopieren") : L.F("{0} Zeilen kopieren", sel.Count.ToString("N0"));
@@ -843,7 +864,7 @@ namespace SyncPilot
 
         void OpenFile(bool sideA)
         {
-            string p = FullPath(One(), sideA);
+            string p = PathToOpen(One(), sideA);
             if (FileThere(p)) Ui.Open(p);
         }
 

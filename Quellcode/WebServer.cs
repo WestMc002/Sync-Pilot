@@ -1483,7 +1483,7 @@ namespace SyncPilot
                 d["errors"] = h.Errors;
                 d["duration"] = Fmt.Duration(h.Seconds);
                 d["scheduled"] = h.Scheduled;
-                d["hasLog"] = !string.IsNullOrEmpty(h.LogFile) && File.Exists(h.LogFile);
+                d["hasLog"] = h.HasLog;
                 list.Add(d);
             }
             Dictionary<string, object> r = new Dictionary<string, object>();
@@ -1494,11 +1494,11 @@ namespace SyncPilot
         static WebResponse_ Log(string key)
         {
             HistoryEntry h = Store.LoadHistory().FirstOrDefault(x => Key(x) == key);
-            if (h == null || string.IsNullOrEmpty(h.LogFile)) return WebResponse_.Error(404, L.T("Protokoll nicht gefunden."));
+            if (h == null || h.LogPath == null) return WebResponse_.Error(404, L.T("Protokoll nicht gefunden."));
             // Nur Dateien aus dem Protokollordner ausliefern (am Handle geprüft); Textansicht und zerlegte Einträge kommen aus
             // demselben, begrenzten Lesevorgang.
             string head, tail;
-            using (FileStream fs = RunLogFile.OpenForWeb(h.LogFile))
+            using (FileStream fs = RunLogFile.OpenChecked(h.LogPath))
             {
                 if (fs == null) return WebResponse_.Error(404, L.T("Protokoll nicht gefunden."));
                 RunLogFile.Read(fs, RunLogFile.MaxWeb, out head, out tail);
@@ -1571,7 +1571,7 @@ namespace SyncPilot
         static string Manifest()
         {
             return "{\"name\":\"Sync Pilot\",\"short_name\":\"Sync Pilot\",\"start_url\":\"/\",\"display\":\"standalone\"," +
-                   "\"background_color\":\"#F3F3F3\",\"theme_color\":\"#F3F3F3\",\"icons\":[{\"src\":\"/icon.png\",\"sizes\":\"192x192\",\"type\":\"image/png\"}]}";
+                   "\"background_color\":\"#202020\",\"theme_color\":\"#202020\",\"icons\":[{\"src\":\"/icon.png\",\"sizes\":\"192x192\",\"type\":\"image/png\"}]}";
         }
     }
 

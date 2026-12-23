@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
 
 namespace SyncPilot
@@ -42,11 +43,43 @@ namespace SyncPilot
         static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr sec, uint disposition, uint flags, IntPtr template);
 
         /// <summary>
-        /// Protokoll für die Handy-Seite öffnen: nur eine Datei direkt im Protokollordner. Entschieden wird am geöffneten
-        /// Handle, gelesen wird nur daraus. Eine Verknüpfung (auch auf ein anderes Protokoll) oder ein zweiter Name (Hardlink)
-        /// wird abgelehnt, als Administrator auch ein umgeleiteter Protokollordner. null = nicht ausliefern.
+        /// Pfad des Protokolls zu einem Eintrag im Verlauf: aus dem gespeicherten Pfad zählt nur der Dateiname, gesucht wird immer
+        /// im eigenen Protokollordner und nur nach .log. Ein veränderter Verlauf kann so auf keine andere Datei, kein Programm
+        /// und keinen Server zeigen. null = kein Protokoll.
         /// </summary>
-        internal static FileStream OpenForWeb(string path)
+        internal static string PathOf(string stored)
+        {
+            if (string.IsNullOrEmpty(stored)) return null;
+            string name = stored.Substring(stored.LastIndexOfAny(new[] { '\\', '/' }) + 1);
+            if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.IndexOf(':') >= 0 ||
+                !name.EndsWith(".log", StringComparison.OrdinalIgnoreCase)) return null;
+            return Path.Combine(Store.LogDir, name);
+        }
+
+        /// <summary>
+        /// Protokoll mit dem Standardprogramm für .log öffnen. Vorher am Handle geprüft; er bleibt noch kurz offen, damit
+        /// die Datei nicht gegen eine andere getauscht werden kann, bis der Editor sie gelesen hat.
+        /// </summary>
+        internal static void OpenAsText(string path)
+        {
+            FileStream fs = path == null ? null : OpenChecked(path, FileShare.ReadWrite);
+            if (fs == null)
+            {
+                MessageBox.Show(L.T("Protokoll nicht gefunden."), "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            Ui.Open(path);
+            Timer hold = new Timer { Interval = 10000 };
+            hold.Tick += delegate { hold.Dispose(); fs.Dispose(); };
+            hold.Start();
+        }
+
+        /// <summary>
+        /// Protokoll zum Lesen öffnen: nur eine Datei direkt im Protokollordner. Entschieden wird am geöffneten
+        /// Handle, gelesen wird nur daraus. Eine Verknüpfung (auch auf ein anderes Protokoll) oder ein zweiter Name (Hardlink)
+        /// wird abgelehnt, als Administrator auch ein umgeleiteter Protokollordner. null = nicht öffnen.
+        /// </summary>
+        internal static FileStream OpenChecked(string path, FileShare share = FileShare.ReadWrite | FileShare.Delete)
         {
             string full = Path.GetFullPath(path), dir = Path.GetFullPath(Store.LogDir);
             if (!string.Equals(Path.GetDirectoryName(full), dir, StringComparison.OrdinalIgnoreCase) ||
@@ -59,7 +92,7 @@ namespace SyncPilot
                 using (SafeFileHandle folder = CreateFile(dir, 0x80, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero))
                 {
                     if (folder.IsInvalid) return null;
-                    fs = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    fs = new FileStream(full, FileMode.Open, FileAccess.Read, share);
                     ok = IsPlainFileIn(folder, fs.SafeFileHandle, full) && (!Elevation.IsAdmin || IsFile(fs.SafeFileHandle, full));
                 }
                 return ok ? fs : null;
