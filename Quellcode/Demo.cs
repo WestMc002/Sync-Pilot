@@ -66,6 +66,16 @@ namespace SyncPilot
         /// <summary>true, solange die Screenshots erstellt werden (Beispieldaten statt echter Daten).</summary>
         public static bool Active;
         private static DemoFile _data;
+        /// <summary>
+        /// Feste Einstellungen für die Screenshots, je Fenster neu: Listenansicht, Navigation eingeklappt, Aufgaben in der
+        /// Reihenfolge der Beispieldaten. Die Bilder sehen so auf jedem Rechner und in hell und dunkel gleich aus.
+        /// </summary>
+        public static AppSettings Settings = NewSettings();
+
+        private static AppSettings NewSettings()
+        {
+            return new AppSettings { TaskList = true, TaskGrouped = false, NavPinned = false, TaskOrderVersion = 1, WebAllowHttpChecked = true };
+        }
 
         [StructLayout(LayoutKind.Sequential)]
         private struct RECT { public int Left, Top, Right, Bottom; }
@@ -291,6 +301,7 @@ namespace SyncPilot
         /// <summary>Hauptfenster in fester Größe, optional gleich mit einer anderen Ansicht.</summary>
         private static Form Window(Action<MainForm> setup)
         {
+            Settings = NewSettings();
             MainForm f = new MainForm();
             f.StartPosition = FormStartPosition.CenterScreen;
             f.Size = new Size(Theme.P(1200), Theme.P(800));

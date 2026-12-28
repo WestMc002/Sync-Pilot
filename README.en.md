@@ -20,7 +20,7 @@ In the Windows 11 design (light and dark, with the Windows accent color), with a
 | ![Log light](Screenshots/protokoll-hell.png) | ![Log dark](Screenshots/protokoll-dunkel.png) |
 | ![About light](Screenshots/info-hell.png) | ![About dark](Screenshots/info-dunkel.png) |
 
-The screenshots show invented sample data in the German interface. They are created automatically during the build (`"Sync Pilot.exe" --screenshots`).
+The screenshots show invented sample data in the German interface. The program creates them itself (`"Sync Pilot.exe" --screenshots`).
 </details>
 
 ## Features
@@ -56,7 +56,7 @@ Jobs, states and logs are stored under `%LOCALAPPDATA%\Sync Pilot`; the program 
 ## Building it yourself
 
 Run `Erstellen.bat` in the main folder. It uses the C# compiler of the .NET Framework 4 that comes with Windows – Visual Studio is not needed.
-The version (Major.Minor.Year.MonthDay) is incremented automatically, the previous EXE is saved under `Backup`; on request the screenshots in `Screenshots` are recreated.
+The version (Major.Minor.Year.MonthDay) is incremented automatically, the previous EXE is saved under `Backup`. At the end there are two choices: "1 Nur Testbau" (test build only, automatically after 10 seconds) and "2 Release" (create and sign the package, then images and checks in a test VM; needs the publisher's key).
 
 ## Project structure
 
@@ -64,7 +64,7 @@ The version (Major.Minor.Year.MonthDay) is incremented automatically, the previo
 |---|---|
 | `Quellcode\` | C# source files (WinForms, .NET Framework 4) and `app.manifest` |
 | `Resources\` | Icon, GS logo, sample data `Demo.xml` for the screenshots and the phone web page `Web\` (embedded into the EXE) |
-| `Screenshots\` | Images for this page, light and dark (created by `Erstellen.bat`) |
+| `Screenshots\` | Images for this page, light and dark (created with `--screenshots`) |
 | `Release\` | Release package of the current version: ZIP and signed manifest (created and signed by `Erstellen.bat` at the publisher) |
 | `Erstellen.bat` | Build script |
 | `Liesmich.txt` | Full description (German) |

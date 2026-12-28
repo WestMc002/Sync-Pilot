@@ -149,7 +149,8 @@ namespace SyncPilot
         {
             if (e.Button == MouseButtons.Left && _link.Contains(e.Location))
             {
-                try
+                if (Elevation.IsAdmin) Ui.Open(Url); // über die Windows-Oberfläche, mit normalen Rechten
+                else try
                 {
                     System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(Url);
                     psi.UseShellExecute = true;
@@ -371,12 +372,12 @@ namespace SyncPilot
             // ---------- Knöpfe ----------
             // Knopfreihe wie die Fußknöpfe: 120 × 36, gleich breit, 10 Abstand; „Schließen“ ohne Symbol (Regel vom 21.12.2026)
             FlatButton manual = new FlatButton(L.T("Anleitung"), Theme.GDoc, BtnKind.Secondary);
-            manual.Click += delegate { Open(L.ManualPath, true); };
+            manual.Click += delegate { OpenManual(L.ManualPath); };
             FlatButton logs = new FlatButton(L.T("Protokolle"), Theme.GOpenFolder, BtnKind.Secondary);
             logs.Click += delegate
             {
                 try { SafeFile.CreateFolder(Store.LogDir); } catch { }
-                Open(Store.LogDir, false);
+                Ui.Explore(Store.LogDir, false);
             };
             FlatButton close = new FlatButton(L.T("Schließen"), null, BtnKind.Primary);
             close.DialogResult = DialogResult.Cancel;
@@ -660,9 +661,9 @@ namespace SyncPilot
             return v;
         }
 
-        private static void Open(string path, bool notepadFallback)
+        private static void OpenManual(string path)
         {
-            if (Elevation.IsAdmin) { Ui.Open(path); return; } // über den Explorer, mit normalen Rechten
+            if (Elevation.IsAdmin) { Ui.Open(path); return; } // über die Windows-Oberfläche, mit normalen Rechten
             try
             {
                 System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(path);
@@ -671,8 +672,7 @@ namespace SyncPilot
             }
             catch
             {
-                if (notepadFallback)
-                    try { System.Diagnostics.Process.Start(System.IO.Path.Combine(Environment.SystemDirectory, "notepad.exe"), "\"" + path + "\""); } catch { }
+                try { System.Diagnostics.Process.Start(System.IO.Path.Combine(Environment.SystemDirectory, "notepad.exe"), "\"" + path + "\""); } catch { }
             }
         }
     }

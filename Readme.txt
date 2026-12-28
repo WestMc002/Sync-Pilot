@@ -160,8 +160,9 @@ Showing the log
   (also Ctrl+C); double-click shows the file in Explorer.
   "Open as text" shows the log file in the editor.
   "Open file" only works while the job still has the same folders as during
-  the run. If Sync Pilot runs as administrator, files and logs still open
-  with normal rights.
+  the run. If Sync Pilot runs as administrator, files, folders, logs, links
+  and WinMerge still open with normal rights. If that is not possible,
+  Sync Pilot opens nothing and states the reason.
   The log itself is always written in German.
 
 Options
@@ -834,7 +835,10 @@ Data
 Building
   Run Erstellen.bat (csc.exe from .NET Framework 4, included in Windows).
   Erstellen.bat increases the version automatically; the previous EXE and
-  the whole project are backed up under Backup\Sync Pilot v<Version>.
+  the whole project are backed up under Backup\Sync Pilot v<Version>. At the
+  end there are two choices: "1 Nur Testbau" (test build only, automatically
+  after 10 seconds) and "2 Release" (create and sign the package, then images
+  and checks in a test VM; needs the publisher's key).
 
 Project structure
   Quellcode   C# source files (VersionInfo.cs is created by Erstellen.bat)

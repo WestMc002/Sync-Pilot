@@ -122,6 +122,7 @@ namespace SyncPilot
         {
             get
             {
+                if (Demo.Active) return Demo.Settings; // Screenshots: feste Werte statt der Einstellungen des Benutzers
                 lock (Sync)
                 {
                     if (_current == null) _current = Load();

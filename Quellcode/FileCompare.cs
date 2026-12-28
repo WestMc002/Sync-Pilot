@@ -10,7 +10,7 @@ namespace SyncPilot
     /// <summary>Inhalt zweier Dateien vergleichen (Rechtsklick in der Analyse › „Inhalt vergleichen …“).</summary>
     public static class FileCompare
     {
-        const long TextLimit = 5L * 1024 * 1024;
+        const int TextLimit = 5 * 1024 * 1024;
 
         /// <summary>Ergebnis als lesbarer Text; same = Inhalt identisch, text = als Text verglichen.</summary>
         public static string Describe(string pa, string pb, string na, string nb, out bool same, out bool text)
@@ -38,10 +38,17 @@ namespace SyncPilot
             if (fa.Length != fb.Length) sb.Append("\n\n").Append(L.F("Unterschied in der Größe: {0} Bytes", (fb.Length - fa.Length).ToString("+#,0;-#,0", L.Culture)));
             sb.Append("\n").Append(L.F("Erster Unterschied bei Byte {0}", diffAt.ToString("N0")));
 
+            // Die Grenze gilt beim Lesen selbst (SafeIo): Wächst eine Datei nach der Größenprüfung, bleibt es beim Bytevergleich
+            byte[] da = null, db = null;
             if (fa.Length <= TextLimit && fb.Length <= TextLimit && LooksLikeText(pa) && LooksLikeText(pb))
             {
+                da = SafeIo.ReadBytes(pa, TextLimit);
+                if (da != null) db = SafeIo.ReadBytes(pb, TextLimit);
+            }
+            if (da != null && db != null)
+            {
                 text = true;
-                string[] la = ReadLines(pa), lb = ReadLines(pb);
+                string[] la = ToLines(da), lb = ToLines(db);
                 int pre = 0;
                 while (pre < la.Length && pre < lb.Length && la[pre] == lb[pre]) pre++;
                 int suf = 0;
@@ -119,10 +126,9 @@ namespace SyncPilot
             return true;
         }
 
-        static string[] ReadLines(string p)
+        static string[] ToLines(byte[] all)
         {
             // UTF-8 erkennen, sonst Windows-Standardkodierung (ANSI)
-            byte[] all = File.ReadAllBytes(p);
             string s;
             try { s = new UTF8Encoding(false, true).GetString(all); if (s.Length > 0 && s[0] == '\uFEFF') s = s.Substring(1); }
             catch (DecoderFallbackException)
@@ -159,7 +165,11 @@ namespace SyncPilot
                             {
                                 try
                                 {
-                                    System.Diagnostics.Process.Start(merge, "/e /u /dl \"" + na + "\" /dr \"" + nb + "\" \"" + pa + "\" \"" + pb + "\"");
+                                    string args = "/e /u /dl \"" + na + "\" /dr \"" + nb + "\" \"" + pa + "\" \"" + pb + "\"";
+                                    // Als Administrator nur über die Windows-Oberfläche mit normalen Rechten: Den Pfad in HKCU kann
+                                    // jedes Programm des Benutzers ändern. Geht das nicht, startet nichts (Meldung aus ShellOpen).
+                                    if (Elevation.IsAdmin) ShellOpen.AsNormalUser(merge, args, merge);
+                                    else System.Diagnostics.Process.Start(merge, args);
                                 }
                                 catch (Exception ex) { MessageBox.Show(L.T("WinMerge ließ sich nicht starten:") + " " + ex.Message, L.T("Inhalt vergleichen"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
                             }
@@ -175,22 +185,46 @@ namespace SyncPilot
             t.Start();
         }
 
-        /// <summary>Pfad zu WinMerge, falls installiert.</summary>
+        /// <summary>
+        /// Pfad zu WinMerge, falls installiert. Als Administrator wird nur im geschützten Ordner „Programme“ nachgesehen; ein Pfad
+        /// aus HKCU gilt dann ungeprüft (schon File.Exists könnte einen Netzwerkzugriff mit Administratorrechten auslösen) und
+        /// darf nur mit normalen Rechten gestartet werden (ShellOpen).
+        /// </summary>
         public static string WinMerge()
         {
             List<string> c = new List<string>();
+            string own = null;
             try
             {
                 using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Thingamahoochie\WinMerge"))
-                    if (k != null && k.GetValue("Executable") is string) c.Add((string)k.GetValue("Executable"));
+                    if (k != null) own = k.GetValue("Executable") as string;
             }
             catch { }
+            if (Elevation.IsAdmin)
+            {
+                foreach (Environment.SpecialFolder f in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 })
+                {
+                    string dir = Environment.GetFolderPath(f);
+                    if (string.IsNullOrEmpty(dir)) continue;
+                    string exe = Path.Combine(dir, @"WinMerge\WinMergeU.exe");
+                    if (File.Exists(exe)) return exe;
+                }
+                return IsLocalExe(own) ? own : null;
+            }
+            c.Add(own);
             foreach (string pf in new[] { Environment.GetEnvironmentVariable("ProgramFiles"), Environment.GetEnvironmentVariable("ProgramFiles(x86)"),
                                           Environment.GetEnvironmentVariable("ProgramW6432") })
                 if (!string.IsNullOrEmpty(pf)) c.Add(Path.Combine(pf, @"WinMerge\WinMergeU.exe"));
             c.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\WinMerge\WinMergeU.exe"));
             foreach (string p in c) if (!string.IsNullOrEmpty(p) && File.Exists(p)) return p;
             return null;
+        }
+
+        /// <summary>Vollständiger Pfad „X:\…\WinMerge….exe“? Prüft nur den Text, greift nicht auf die Datei zu.</summary>
+        internal static bool IsLocalExe(string p)
+        {
+            return p != null && System.Text.RegularExpressions.Regex.IsMatch(p,
+                @"\A[A-Za-z]:\\(?:[^\\/:*?""<>|\x00-\x1F]+\\)*WinMerge[^\\/:*?""<>|\x00-\x1F]*\.exe\z", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         }
     }
 }

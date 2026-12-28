@@ -20,7 +20,7 @@ Im Design von Windows 11 (hell und dunkel, mit der Windows-Akzentfarbe), mit Vor
 | ![Protokoll hell](Screenshots/protokoll-hell.png) | ![Protokoll dunkel](Screenshots/protokoll-dunkel.png) |
 | ![Info hell](Screenshots/info-hell.png) | ![Info dunkel](Screenshots/info-dunkel.png) |
 
-Die Screenshots zeigen erfundene Beispieldaten. Sie entstehen automatisch beim Erstellen (`"Sync Pilot.exe" --screenshots`).
+Die Screenshots zeigen erfundene Beispieldaten. Das Programm erzeugt sie selbst (`"Sync Pilot.exe" --screenshots`).
 </details>
 
 ## Funktionen
@@ -56,7 +56,7 @@ Aufgaben, Stände und Protokolle liegen unter `%LOCALAPPDATA%\Sync Pilot`, der P
 ## Selbst kompilieren
 
 `Erstellen.bat` im Hauptordner ausführen. Sie nutzt den C#-Compiler aus dem .NET Framework 4, der bei Windows dabei ist – ein Visual Studio ist nicht nötig.
-Die Version (Haupt.Neben.Jahr.MonatTag) wird dabei automatisch hochgezählt, die bisherige EXE wird unter `Backup` gesichert; auf Nachfrage werden die Screenshots in `Screenshots` neu erstellt.
+Die Version (Haupt.Neben.Jahr.MonatTag) wird dabei automatisch hochgezählt, die bisherige EXE wird unter `Backup` gesichert. Am Ende stehen zwei Möglichkeiten: „1 Nur Testbau“ (nach 10 Sekunden automatisch) und „2 Release“ (Paket erstellen und signieren, danach Bilder und Prüfung in einer Test-VM; braucht den Schlüssel des Herausgebers).
 
 ## Projektaufbau
 
@@ -64,7 +64,7 @@ Die Version (Haupt.Neben.Jahr.MonatTag) wird dabei automatisch hochgezählt, die
 |---|---|
 | `Quellcode\` | C#-Quelldateien (WinForms, .NET Framework 4) und `app.manifest` |
 | `Resources\` | Icon, GS-Logo, Beispieldaten `Demo.xml` für die Screenshots und die Handy-Webseite `Web\` (werden in die EXE eingebettet) |
-| `Screenshots\` | Bilder für diese Seite, hell und dunkel (erzeugt die `Erstellen.bat`) |
+| `Screenshots\` | Bilder für diese Seite, hell und dunkel (erzeugt mit `--screenshots`) |
 | `Release\` | Release-Paket der aktuellen Version: ZIP und signiertes Manifest (erzeugt und signiert die `Erstellen.bat` beim Herausgeber) |
 | `Erstellen.bat` | Build-Skript |
 | `Liesmich.txt` | Ausführliche Beschreibung (Deutsch) |

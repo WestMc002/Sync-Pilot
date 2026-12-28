@@ -164,8 +164,9 @@ Protokoll anzeigen
   kopieren (auch Strg+C); Doppelklick zeigt die Datei im Explorer.
   "Als Text öffnen" zeigt die Protokolldatei im Editor.
   "Datei öffnen" geht nur, solange die Aufgabe noch dieselben Ordner hat wie
-  beim Lauf. Läuft Sync Pilot als Administrator, öffnen sich Dateien und
-  Protokolle trotzdem mit normalen Rechten.
+  beim Lauf. Läuft Sync Pilot als Administrator, öffnen sich Dateien,
+  Ordner, Protokolle, Links und WinMerge trotzdem mit normalen Rechten.
+  Geht das nicht, öffnet Sync Pilot nichts und nennt den Grund.
 
 Optionen
   Löschungen übernehmen, In den Papierkorb, Versteckte Dateien,
@@ -847,7 +848,10 @@ Daten
 Erstellen
   Erstellen.bat ausführen (csc.exe aus .NET Framework 4, in Windows enthalten).
   Die Version zählt die Erstellen.bat automatisch hoch, die bisherige EXE und das
-  ganze Projekt werden unter Backup\Sync Pilot v<Version> gesichert.
+  ganze Projekt werden unter Backup\Sync Pilot v<Version> gesichert. Am Ende
+  stehen zwei Möglichkeiten: "1 Nur Testbau" (nach 10 Sekunden automatisch) und
+  "2 Release" (Paket erstellen und signieren, danach Bilder und Prüfung in einer
+  Test-VM; braucht den Schlüssel des Herausgebers).
 
 Projektaufbau
   Quellcode   C#-Quelldateien (VersionInfo.cs erzeugt die Erstellen.bat)

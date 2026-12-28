@@ -1193,9 +1193,16 @@ namespace SyncPilot
         {
             try
             {
+                if (Elevation.IsAdmin && !select)
+                {
+                    // immer mit \ am Ende: sonst könnte Windows eine gleichnamige EXE daneben starten
+                    ShellOpen.AsNormalUser(FtpUrl.IsRemote(path) ? path : path.TrimEnd('\\') + "\\", "", path);
+                    return;
+                }
                 // Explorer nur über den festen Pfad, nie über den Suchpfad
                 string explorer = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
-                if (select) System.Diagnostics.Process.Start(explorer, "/select,\"" + path + "\"");
+                if (Elevation.IsAdmin) ShellOpen.AsNormalUser(explorer, "/select,\"" + path + "\"", path);
+                else if (select) System.Diagnostics.Process.Start(explorer, "/select,\"" + path + "\"");
                 else System.Diagnostics.Process.Start(explorer, "\"" + path + "\"");
             }
             catch (Exception ex)
@@ -1205,12 +1212,17 @@ namespace SyncPilot
         }
 
         /// <summary>
-        /// Datei oder Adresse mit dem Standardprogramm öffnen. Läuft Sync Pilot als Administrator, übernimmt das der Explorer
-        /// (fester Pfad): Das geöffnete Programm bekommt so nur die normalen Rechte der Windows-Oberfläche.
+        /// Datei oder Adresse mit dem Standardprogramm öffnen, Ordner über Explore. Läuft Sync Pilot als Administrator, übernimmt
+        /// das die Windows-Oberfläche (ShellOpen): Das geöffnete Programm bekommt so nur deren normale Rechte. Ob das Ziel ein
+        /// Ordner ist, wird hier nicht abgefragt (Regel vom 26.12.2026).
         /// </summary>
         public static void Open(string file)
         {
-            if (Elevation.IsAdmin) { Explore(file, false); return; }
+            if (Elevation.IsAdmin)
+            {
+                ShellOpen.AsNormalUser(file, "", file);
+                return;
+            }
             try { System.Diagnostics.Process.Start(file); }
             catch (Exception ex) { MessageBox.Show(ex.Message, "Sync Pilot", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
